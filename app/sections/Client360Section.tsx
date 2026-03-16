@@ -67,18 +67,62 @@ export default function Client360Section({ company, allData }: Client360Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const companyName = company?.company_name ?? 'Select a Company'
 
+  const [companyDetail, setCompanyDetail] = useState<any>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const prevCompanyRef = useRef<string>('')
+
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
   }, [messages])
 
+  // Auto-load company details from Chat Agent when a company is selected
+  useEffect(() => {
+    if (companyName && companyName !== 'Select a Company' && companyName !== prevCompanyRef.current) {
+      prevCompanyRef.current = companyName
+      setMessages([])
+      setCompanyDetail(null)
+      loadCompanyDetails(companyName)
+    }
+  }, [companyName])
+
+  const loadCompanyDetails = async (name: string) => {
+    setDetailLoading(true)
+    try {
+      const result = await callAIAgent(
+        `Search the knowledge base for ALL information about "${name}". Look in all CSV files:
+- companies.csv: company profile, sector, segment, relationship status
+- filings.csv: financial filings, revenue, exposure data
+- directors.csv: board members, officers, their titles
+- ownership.csv: shareholders, ownership percentages, parent companies
+- news_events.csv: recent news, events, announcements
+- trade_signals.csv: trade activity, market signals, volumes
+
+Provide a comprehensive 360-degree view of this company with specific data points, metrics, and facts from the files. Include confidence level and cite which CSV file each data point comes from.`,
+        CHAT_AGENT_ID
+      )
+      const parsed = parseAgentResponse(result)
+      if (parsed) {
+        setCompanyDetail(parsed)
+        const answer = parsed?.answer ?? ''
+        if (answer) {
+          setMessages([{ role: 'assistant', content: typeof answer === 'string' ? answer : JSON.stringify(answer), parsed }])
+        }
+      }
+    } catch { /* silently fail */ }
+    setDetailLoading(false)
+  }
+
   const sendMessage = async (msg?: string) => {
     const text = msg ?? input
     if (!text.trim()) return
+    const contextPrefix = companyName !== 'Select a Company'
+      ? `Regarding the company "${companyName}" in the ${company?.sector ?? 'unknown'} sector, search the knowledge base (companies.csv, filings.csv, directors.csv, ownership.csv, news_events.csv, trade_signals.csv) and answer: `
+      : 'Search all knowledge base CSV files (companies.csv, filings.csv, directors.csv, ownership.csv, news_events.csv, trade_signals.csv) and answer: '
     setMessages(prev => [...prev, { role: 'user', content: text }])
     setInput('')
     setChatLoading(true)
     try {
-      const result = await callAIAgent(text, CHAT_AGENT_ID)
+      const result = await callAIAgent(contextPrefix + text, CHAT_AGENT_ID)
       const parsed = parseAgentResponse(result)
       const answer = parsed?.answer ?? result?.response?.result?.text ?? result?.response?.message ?? 'No response received.'
       setMessages(prev => [...prev, { role: 'assistant', content: typeof answer === 'string' ? answer : JSON.stringify(answer), parsed }])
@@ -126,6 +170,26 @@ export default function Client360Section({ company, allData }: Client360Props) {
           <TabsContent value="overview" className="mt-4">
             <Card className="bg-card border-border">
               <CardContent className="p-6">
+                {detailLoading && (
+                  <div className="flex items-center gap-2 mb-4 p-3 rounded-lg bg-accent/10 border border-accent/20">
+                    <RiLoader4Line className="w-4 h-4 text-accent animate-spin" />
+                    <span className="text-sm font-sans text-accent">Loading company data from knowledge base...</span>
+                  </div>
+                )}
+                {companyDetail?.recommendations && Array.isArray(companyDetail.recommendations) && companyDetail.recommendations.length > 0 && (
+                  <div className="space-y-3 mb-4">
+                    <h3 className="font-serif font-semibold">AI Recommendations</h3>
+                    {companyDetail.recommendations.map((rec: any, i: number) => (
+                      <div key={i} className="p-3 rounded-lg border border-border bg-secondary/30">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-sm font-sans font-medium text-foreground">{rec?.action ?? ''}</span>
+                          {rec?.priority && <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${(rec.priority ?? '').toLowerCase() === 'high' ? 'bg-emerald-900/30 text-emerald-400 border border-emerald-800' : (rec.priority ?? '').toLowerCase() === 'medium' ? 'bg-amber-900/30 text-amber-400 border border-amber-800' : 'bg-secondary text-muted-foreground border border-border'}`}>{rec.priority}</span>}
+                        </div>
+                        <p className="text-xs font-sans text-muted-foreground">{rec?.rationale ?? ''}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {companyOps.length > 0 ? (
                   <div className="space-y-4">
                     <h3 className="font-serif font-semibold">Opportunities</h3>
@@ -166,11 +230,54 @@ export default function Client360Section({ company, allData }: Client360Props) {
           </TabsContent>
 
           <TabsContent value="financials" className="mt-4">
-            <Card className="bg-card border-border"><CardContent className="p-6"><p className="text-sm text-muted-foreground font-sans">Financial data will be populated when you query the chat agent about this company's financials. Try asking: "What are the financial details for {companyName}?"</p></CardContent></Card>
+            <Card className="bg-card border-border"><CardContent className="p-6">
+              {detailLoading ? (
+                <div className="space-y-3"><div className="skeleton-shimmer h-4 w-3/4 rounded" /><div className="skeleton-shimmer h-4 w-1/2 rounded" /><div className="skeleton-shimmer h-4 w-2/3 rounded" /></div>
+              ) : companyDetail?.data_points && Array.isArray(companyDetail.data_points) ? (
+                <div className="space-y-3">
+                  <h3 className="font-serif font-semibold text-sm mb-3">Financial Data Points</h3>
+                  {companyDetail.data_points.filter((dp: any) => (dp?.source ?? '').toLowerCase().includes('filing') || (dp?.metric ?? '').toLowerCase().includes('revenue') || (dp?.metric ?? '').toLowerCase().includes('financ') || (dp?.metric ?? '').toLowerCase().includes('exposure')).map((dp: any, i: number) => (
+                    <div key={i} className="flex justify-between items-center p-2.5 rounded border border-border bg-secondary/20">
+                      <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
+                      <div className="text-right">
+                        <span className="text-sm font-mono text-accent">{dp?.value ?? ''}</span>
+                        <span className="text-xs font-sans text-muted-foreground ml-2">({dp?.source ?? ''})</span>
+                      </div>
+                    </div>
+                  ))}
+                  {companyDetail.data_points.filter((dp: any) => (dp?.source ?? '').toLowerCase().includes('filing') || (dp?.metric ?? '').toLowerCase().includes('revenue') || (dp?.metric ?? '').toLowerCase().includes('financ') || (dp?.metric ?? '').toLowerCase().includes('exposure')).length === 0 && (
+                    <div className="space-y-2">
+                      {companyDetail.data_points.map((dp: any, i: number) => (
+                        <div key={i} className="flex justify-between items-center p-2.5 rounded border border-border bg-secondary/20">
+                          <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
+                          <div className="text-right">
+                            <span className="text-sm font-mono text-accent">{dp?.value ?? ''}</span>
+                            <span className="text-xs font-sans text-muted-foreground ml-2">({dp?.source ?? ''})</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground font-sans">Ask the chat agent: &quot;What are the financial filings for {companyName}?&quot;</p>
+              )}
+            </CardContent></Card>
           </TabsContent>
           <TabsContent value="ownership" className="mt-4">
             <Card className="bg-card border-border"><CardContent className="p-6">
-              {companyProspect?.ownership_summary ? <p className="text-sm font-sans text-foreground">{companyProspect.ownership_summary}</p> : <p className="text-sm text-muted-foreground font-sans">Ownership data available via the Chat agent. Ask about key directors and shareholders.</p>}
+              {companyProspect?.ownership_summary ? <p className="text-sm font-sans text-foreground">{companyProspect.ownership_summary}</p> : detailLoading ? (
+                <div className="space-y-3"><div className="skeleton-shimmer h-4 w-3/4 rounded" /><div className="skeleton-shimmer h-4 w-1/2 rounded" /></div>
+              ) : companyDetail?.data_points ? (
+                <div className="space-y-2">
+                  {companyDetail.data_points.filter((dp: any) => (dp?.source ?? '').toLowerCase().includes('ownership') || (dp?.source ?? '').toLowerCase().includes('director') || (dp?.metric ?? '').toLowerCase().includes('director') || (dp?.metric ?? '').toLowerCase().includes('owner') || (dp?.metric ?? '').toLowerCase().includes('share')).map((dp: any, i: number) => (
+                    <div key={i} className="flex justify-between items-center p-2.5 rounded border border-border bg-secondary/20">
+                      <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
+                      <span className="text-sm font-mono text-accent">{dp?.value ?? ''}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="text-sm text-muted-foreground font-sans">Ask the chat agent about ownership and directors.</p>}
               {Array.isArray(companyProspect?.key_directors) && companyProspect.key_directors.length > 0 && (
                 <div className="mt-3 space-y-2">
                   <h4 className="font-serif font-semibold text-sm">Key Directors</h4>
@@ -180,10 +287,44 @@ export default function Client360Section({ company, allData }: Client360Props) {
             </CardContent></Card>
           </TabsContent>
           <TabsContent value="news" className="mt-4">
-            <Card className="bg-card border-border"><CardContent className="p-6"><p className="text-sm text-muted-foreground font-sans">Recent news and events. Ask the chat agent: "What are the latest news for {companyName}?"</p></CardContent></Card>
+            <Card className="bg-card border-border"><CardContent className="p-6">
+              {detailLoading ? (
+                <div className="space-y-3"><div className="skeleton-shimmer h-4 w-3/4 rounded" /><div className="skeleton-shimmer h-4 w-1/2 rounded" /></div>
+              ) : companyDetail?.data_points ? (
+                <div className="space-y-2">
+                  {companyDetail.data_points.filter((dp: any) => (dp?.source ?? '').toLowerCase().includes('news') || (dp?.metric ?? '').toLowerCase().includes('news') || (dp?.metric ?? '').toLowerCase().includes('event')).map((dp: any, i: number) => (
+                    <div key={i} className="p-2.5 rounded border border-border bg-secondary/20">
+                      <span className="text-sm font-sans text-foreground font-medium">{dp?.metric ?? ''}</span>
+                      <p className="text-sm font-sans text-muted-foreground mt-1">{dp?.value ?? ''}</p>
+                      <span className="text-xs font-sans text-accent">{dp?.source ?? ''}</span>
+                    </div>
+                  ))}
+                  {companyDetail.data_points.filter((dp: any) => (dp?.source ?? '').toLowerCase().includes('news') || (dp?.metric ?? '').toLowerCase().includes('news') || (dp?.metric ?? '').toLowerCase().includes('event')).length === 0 && (
+                    <p className="text-sm text-muted-foreground font-sans">No specific news events found. Ask the chat agent for the latest news.</p>
+                  )}
+                </div>
+              ) : <p className="text-sm text-muted-foreground font-sans">Ask the chat agent: &quot;What are the latest news for {companyName}?&quot;</p>}
+            </CardContent></Card>
           </TabsContent>
           <TabsContent value="signals" className="mt-4">
-            <Card className="bg-card border-border"><CardContent className="p-6"><p className="text-sm text-muted-foreground font-sans">Trade signals and market indicators. Ask the chat agent for analysis.</p></CardContent></Card>
+            <Card className="bg-card border-border"><CardContent className="p-6">
+              {detailLoading ? (
+                <div className="space-y-3"><div className="skeleton-shimmer h-4 w-3/4 rounded" /><div className="skeleton-shimmer h-4 w-1/2 rounded" /></div>
+              ) : companyDetail?.data_points ? (
+                <div className="space-y-2">
+                  {companyDetail.data_points.filter((dp: any) => (dp?.source ?? '').toLowerCase().includes('trade') || (dp?.source ?? '').toLowerCase().includes('signal') || (dp?.metric ?? '').toLowerCase().includes('trade') || (dp?.metric ?? '').toLowerCase().includes('signal')).map((dp: any, i: number) => (
+                    <div key={i} className="p-2.5 rounded border border-border bg-secondary/20">
+                      <span className="text-sm font-sans text-foreground font-medium">{dp?.metric ?? ''}</span>
+                      <p className="text-sm font-sans text-muted-foreground mt-1">{dp?.value ?? ''}</p>
+                      <span className="text-xs font-sans text-accent">{dp?.source ?? ''}</span>
+                    </div>
+                  ))}
+                  {companyDetail.data_points.filter((dp: any) => (dp?.source ?? '').toLowerCase().includes('trade') || (dp?.source ?? '').toLowerCase().includes('signal') || (dp?.metric ?? '').toLowerCase().includes('trade') || (dp?.metric ?? '').toLowerCase().includes('signal')).length === 0 && (
+                    <p className="text-sm text-muted-foreground font-sans">No specific trade signals found. Ask the chat agent for market analysis.</p>
+                  )}
+                </div>
+              ) : <p className="text-sm text-muted-foreground font-sans">Ask the chat agent for trade signals and market analysis.</p>}
+            </CardContent></Card>
           </TabsContent>
         </Tabs>
       </div>
@@ -202,7 +343,17 @@ export default function Client360Section({ company, allData }: Client360Props) {
                 <RiRobotLine className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
                 <p className="text-sm text-muted-foreground font-sans">Start a conversation about your portfolio</p>
                 <div className="mt-4 space-y-2">
-                  {['What is the wallet share for our top clients?', 'Show me risk alerts for the energy sector', 'What are the best cross-sell opportunities?'].map((q, i) => (
+                  {(companyName !== 'Select a Company' ? [
+                    `What are the financial filings and exposure details for ${companyName}?`,
+                    `Who are the key directors and shareholders of ${companyName}?`,
+                    `What cross-sell opportunities exist for ${companyName}?`,
+                    `What recent news or trade signals affect ${companyName}?`
+                  ] : [
+                    'List all companies in the portfolio with their sectors and exposure',
+                    'Which sectors have the highest risk signals based on news events?',
+                    'What are the top cross-sell and wallet growth opportunities?',
+                    'Show the companies with the largest trade signal activity'
+                  ]).map((q, i) => (
                     <button key={i} onClick={() => sendMessage(q)} className="block w-full text-left text-xs font-sans text-accent hover:text-foreground p-2 rounded border border-border hover:bg-secondary/30 transition-colors">{q}</button>
                   ))}
                 </div>

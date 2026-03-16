@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -58,15 +58,44 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick }
     return matchesType && matchesSev
   })
 
+  const hasAutoLoaded = useRef(false)
+
   const handleDeepAnalysis = async () => {
     setDeepLoading(true)
     try {
-      const result = await callAIAgent('Analyze all risk signals and opportunities across the portfolio. Include sector trends, severity assessment, and recommended actions for each signal.', RISK_AGENT_ID)
+      const result = await callAIAgent(
+        `Search the knowledge base CSV files (news_events.csv, trade_signals.csv, companies.csv) to identify ALL risk signals and growth opportunities across the portfolio.
+
+For each signal found in the data, provide:
+- type: "risk" or "opportunity"
+- severity: "High", "Medium", or "Low"
+- company: The exact company name from the CSV data
+- sector: The sector of the company
+- description: Detailed description of the risk or opportunity from the data
+- source: Which data source (news_events.csv, trade_signals.csv, etc.)
+- confidence: High, Medium, or Low
+- justification: Why this is classified as risk or opportunity
+- recommended_action: What the RM should do about it
+- timestamp: Date/time from the data if available
+
+Also provide sector_trends showing macro trends across sectors with sector name, trend direction, impact level, and details.
+
+Use REAL data from the CSV files. Include ALL relevant signals found in news_events.csv and trade_signals.csv.`,
+        RISK_AGENT_ID
+      )
       const parsed = parseAgentResponse(result)
       if (parsed) setDeepData(parsed)
     } catch { /* silently fail */ }
     setDeepLoading(false)
   }
+
+  // Auto-load risk data from the sub-agent if no manager data available
+  useEffect(() => {
+    if (!hasAutoLoaded.current && !loading && allSignals.length === 0 && !deepLoading) {
+      hasAutoLoaded.current = true
+      handleDeepAnalysis()
+    }
+  }, [loading, allSignals.length, deepLoading])
 
   if (loading) return (
     <div className="space-y-4">
@@ -80,7 +109,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick }
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-serif text-xl font-semibold">Risk & Opportunity Monitor</h2>
-          <p className="text-sm font-sans text-muted-foreground">Real-time signals across your portfolio</p>
+          <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Analyzing knowledge base for risk signals...' : 'Real-time signals across your portfolio'}</p>
         </div>
         <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10">
           {deepLoading ? <><RiLoader4Line className="w-4 h-4 mr-2 animate-spin" />Analyzing...</> : <><RiRefreshLine className="w-4 h-4 mr-2" />Deep Analysis</>}
@@ -131,7 +160,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick }
         {filtered.length === 0 && (
           <div className="text-center py-12">
             <RiShieldCheckLine className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground font-sans">No signals match current filters. Adjust filters or run Deep Analysis.</p>
+            <p className="text-sm text-muted-foreground font-sans">{deepLoading ? 'Analyzing knowledge base for risk signals and opportunities...' : 'No signals match current filters. Adjust filters or run Deep Analysis.'}</p>
           </div>
         )}
         <div className="space-y-3 pr-2">

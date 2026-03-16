@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
@@ -73,16 +73,46 @@ const SAMPLE_DATA = {
 }
 
 function parseAgentResponse(result: any) {
-  if (!result?.success || !result?.response?.result) return null
-  let d = result.response.result
+  if (!result?.success) return null
+
+  // Try multiple paths to find the data
+  let d = result?.response?.result ?? result?.response ?? result?.result
+  if (!d) return null
+
+  // Handle string responses (agent may return stringified JSON)
   if (typeof d === 'string') {
     try { d = JSON.parse(d) } catch {
       const p = parseLLMJson(d)
       if (p && typeof p === 'object') d = p; else return null
     }
   }
+
+  // Unwrap nested result objects
   if (d?.result && typeof d.result === 'object' && !Array.isArray(d.result)) d = d.result
   if (d?.response?.result && typeof d.response.result === 'object') d = d.response.result
+
+  // Handle case where text field contains JSON
+  if (d?.text && typeof d.text === 'string' && d.text.includes('{')) {
+    try {
+      const textParsed = JSON.parse(d.text)
+      if (textParsed && typeof textParsed === 'object') d = textParsed
+    } catch {
+      const p = parseLLMJson(d.text)
+      if (p && typeof p === 'object' && (p.portfolio_summary || p.top_opportunities || p.executive_summary)) d = p
+    }
+  }
+
+  // Handle message field containing JSON
+  if (d?.message && typeof d.message === 'string' && d.message.includes('{')) {
+    try {
+      const msgParsed = JSON.parse(d.message)
+      if (msgParsed && typeof msgParsed === 'object') d = msgParsed
+    } catch {
+      const p = parseLLMJson(d.message)
+      if (p && typeof p === 'object' && (p.portfolio_summary || p.top_opportunities || p.executive_summary)) d = p
+    }
+  }
+
   return d
 }
 
@@ -126,13 +156,41 @@ export default function Page() {
 
   const effectiveData = sampleMode ? SAMPLE_DATA : dashboardData
 
+  const hasAutoLoaded = useRef(false)
+
   const refreshInsights = useCallback(async () => {
     setLoading(true)
     setError(null)
     setActiveAgentId(MANAGER_AGENT_ID)
     try {
       const result = await callAIAgent(
-        'Generate comprehensive portfolio insights including portfolio summary, top opportunities, risk alerts, prospects, sector distribution, and wallet summary for the RM dashboard.',
+        `You are the Dashboard Insight Coordinator for a commercial banking RM co-pilot. Search the knowledge base containing these CSV files: companies.csv, filings.csv, trade_signals.csv, news_events.csv, ownership.csv, directors.csv.
+
+Generate a comprehensive dashboard payload with ALL of the following sections populated with REAL data from the knowledge base files:
+
+1. **executive_summary**: A 2-3 sentence overview of the portfolio health based on actual companies and filings data.
+
+2. **portfolio_summary**: Extract from companies.csv and filings.csv:
+   - total_exposure: Sum or estimate total exposure from filings data
+   - active_clients: Count of companies with active relationship status
+   - avg_wallet_utilisation: Calculate from filings and trade data
+   - pipeline_value: Estimate from trade_signals and filings
+   - risk_alerts_count: Count significant risk signals from news_events
+
+3. **top_opportunities**: From companies.csv, filings.csv, trade_signals.csv - identify 5-8 companies with highest wallet growth potential. For each: company_name (exact name from CSV), sector, estimated_wallet, confidence (High/Medium/Low), recommended_action, justification.
+
+4. **risk_alerts**: From news_events.csv and trade_signals.csv - identify 3-6 risk signals. For each: severity (High/Medium/Low), company (exact name from CSV), description, source, recommended_action.
+
+5. **prospects**: From companies.csv, ownership.csv, directors.csv - identify 4-6 companies not fully covered. For each: company_name, sector, estimated_wallet, rationale, suggested_approach.
+
+6. **sector_distribution**: From companies.csv - group by sector with percentage and exposure for each sector.
+
+7. **wallet_summary**: From filings.csv and trade_signals.csv:
+   - total_opportunity: Total estimated wallet opportunity
+   - avg_utilisation: Average wallet utilisation percentage
+   - top_products: Array of product opportunities with product name and opportunity value
+
+IMPORTANT: Use REAL company names, sectors, and figures from the uploaded CSV data. Do NOT use placeholder or generic data. Every company name, sector, and metric should come directly from the knowledge base files.`,
         MANAGER_AGENT_ID
       )
       const parsed = parseAgentResponse(result)
@@ -140,14 +198,22 @@ export default function Page() {
         setDashboardData(parsed)
         setLastRefresh(new Date().toLocaleTimeString())
       } else {
-        setError('Failed to parse dashboard data. Try again.')
+        setError('Failed to parse dashboard data. Try again or toggle Sample Data.')
       }
     } catch {
-      setError('Failed to load insights. Please try again.')
+      setError('Failed to load insights. Please try again or toggle Sample Data.')
     }
     setActiveAgentId(null)
     setLoading(false)
   }, [])
+
+  // Auto-trigger refresh on mount to load real KB data
+  useEffect(() => {
+    if (!hasAutoLoaded.current && !sampleMode) {
+      hasAutoLoaded.current = true
+      refreshInsights()
+    }
+  }, [refreshInsights, sampleMode])
 
   const handleCompanyClick = useCallback((company: any) => {
     setSelectedCompany(company)

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -58,15 +58,43 @@ export default function ProspectsSection({ prospectsData, loading, onCompanyClic
     return matchesSearch && matchesSector && matchesConf
   })
 
+  const hasAutoLoaded = useRef(false)
+
   const handleDeepAnalysis = async () => {
     setDeepLoading(true)
     try {
-      const result = await callAIAgent('Identify all uncovered sector players, new prospects, and high-potential companies for wallet share maximisation. Include sector gaps analysis.', PROSPECT_AGENT_ID)
+      const result = await callAIAgent(
+        `Search the knowledge base CSV files (companies.csv, ownership.csv, directors.csv, filings.csv, trade_signals.csv) to identify ALL uncovered sector players and new prospects.
+
+For each prospect found in the data, provide:
+- company_name: The exact company name from companies.csv
+- sector: The sector from companies.csv
+- segment: The segment from companies.csv
+- estimated_wallet: Estimate based on filings and trade data
+- confidence: High, Medium, or Low
+- key_directors: Array of directors from directors.csv with name and title
+- rationale: Why this company is a good prospect based on the data
+- suggested_approach: Recommended first-contact strategy
+- ownership_summary: Key ownership details from ownership.csv
+
+Also provide sector_gaps showing which sectors have uncovered companies and the total estimated opportunity.
+
+Use REAL company names and data from the CSV files. Return as many prospects as found in the data.`,
+        PROSPECT_AGENT_ID
+      )
       const parsed = parseAgentResponse(result)
       if (parsed) setDeepData(parsed)
     } catch { /* silently fail */ }
     setDeepLoading(false)
   }
+
+  // Auto-load prospects data from the sub-agent if no manager data available
+  useEffect(() => {
+    if (!hasAutoLoaded.current && !loading && prospects.length === 0 && !deepLoading) {
+      hasAutoLoaded.current = true
+      handleDeepAnalysis()
+    }
+  }, [loading, prospects.length, deepLoading])
 
   if (loading) return (
     <div className="space-y-4">
@@ -80,7 +108,7 @@ export default function ProspectsSection({ prospectsData, loading, onCompanyClic
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-serif text-xl font-semibold">Prospect Identification</h2>
-          <p className="text-sm font-sans text-muted-foreground">{totalProspects} prospects identified across sectors</p>
+          <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Searching knowledge base for prospects...' : `${totalProspects} prospects identified across sectors`}</p>
         </div>
         <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10">
           {deepLoading ? <><RiLoader4Line className="w-4 h-4 mr-2 animate-spin" />Analyzing...</> : <><RiRefreshLine className="w-4 h-4 mr-2" />Deep Analysis</>}
@@ -135,7 +163,7 @@ export default function ProspectsSection({ prospectsData, loading, onCompanyClic
 
       {/* Prospect Cards */}
       <ScrollArea className="h-[calc(100vh-400px)]">
-        {filtered.length === 0 && <div className="text-center py-12"><RiUserSearchLine className="w-12 h-12 text-muted-foreground mx-auto mb-3" /><p className="text-sm text-muted-foreground font-sans">No prospects found. Try adjusting filters or run Deep Analysis.</p></div>}
+        {filtered.length === 0 && <div className="text-center py-12"><RiUserSearchLine className="w-12 h-12 text-muted-foreground mx-auto mb-3" /><p className="text-sm text-muted-foreground font-sans">{deepLoading ? 'Analyzing knowledge base for prospects...' : 'No prospects found matching filters. Try adjusting filters or run Deep Analysis.'}</p></div>}
         <div className="space-y-3 pr-2">
           {filtered.map((p: any, i: number) => {
             const isExpanded = expanded[i] ?? false

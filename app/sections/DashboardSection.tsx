@@ -75,6 +75,20 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
 
   if (loading) return <SkeletonCards />
 
+  if (!data) return (
+    <div className="space-y-6">
+      <Card className="bg-card border-border">
+        <CardContent className="p-8 text-center">
+          <RiBarChartBoxLine className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+          <h3 className="font-serif text-lg font-semibold text-foreground mb-2">Loading Portfolio Insights</h3>
+          <p className="text-sm font-sans text-muted-foreground mb-4">The AI agents are analyzing your knowledge base data (companies, filings, trade signals, news events, ownership, directors) to generate real-time portfolio insights.</p>
+          <p className="text-xs font-sans text-muted-foreground">This typically takes 30-60 seconds on first load. If the data doesn&apos;t appear, click &quot;Refresh Insights&quot; in the header.</p>
+        </CardContent>
+      </Card>
+      <SkeletonCards />
+    </div>
+  )
+
   return (
     <div className="space-y-6">
       {/* Executive Summary */}
@@ -106,7 +120,7 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
             </CardHeader>
             <CardContent className="px-6 pb-6">
               <ScrollArea className="h-[320px] pr-2">
-                {topOps.length === 0 && <p className="text-sm text-muted-foreground font-sans">No opportunities data available. Click Refresh Insights to load.</p>}
+                {topOps.length === 0 && <p className="text-sm text-muted-foreground font-sans">Opportunities are being analyzed from KB data. Click Refresh Insights if needed.</p>}
                 <div className="space-y-3">
                   {topOps.map((op: any, i: number) => (
                     <div key={i} className="p-4 rounded-lg border border-border bg-secondary/30 hover:bg-secondary/50 transition-colors cursor-pointer" onClick={() => onCompanyClick({ company_name: op?.company_name, sector: op?.sector })}>
