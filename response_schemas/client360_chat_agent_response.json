@@ -1,0 +1,50 @@
+{
+  "agent_name": "Client360 Chat Agent",
+  "agent_id": "69b869c10472dd578e2f929a",
+  "description": "Agentic chatbot for Client 360 view; answers RM questions about specific companies, sectors, risks, opportunities by searching all knowledge base files",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "answer": "string",
+    "confidence": "string",
+    "data_points": [
+      {
+        "metric": "string",
+        "value": "string",
+        "source": "string"
+      }
+    ],
+    "recommendations": [
+      {
+        "action": "string",
+        "rationale": "string",
+        "priority": "string"
+      }
+    ],
+    "suggested_followups": [
+      "string"
+    ]
+  },
+  "example_response": {
+    "answer": "sample string",
+    "confidence": "sample string",
+    "data_points": [
+      {
+        "metric": "sample string",
+        "value": "sample string",
+        "source": "sample string"
+      }
+    ],
+    "recommendations": [
+      {
+        "action": "sample string",
+        "rationale": "sample string",
+        "priority": "sample string"
+      }
+    ],
+    "suggested_followups": [
+      "sample string"
+    ]
+  }
+}

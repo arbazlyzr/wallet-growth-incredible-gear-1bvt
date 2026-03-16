@@ -1,0 +1,40 @@
+{
+  "agent_id": "69b8695e07a69b5a224179e0",
+  "agent_name": "Portfolio Analyst Agent",
+  "agent_type": "json",
+  "accessor": "json",
+  "has_module_outputs": false,
+  "response_schema": {
+    "portfolio_summary": {
+      "total_exposure": "string",
+      "active_clients": "string",
+      "avg_wallet_utilisation": "string",
+      "pipeline_value": "string"
+    },
+    "sector_distribution": [
+      {
+        "sector": "string",
+        "percentage": "string",
+        "exposure": "string",
+        "client_count": "string"
+      }
+    ],
+    "top_accounts": [
+      {
+        "company_name": "string",
+        "sector": "string",
+        "health_score": "string",
+        "exposure": "string",
+        "trend": "string"
+      }
+    ],
+    "recent_activity": [
+      {
+        "activity": "string",
+        "company": "string",
+        "timestamp": "string",
+        "type": "string"
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "agent_id": "69b869701a509b54f0c8ce95",
+  "agent_name": "Prospect Identification Agent",
+  "agent_type": "json",
+  "accessor": "json",
+  "has_module_outputs": false,
+  "response_schema": {
+    "total_prospects": "string",
+    "prospects": [
+      {
+        "company_name": "string",
+        "sector": "string",
+        "segment": "string",
+        "estimated_wallet": "string",
+        "confidence": "string",
+        "key_directors": [
+          {
+            "name": "string",
+            "title": "string"
+          }
+        ],
+        "rationale": "string",
+        "suggested_approach": "string",
+        "ownership_summary": "string"
+      }
+    ],
+    "sector_gaps": [
+      {
+        "sector": "string",
+        "uncovered_count": "string",
+        "total_estimated_opportunity": "string"
+      }
+    ]
+  }
+}

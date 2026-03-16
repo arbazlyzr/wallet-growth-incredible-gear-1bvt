@@ -1,0 +1,62 @@
+{
+  "agent_id": "69b869aea4bc5b5556d8e19b",
+  "agent_name": "Dashboard Insight Coordinator",
+  "agent_type": "json",
+  "accessor": "json",
+  "has_module_outputs": false,
+  "response_schema": {
+    "executive_summary": "string",
+    "portfolio_summary": {
+      "total_exposure": "string",
+      "active_clients": "string",
+      "avg_wallet_utilisation": "string",
+      "pipeline_value": "string",
+      "risk_alerts_count": "string"
+    },
+    "top_opportunities": [
+      {
+        "company_name": "string",
+        "sector": "string",
+        "estimated_wallet": "string",
+        "confidence": "string",
+        "recommended_action": "string",
+        "justification": "string"
+      }
+    ],
+    "risk_alerts": [
+      {
+        "severity": "string",
+        "company": "string",
+        "description": "string",
+        "source": "string",
+        "recommended_action": "string"
+      }
+    ],
+    "prospects": [
+      {
+        "company_name": "string",
+        "sector": "string",
+        "estimated_wallet": "string",
+        "rationale": "string",
+        "suggested_approach": "string"
+      }
+    ],
+    "sector_distribution": [
+      {
+        "sector": "string",
+        "percentage": "string",
+        "exposure": "string"
+      }
+    ],
+    "wallet_summary": {
+      "total_opportunity": "string",
+      "avg_utilisation": "string",
+      "top_products": [
+        {
+          "product": "string",
+          "opportunity": "string"
+        }
+      ]
+    }
+  }
+}

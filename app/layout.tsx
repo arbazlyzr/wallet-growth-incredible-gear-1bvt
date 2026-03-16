@@ -10,8 +10,8 @@ import { HydrationGuard } from '@/components/HydrationGuard'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  title: 'Next.js App',
-  description: 'Built with Next.js, React, and Tailwind CSS',
+  title: 'DeloitteRM Co-Pilot',
+  description: 'AI-powered Wallet Share Maximisation Dashboard',
   icons: {
     icon: '/lyzr.png',
   },

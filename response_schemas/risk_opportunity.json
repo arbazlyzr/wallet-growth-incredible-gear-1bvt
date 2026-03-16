@@ -1,0 +1,33 @@
+{
+  "agent_id": "69b86981b21591dc4b8e6557",
+  "agent_name": "Risk and Opportunity Agent",
+  "agent_type": "json",
+  "accessor": "json",
+  "has_module_outputs": false,
+  "response_schema": {
+    "risk_alerts_count": "string",
+    "opportunities_count": "string",
+    "signals": [
+      {
+        "type": "string",
+        "severity": "string",
+        "company": "string",
+        "sector": "string",
+        "description": "string",
+        "source": "string",
+        "confidence": "string",
+        "justification": "string",
+        "recommended_action": "string",
+        "timestamp": "string"
+      }
+    ],
+    "sector_trends": [
+      {
+        "sector": "string",
+        "trend": "string",
+        "impact": "string",
+        "details": "string"
+      }
+    ]
+  }
+}

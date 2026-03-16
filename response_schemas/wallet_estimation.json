@@ -1,0 +1,37 @@
+{
+  "agent_id": "69b86993e83b9fee4577a7f5",
+  "agent_name": "Wallet Estimation Agent",
+  "agent_type": "json",
+  "accessor": "json",
+  "has_module_outputs": false,
+  "response_schema": {
+    "total_wallet_opportunity": "string",
+    "avg_utilisation": "string",
+    "top_opportunities": [
+      {
+        "company_name": "string",
+        "sector": "string",
+        "estimated_wallet": "string",
+        "current_share": "string",
+        "gap": "string",
+        "confidence": "string",
+        "products": [
+          {
+            "product": "string",
+            "potential_revenue": "string",
+            "priority": "string"
+          }
+        ],
+        "recommended_action": "string",
+        "justification": "string"
+      }
+    ],
+    "product_opportunities_summary": [
+      {
+        "product": "string",
+        "total_opportunity": "string",
+        "clients_eligible": "string"
+      }
+    ]
+  }
+}

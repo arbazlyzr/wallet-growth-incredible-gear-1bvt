@@ -1,0 +1,75 @@
+{
+  "workflow": "DeloitteRM Co-Pilot",
+  "status": "complete",
+  "rag_id": "69b8693bc09ad5d984904a62",
+  "rag_name": "deloittermcopkb27cv",
+  "knowledge_base": {
+    "name": "DeloitteRM_CoP_KB",
+    "rag_id": "69b8693bc09ad5d984904a62",
+    "rag_name": "deloittermcopkb27cv",
+    "files_ingested": [
+      "companies.csv",
+      "directors.csv",
+      "filings.csv",
+      "news_events.csv",
+      "ownership.csv",
+      "trade_signals.csv"
+    ]
+  },
+  "agents": {
+    "portfolio_analyst": {
+      "agent_id": "69b8695e07a69b5a224179e0",
+      "name": "Portfolio Analyst Agent",
+      "type": "sub_agent",
+      "has_knowledge_base": true,
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-6"
+    },
+    "prospect_identification": {
+      "agent_id": "69b869701a509b54f0c8ce95",
+      "name": "Prospect Identification Agent",
+      "type": "sub_agent",
+      "has_knowledge_base": true,
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-6"
+    },
+    "risk_opportunity": {
+      "agent_id": "69b86981b21591dc4b8e6557",
+      "name": "Risk and Opportunity Agent",
+      "type": "sub_agent",
+      "has_knowledge_base": true,
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-6"
+    },
+    "wallet_estimation": {
+      "agent_id": "69b86993e83b9fee4577a7f5",
+      "name": "Wallet Estimation Agent",
+      "type": "sub_agent",
+      "has_knowledge_base": true,
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-6"
+    },
+    "dashboard_coordinator": {
+      "agent_id": "69b869aea4bc5b5556d8e19b",
+      "name": "Dashboard Insight Coordinator",
+      "type": "manager",
+      "has_knowledge_base": false,
+      "provider": "openai",
+      "model": "gpt-4.1",
+      "managed_agents": [
+        "69b8695e07a69b5a224179e0",
+        "69b869701a509b54f0c8ce95",
+        "69b86981b21591dc4b8e6557",
+        "69b86993e83b9fee4577a7f5"
+      ]
+    },
+    "client360_chat": {
+      "agent_id": "69b869c10472dd578e2f929a",
+      "name": "Client360 Chat Agent",
+      "type": "independent",
+      "has_knowledge_base": true,
+      "provider": "openai",
+      "model": "gpt-4.1"
+    }
+  }
+}

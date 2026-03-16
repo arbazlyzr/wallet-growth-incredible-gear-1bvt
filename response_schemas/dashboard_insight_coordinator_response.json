@@ -1,0 +1,118 @@
+{
+  "agent_name": "Dashboard Insight Coordinator",
+  "agent_id": "69b869aea4bc5b5556d8e19b",
+  "description": "Orchestrates all sub-agents to generate consolidated portfolio insights, opportunities, risks, and wallet estimations; aggregates and structures results for dashboard display",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "executive_summary": "string",
+    "portfolio_summary": {
+      "total_exposure": "string",
+      "active_clients": "string",
+      "avg_wallet_utilisation": "string",
+      "pipeline_value": "string",
+      "risk_alerts_count": "string"
+    },
+    "top_opportunities": [
+      {
+        "company_name": "string",
+        "sector": "string",
+        "estimated_wallet": "string",
+        "confidence": "string",
+        "recommended_action": "string",
+        "justification": "string"
+      }
+    ],
+    "risk_alerts": [
+      {
+        "severity": "string",
+        "company": "string",
+        "description": "string",
+        "source": "string",
+        "recommended_action": "string"
+      }
+    ],
+    "prospects": [
+      {
+        "company_name": "string",
+        "sector": "string",
+        "estimated_wallet": "string",
+        "rationale": "string",
+        "suggested_approach": "string"
+      }
+    ],
+    "sector_distribution": [
+      {
+        "sector": "string",
+        "percentage": "string",
+        "exposure": "string"
+      }
+    ],
+    "wallet_summary": {
+      "total_opportunity": "string",
+      "avg_utilisation": "string",
+      "top_products": [
+        {
+          "product": "string",
+          "opportunity": "string"
+        }
+      ]
+    }
+  },
+  "example_response": {
+    "executive_summary": "sample string",
+    "portfolio_summary": {
+      "total_exposure": "sample string",
+      "active_clients": "sample string",
+      "avg_wallet_utilisation": "sample string",
+      "pipeline_value": "sample string",
+      "risk_alerts_count": "sample string"
+    },
+    "top_opportunities": [
+      {
+        "company_name": "sample string",
+        "sector": "sample string",
+        "estimated_wallet": "sample string",
+        "confidence": "sample string",
+        "recommended_action": "sample string",
+        "justification": "sample string"
+      }
+    ],
+    "risk_alerts": [
+      {
+        "severity": "sample string",
+        "company": "sample string",
+        "description": "sample string",
+        "source": "sample string",
+        "recommended_action": "sample string"
+      }
+    ],
+    "prospects": [
+      {
+        "company_name": "sample string",
+        "sector": "sample string",
+        "estimated_wallet": "sample string",
+        "rationale": "sample string",
+        "suggested_approach": "sample string"
+      }
+    ],
+    "sector_distribution": [
+      {
+        "sector": "sample string",
+        "percentage": "sample string",
+        "exposure": "sample string"
+      }
+    ],
+    "wallet_summary": {
+      "total_opportunity": "sample string",
+      "avg_utilisation": "sample string",
+      "top_products": [
+        {
+          "product": "sample string",
+          "opportunity": "sample string"
+        }
+      ]
+    }
+  }
+}
