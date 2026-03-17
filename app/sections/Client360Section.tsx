@@ -183,10 +183,10 @@ export default function Client360Section({ company, allData }: Client360Props) {
     setDeepDiveLoading(prev => ({ ...prev, [topic]: true }))
 
     const prompts: Record<string, string> = {
-      financials: `Look up the company "${companyName}" in the knowledge base and return ALL financial data you can find - filings, revenue, exposure amounts, financial metrics, dates. ONLY use data from the uploaded files. If data exists, return it as structured data_points. If no financial data exists, say so clearly.`,
-      ownership: `Look up the company "${companyName}" in the knowledge base and return ALL ownership and governance data - shareholders, ownership percentages, directors, titles, corporate relationships. ONLY use data from the uploaded files. If data exists, return it as structured data_points.`,
-      news: `Look up the company "${companyName}" in the knowledge base and return ALL news, events, and announcements. ONLY use data from the uploaded files. Return each item with date, headline, description, source. If no news data exists, say so clearly.`,
-      signals: `Look up the company "${companyName}" in the knowledge base and return ALL trade signals and market indicators. ONLY use data from the uploaded files. Return each signal with type, date, value, direction. If no trade signal data exists, say so clearly.`
+      financials: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio (companies.pdf). Search ALL uploaded files (filings, trade_signals, etc.) and return ALL financial data you can find - filings, revenue, exposure amounts, financial metrics, dates, SIC codes. ONLY use data from the uploaded files. If data exists, return it as structured data_points with metric, value, and source fields. If no financial data exists, say so clearly.`,
+      ownership: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio (companies.pdf). Search ALL uploaded files (ownership, directors, etc.) and return ALL ownership and governance data - shareholders, ownership percentages, directors, titles, corporate relationships, company_number, incorporation date, registered city, country. ONLY use data from the uploaded files. If data exists, return it as structured data_points.`,
+      news: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio (companies.pdf). Search ALL uploaded files (news_events, etc.) and return ALL news, events, and announcements related to this company. ONLY use data from the uploaded files. Return each item with date, headline, description, source. If no news data exists, say so clearly.`,
+      signals: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio (companies.pdf). Search ALL uploaded files (trade_signals, etc.) and return ALL trade signals and market indicators for this company. ONLY use data from the uploaded files. Return each signal with type, date, value, direction. If no trade signal data exists, say so clearly.`
     }
 
     try {
@@ -205,8 +205,8 @@ export default function Client360Section({ company, allData }: Client360Props) {
     const text = msg ?? input
     if (!text.trim()) return
     const contextPrefix = companyName !== 'Select a Company'
-      ? `Regarding the company "${companyName}" in the ${company?.sector ?? 'unknown'} sector, search the ENTIRE knowledge base (all uploaded files) and provide detailed findings. ONLY use data from the uploaded files - do NOT use external or internet data. Answer: `
-      : 'Search the entire knowledge base (all uploaded files) and answer using ONLY data from the uploaded files - do NOT use external or internet data: '
+      ? `Regarding the company "${companyName}" which is from our portfolio (companies.pdf), search the ENTIRE knowledge base (all uploaded files including filings, ownership, directors, news_events, trade_signals) and provide detailed findings. ONLY use data from the uploaded files - do NOT use external or internet data. Answer: `
+      : 'Search the entire knowledge base (all uploaded files) and answer using ONLY data from the uploaded files - do NOT use external or internet data. Our portfolio companies are: BP P.L.C., SHELL PLC, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, DELIVEROO LIMITED, WISE PLC, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED. Answer: '
     setMessages(prev => [...prev, { role: 'user', content: text }])
     setInput('')
     setChatLoading(true)
@@ -614,10 +614,10 @@ export default function Client360Section({ company, allData }: Client360Props) {
                           `What cross-sell opportunities exist for ${companyName}?`,
                           `What recent news or trade signals affect ${companyName}?`
                         ] : [
-                          'List all companies in the portfolio with their sectors',
-                          'Which sectors have the highest risk signals?',
-                          'What are the top wallet growth opportunities?',
-                          'Show companies with the largest trade activity'
+                          'List all 30 companies in our portfolio from companies.pdf',
+                          'What data do we have for BP P.L.C. and SHELL PLC?',
+                          'Which companies have risk signals in the knowledge base?',
+                          'Show ownership data for BARCLAYS PLC and LLOYDS BANKING GROUP PLC'
                         ]).map((q, i) => (
                           <button
                             key={i}

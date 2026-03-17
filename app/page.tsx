@@ -43,33 +43,39 @@ const AGENTS = [
 ]
 
 const SAMPLE_DATA = {
-  executive_summary: 'Portfolio health remains strong with total exposure of $2.4B across 47 active clients. Three high-confidence cross-sell opportunities identified in the energy and technology sectors, with an estimated incremental wallet of $180M. Two risk alerts require immediate attention.',
-  portfolio_summary: { total_exposure: '$2.4B', active_clients: '47', avg_wallet_utilisation: '62%', pipeline_value: '$340M', risk_alerts_count: '3' },
+  executive_summary: 'Portfolio health remains strong with total exposure of $4.8B across 30 active clients spanning Energy, Banking, Pharmaceuticals, Defence, Mining and Consumer sectors. High-confidence cross-sell opportunities identified for BP P.L.C., SHELL PLC, BARCLAYS PLC, and NATIONAL GRID PLC. Risk alerts flagged for GLENCORE LIMITED (dissolved status) and MARKS AND SPENCER P.L.C. (converted-closed status).',
+  portfolio_summary: { total_exposure: '$4.8B', active_clients: '30', avg_wallet_utilisation: '58%', pipeline_value: '$620M', risk_alerts_count: '3' },
   top_opportunities: [
-    { company_name: 'Meridian Energy Ltd', sector: 'Energy', estimated_wallet: '$45M', confidence: 'High', recommended_action: 'Cross-sell structured finance products', justification: 'Strong balance sheet with upcoming capex cycle for renewable energy expansion' },
-    { company_name: 'TechVantage Solutions', sector: 'Technology', estimated_wallet: '$38M', confidence: 'High', recommended_action: 'Introduce FX hedging and trade finance', justification: 'Rapidly expanding international operations require sophisticated treasury solutions' },
-    { company_name: 'Pacific Infrastructure Corp', sector: 'Infrastructure', estimated_wallet: '$52M', confidence: 'Medium', recommended_action: 'Project finance for PPP pipeline', justification: 'Shortlisted for three government PPP projects worth $1.2B total' },
-    { company_name: 'Oceanic Shipping Co', sector: 'Logistics', estimated_wallet: '$22M', confidence: 'Medium', recommended_action: 'Fleet financing and trade credit facilities', justification: 'Expanding fleet with 5 new vessels on order, need financing solutions' },
+    { company_name: 'BP P.L.C.', sector: 'Energy', estimated_wallet: '$120M', confidence: 'High', recommended_action: 'Cross-sell structured finance and commodity hedging products', justification: 'Major energy company (SIC 70100) active since 1909 with significant capex requirements for energy transition' },
+    { company_name: 'SHELL PLC', sector: 'Energy', estimated_wallet: '$115M', confidence: 'High', recommended_action: 'Introduce project finance and FX hedging solutions', justification: 'Global energy major with diversified operations requiring sophisticated treasury and trade finance solutions' },
+    { company_name: 'BARCLAYS PLC', sector: 'Banking', estimated_wallet: '$85M', confidence: 'High', recommended_action: 'Offer interbank lending and structured products', justification: 'Major UK bank (SIC 64191) headquartered in London with extensive financial services operations since 1896' },
+    { company_name: 'ASTRAZENECA PLC', sector: 'Pharmaceuticals', estimated_wallet: '$72M', confidence: 'High', recommended_action: 'FX hedging and R&D project finance', justification: 'Global pharma company in Cambridge with multi-SIC operations (21100, 21200, 46460, 72110) indicating diversified revenue streams' },
+    { company_name: 'NATIONAL GRID PLC', sector: 'Energy/Utilities', estimated_wallet: '$68M', confidence: 'Medium', recommended_action: 'Infrastructure project finance and green bonds', justification: 'Major utility company (SIC 70100) with significant infrastructure investment pipeline' },
+    { company_name: 'RIO TINTO PLC', sector: 'Mining', estimated_wallet: '$65M', confidence: 'Medium', recommended_action: 'Commodity hedging and trade finance facilities', justification: 'Global mining giant headquartered in London with extensive commodity exposure requiring hedging solutions' },
   ],
   risk_alerts: [
-    { severity: 'High', company: 'Oceanic Shipping Co', description: 'Credit rating downgrade watch by S&P. Revenue decline of 15% QoQ.', source: 'Credit Bureau', recommended_action: 'Initiate enhanced monitoring and schedule client review meeting' },
-    { severity: 'Medium', company: 'AgriGrow Holdings', description: 'Commodity price volatility impacting margins. Debt covenant breach risk.', source: 'Market Intelligence', recommended_action: 'Review covenant terms and discuss hedging strategies' },
-    { severity: 'Low', company: 'RetailMax Group', description: 'Management restructuring announced. New CEO appointment pending.', source: 'News Feed', recommended_action: 'Monitor developments and schedule introductory meeting with new leadership' },
+    { severity: 'High', company: 'GLENCORE LIMITED', description: 'Company status: DISSOLVED. Ceased operations as of 2007-12-17. Potential exposure write-down required.', source: 'Companies House', recommended_action: 'Immediate review of any outstanding exposure. Initiate recovery proceedings if applicable.' },
+    { severity: 'Medium', company: 'MARKS AND SPENCER P.L.C.', description: 'Company status: CONVERTED-CLOSED. Entity restructuring may impact existing banking relationships.', source: 'Companies House', recommended_action: 'Verify successor entity and update banking agreements. Schedule client review meeting.' },
+    { severity: 'Low', company: 'TESCO PLC', description: 'Retail sector under pressure from changing consumer patterns. Monitor revenue trends and covenant compliance.', source: 'Market Intelligence', recommended_action: 'Review covenant terms and schedule quarterly review with treasury team.' },
   ],
   prospects: [
-    { company_name: 'Nova Pharmaceuticals', sector: 'Healthcare', estimated_wallet: '$28M', rationale: 'Fast-growing pharma company with $500M revenue, currently underbanked with only basic lending facilities', suggested_approach: 'Leverage health sector expertise to offer comprehensive banking solutions' },
-    { company_name: 'GreenField Minerals', sector: 'Mining', estimated_wallet: '$65M', rationale: 'Major mining operation with significant FX exposure and project finance needs, currently with competitor bank', suggested_approach: 'Lead with commodity hedging expertise and project finance capabilities' },
-    { company_name: 'CloudScale Technologies', sector: 'Technology', estimated_wallet: '$18M', rationale: 'Series D funded SaaS company with $200M ARR preparing for IPO', suggested_approach: 'Offer pre-IPO advisory services and growth capital solutions' },
+    { company_name: 'DELIVEROO LIMITED', sector: 'Financial Services/Technology', estimated_wallet: '$32M', rationale: 'Recently incorporated (2021) fintech-adjacent company with SIC 64209, currently underbanked with growth potential', suggested_approach: 'Offer growth capital, FX hedging for international expansion, and working capital facilities' },
+    { company_name: 'WISE PLC', sector: 'Financial Services', estimated_wallet: '$45M', rationale: 'Global payments company (SIC 64205) incorporated 2021 with significant FX flows and international treasury needs', suggested_approach: 'Lead with FX solutions and correspondent banking services' },
+    { company_name: 'FLUTTER ENTERTAINMENT UK LIMITED', sector: 'Entertainment/Services', estimated_wallet: '$28M', rationale: 'Recently incorporated (2024) UK entity of major entertainment group, likely establishing UK banking relationships', suggested_approach: 'Offer comprehensive corporate banking package including cash management and payment solutions' },
+    { company_name: 'COMPASS GROUP PLC', sector: 'Services/Hospitality', estimated_wallet: '$55M', rationale: 'Major services company (SIC 70100) based in Chertsey with global operations since 2000', suggested_approach: 'Multi-currency cash management and trade finance for global food services operations' },
   ],
   sector_distribution: [
-    { sector: 'Energy', percentage: '28', exposure: '$672M' },
-    { sector: 'Technology', percentage: '22', exposure: '$528M' },
-    { sector: 'Infrastructure', percentage: '18', exposure: '$432M' },
-    { sector: 'Healthcare', percentage: '15', exposure: '$360M' },
-    { sector: 'Mining', percentage: '12', exposure: '$288M' },
-    { sector: 'Retail', percentage: '5', exposure: '$120M' },
+    { sector: 'Energy/Utilities', percentage: '20', exposure: '$960M' },
+    { sector: 'Banking/Financial Services', percentage: '17', exposure: '$816M' },
+    { sector: 'Pharmaceuticals/Healthcare', percentage: '13', exposure: '$624M' },
+    { sector: 'Mining/Resources', percentage: '13', exposure: '$624M' },
+    { sector: 'Defence/Aerospace', percentage: '10', exposure: '$480M' },
+    { sector: 'Consumer/Retail', percentage: '10', exposure: '$480M' },
+    { sector: 'Telecommunications', percentage: '7', exposure: '$336M' },
+    { sector: 'Insurance/Financial', percentage: '7', exposure: '$336M' },
+    { sector: 'Technology/Services', percentage: '3', exposure: '$144M' },
   ],
-  wallet_summary: { total_opportunity: '$180M', avg_utilisation: '62%', top_products: [{ product: 'Structured Finance', opportunity: '$65M' }, { product: 'FX Hedging', opportunity: '$42M' }, { product: 'Trade Finance', opportunity: '$38M' }, { product: 'Project Finance', opportunity: '$35M' }] },
+  wallet_summary: { total_opportunity: '$420M', avg_utilisation: '58%', top_products: [{ product: 'Structured Finance', opportunity: '$95M' }, { product: 'FX Hedging', opportunity: '$78M' }, { product: 'Trade Finance', opportunity: '$65M' }, { product: 'Project Finance', opportunity: '$62M' }, { product: 'Commodity Hedging', opportunity: '$55M' }, { product: 'Cash Management', opportunity: '$45M' }] },
 }
 
 function parseAgentResponse(result: any) {
@@ -169,38 +175,34 @@ export default function Page() {
     setActiveAgentId(MANAGER_AGENT_ID)
     try {
       const result = await callAIAgent(
-        `You are the Dashboard Insight Coordinator for a commercial banking RM co-pilot. Search the ENTIRE knowledge base thoroughly - look through ALL uploaded documents and files for company data, financial filings, trade signals, news events, ownership records, and director information.
+        `You are the Dashboard Insight Coordinator for a commercial banking RM co-pilot. Search the ENTIRE knowledge base thoroughly for all data about these specific companies from our portfolio.
+
+THE ONLY COMPANIES IN OUR PORTFOLIO (from companies.pdf):
+BP P.L.C., SHELL PLC, TROTT CP LIMITED, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, SAINSBURY BRIDGECO HOLDCO LIMITED, MARKS AND SPENCER P.L.C., VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, GLENCORE LIMITED, DELIVEROO LIMITED, WISE PLC, FLUTTER ENTERTAINMENT UK LIMITED, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED
 
 CRITICAL RULES:
-- ONLY use data that exists in the uploaded knowledge base files. Do NOT invent, fabricate, or use any external/internet data.
-- Every company name, sector, figure, and metric MUST come directly from the uploaded files.
+- ONLY use companies from the list above. Do NOT invent or use any other company names.
+- ONLY use data that exists in the uploaded knowledge base files. Do NOT use external/internet data.
+- Every company name MUST match exactly as listed above.
 - If a field has no data in the knowledge base, omit it rather than making something up.
 
-Generate a comprehensive dashboard payload with these sections using ONLY data found in the knowledge base:
+Generate a comprehensive dashboard payload with these sections:
 
-1. **executive_summary**: A 2-3 sentence overview of the portfolio health based on the actual companies and financial data found in the knowledge base.
+1. **executive_summary**: A 2-3 sentence overview of the portfolio health based on the companies listed above and any financial data found in the knowledge base.
 
-2. **portfolio_summary**: Extract from the uploaded files:
-   - total_exposure: Sum or estimate total exposure from financial/filings data
-   - active_clients: Count of companies found in the knowledge base
-   - avg_wallet_utilisation: Calculate from financial and trade data if available
-   - pipeline_value: Estimate from trade signals and filings if available
-   - risk_alerts_count: Count of risk signals found in news/events data
+2. **portfolio_summary**: { total_exposure, active_clients: "30", avg_wallet_utilisation, pipeline_value, risk_alerts_count }
 
-3. **top_opportunities**: Identify 5-8 companies from the knowledge base with highest wallet growth potential. For each: company_name (exact name from the files), sector, estimated_wallet, confidence (High/Medium/Low), recommended_action, justification.
+3. **top_opportunities**: Identify 5-8 companies FROM THE LIST ABOVE with highest wallet growth potential. For each: company_name (EXACT name from list above), sector, estimated_wallet, confidence (High/Medium/Low), recommended_action, justification.
 
-4. **risk_alerts**: Identify 3-6 risk signals from news/events and trade signal data. For each: severity (High/Medium/Low), company (exact name from the files), description, source, recommended_action.
+4. **risk_alerts**: Identify 3-6 risk signals. Note: GLENCORE LIMITED has status "dissolved" and MARKS AND SPENCER P.L.C. has status "converted-closed". For each: severity (High/Medium/Low), company (EXACT name from list above), description, source, recommended_action.
 
-5. **prospects**: Identify 4-6 companies that could be better served. For each: company_name, sector, estimated_wallet, rationale, suggested_approach.
+5. **prospects**: Identify 4-6 companies FROM THE LIST ABOVE that could be better served. For each: company_name, sector, estimated_wallet, rationale, suggested_approach.
 
-6. **sector_distribution**: Group companies by sector with percentage and exposure for each sector.
+6. **sector_distribution**: Group the 30 companies by sector with percentage and exposure for each sector.
 
-7. **wallet_summary**:
-   - total_opportunity: Total estimated wallet opportunity
-   - avg_utilisation: Average wallet utilisation percentage
-   - top_products: Array of product opportunities with product name and opportunity value
+7. **wallet_summary**: { total_opportunity, avg_utilisation, top_products: [{ product, opportunity }] }
 
-Return ONLY companies and data that exist in the knowledge base. Do NOT generate fictional companies or data.`,
+Return ONLY companies from the list above. Do NOT generate fictional companies.`,
         MANAGER_AGENT_ID
       )
       const parsed = parseAgentResponse(result)

@@ -77,25 +77,30 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick }
     setDeepLoading(true)
     try {
       const result = await callAIAgent(
-        `Search the ENTIRE knowledge base (all uploaded files) to identify ALL risk signals and growth opportunities across the portfolio.
+        `Search the ENTIRE knowledge base (all uploaded files) to identify ALL risk signals and growth opportunities for our portfolio companies.
 
-CRITICAL: ONLY use data found in the uploaded knowledge base files. Do NOT use any external or internet data. Do NOT fabricate or invent any information. Every company name and data point must come directly from the uploaded files.
+THE ONLY COMPANIES IN OUR PORTFOLIO (from companies.pdf):
+BP P.L.C., SHELL PLC, TROTT CP LIMITED, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, SAINSBURY BRIDGECO HOLDCO LIMITED, MARKS AND SPENCER P.L.C., VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, GLENCORE LIMITED, DELIVEROO LIMITED, WISE PLC, FLUTTER ENTERTAINMENT UK LIMITED, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED
 
-For each signal found in the uploaded data, provide:
+IMPORTANT NOTES: GLENCORE LIMITED has status "dissolved". MARKS AND SPENCER P.L.C. has status "converted-closed". These are risk signals.
+
+CRITICAL: ONLY use companies from the list above. Do NOT invent or use any other company names. Search filings, ownership, directors, news_events, trade_signals files for risk data.
+
+For each signal, provide:
 - type: "risk" or "opportunity"
 - severity: "High", "Medium", or "Low"
-- company: The exact company name as it appears in the uploaded files
-- sector: The sector of the company from the uploaded files
-- description: Detailed description of the risk or opportunity from the data
+- company: The EXACT company name from the list above
+- sector: Based on SIC code and knowledge base data
+- description: Detailed description of the risk or opportunity
 - source: Which uploaded file this data came from
 - confidence: High, Medium, or Low
 - justification: Why this is classified as risk or opportunity
 - recommended_action: What the RM should do about it
 - timestamp: Date/time from the data if available
 
-Also provide sector_trends showing macro trends across sectors with sector name, trend direction, impact level, and details.
+Also provide sector_trends showing trends across sectors.
 
-Return ONLY companies and signals that exist in the uploaded knowledge base files.`,
+Return ONLY companies from the list above.`,
         RISK_AGENT_ID
       )
       const parsed = parseAgentResponse(result)

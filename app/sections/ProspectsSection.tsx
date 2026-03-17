@@ -77,14 +77,17 @@ export default function ProspectsSection({ prospectsData, loading, onCompanyClic
     setDeepLoading(true)
     try {
       const result = await callAIAgent(
-        `Search the ENTIRE knowledge base (all uploaded files) to identify ALL companies that could be prospects or have uncovered opportunities.
+        `Search the ENTIRE knowledge base (all uploaded files) to identify prospect opportunities from our portfolio companies.
 
-CRITICAL: ONLY use data found in the uploaded knowledge base files. Do NOT use any external or internet data. Do NOT fabricate or invent any company names or information. Every company name and data point must come directly from the uploaded files.
+THE ONLY COMPANIES IN OUR PORTFOLIO (from companies.pdf):
+BP P.L.C., SHELL PLC, TROTT CP LIMITED, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, SAINSBURY BRIDGECO HOLDCO LIMITED, MARKS AND SPENCER P.L.C., VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, GLENCORE LIMITED, DELIVEROO LIMITED, WISE PLC, FLUTTER ENTERTAINMENT UK LIMITED, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED
 
-For each prospect found in the uploaded data, provide:
-- company_name: The exact company name as it appears in the uploaded files
-- sector: The sector from the uploaded files
-- segment: The segment from the uploaded files if available
+CRITICAL: ONLY use companies from the list above. Do NOT invent or use any other company names. Search the knowledge base for data about these companies in filings, ownership, directors, news_events, trade_signals files.
+
+For each prospect from the list above, provide:
+- company_name: The EXACT company name from the list above
+- sector: Based on SIC code and knowledge base data
+- segment: If available from the data
 - estimated_wallet: Estimate based on financial and trade data in the files
 - confidence: High, Medium, or Low
 - key_directors: Array of directors found in the files with name and title
@@ -92,9 +95,9 @@ For each prospect found in the uploaded data, provide:
 - suggested_approach: Recommended first-contact strategy
 - ownership_summary: Key ownership details from the uploaded files
 
-Also provide sector_gaps showing which sectors have uncovered companies and the total estimated opportunity.
+Also provide sector_gaps showing which sectors have uncovered opportunities.
 
-Return ONLY companies that exist in the uploaded knowledge base files. Do NOT generate fictional company names.`,
+Return ONLY companies from the list above.`,
         PROSPECT_AGENT_ID
       )
       const parsed = parseAgentResponse(result)

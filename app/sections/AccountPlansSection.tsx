@@ -90,7 +90,7 @@ export default function AccountPlansSection({ companies, allData }: AccountPlans
     setStatusMsg(`Generating account plan for ${name}...`)
     try {
       const result = await callAIAgent(
-        `Generate a comprehensive account plan for ${name} in the ${company?.sector ?? 'unknown'} sector. Search the knowledge base for all data about this company. ONLY use data from the uploaded files - do NOT use external or internet data. Include: executive summary, wallet analysis, product opportunities, risk assessment, relationship strategy, and action plan with timelines. Base everything on the actual data found in the knowledge base files.`,
+        `Generate a comprehensive account plan for ${name} in the ${company?.sector ?? 'unknown'} sector. This company is from our portfolio (companies.pdf). Search ALL uploaded knowledge base files (filings, ownership, directors, news_events, trade_signals) for data about this company. ONLY use data from the uploaded files - do NOT use external or internet data. Include: executive summary, wallet analysis, product opportunities, risk assessment, relationship strategy, and action plan with timelines. Base everything on the actual data found in the knowledge base files.`,
         MANAGER_AGENT_ID
       )
       const parsed = parseAgentResponse(result)
