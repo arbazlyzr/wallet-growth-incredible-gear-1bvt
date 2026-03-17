@@ -73,11 +73,16 @@ const SAMPLE_DATA = {
 }
 
 function parseAgentResponse(result: any) {
-  if (!result?.success) return null
+  if (!result) return null
+  if (result?.success === false) return null
 
   // Try multiple paths to find the data
-  let d = result?.response?.result ?? result?.response ?? result?.result
-  if (!d) return null
+  let d = result?.response?.result ?? result?.result ?? result?.response
+  if (!d) {
+    // Check if top-level result has dashboard fields directly
+    if (result?.portfolio_summary || result?.top_opportunities || result?.executive_summary) d = result
+    else return null
+  }
 
   // Handle string responses (agent may return stringified JSON)
   if (typeof d === 'string') {
@@ -92,7 +97,7 @@ function parseAgentResponse(result: any) {
   if (d?.response?.result && typeof d.response.result === 'object') d = d.response.result
 
   // Handle case where text field contains JSON
-  if (d?.text && typeof d.text === 'string' && d.text.includes('{')) {
+  if (d?.text && typeof d.text === 'string') {
     try {
       const textParsed = JSON.parse(d.text)
       if (textParsed && typeof textParsed === 'object') d = textParsed
@@ -103,7 +108,7 @@ function parseAgentResponse(result: any) {
   }
 
   // Handle message field containing JSON
-  if (d?.message && typeof d.message === 'string' && d.message.includes('{')) {
+  if (d?.message && typeof d.message === 'string') {
     try {
       const msgParsed = JSON.parse(d.message)
       if (msgParsed && typeof msgParsed === 'object') d = msgParsed
@@ -164,33 +169,38 @@ export default function Page() {
     setActiveAgentId(MANAGER_AGENT_ID)
     try {
       const result = await callAIAgent(
-        `You are the Dashboard Insight Coordinator for a commercial banking RM co-pilot. Search the knowledge base containing these CSV files: companies.csv, filings.csv, trade_signals.csv, news_events.csv, ownership.csv, directors.csv.
+        `You are the Dashboard Insight Coordinator for a commercial banking RM co-pilot. Search the ENTIRE knowledge base thoroughly - look through ALL uploaded documents and files for company data, financial filings, trade signals, news events, ownership records, and director information.
 
-Generate a comprehensive dashboard payload with ALL of the following sections populated with REAL data from the knowledge base files:
+CRITICAL RULES:
+- ONLY use data that exists in the uploaded knowledge base files. Do NOT invent, fabricate, or use any external/internet data.
+- Every company name, sector, figure, and metric MUST come directly from the uploaded files.
+- If a field has no data in the knowledge base, omit it rather than making something up.
 
-1. **executive_summary**: A 2-3 sentence overview of the portfolio health based on actual companies and filings data.
+Generate a comprehensive dashboard payload with these sections using ONLY data found in the knowledge base:
 
-2. **portfolio_summary**: Extract from companies.csv and filings.csv:
-   - total_exposure: Sum or estimate total exposure from filings data
-   - active_clients: Count of companies with active relationship status
-   - avg_wallet_utilisation: Calculate from filings and trade data
-   - pipeline_value: Estimate from trade_signals and filings
-   - risk_alerts_count: Count significant risk signals from news_events
+1. **executive_summary**: A 2-3 sentence overview of the portfolio health based on the actual companies and financial data found in the knowledge base.
 
-3. **top_opportunities**: From companies.csv, filings.csv, trade_signals.csv - identify 5-8 companies with highest wallet growth potential. For each: company_name (exact name from CSV), sector, estimated_wallet, confidence (High/Medium/Low), recommended_action, justification.
+2. **portfolio_summary**: Extract from the uploaded files:
+   - total_exposure: Sum or estimate total exposure from financial/filings data
+   - active_clients: Count of companies found in the knowledge base
+   - avg_wallet_utilisation: Calculate from financial and trade data if available
+   - pipeline_value: Estimate from trade signals and filings if available
+   - risk_alerts_count: Count of risk signals found in news/events data
 
-4. **risk_alerts**: From news_events.csv and trade_signals.csv - identify 3-6 risk signals. For each: severity (High/Medium/Low), company (exact name from CSV), description, source, recommended_action.
+3. **top_opportunities**: Identify 5-8 companies from the knowledge base with highest wallet growth potential. For each: company_name (exact name from the files), sector, estimated_wallet, confidence (High/Medium/Low), recommended_action, justification.
 
-5. **prospects**: From companies.csv, ownership.csv, directors.csv - identify 4-6 companies not fully covered. For each: company_name, sector, estimated_wallet, rationale, suggested_approach.
+4. **risk_alerts**: Identify 3-6 risk signals from news/events and trade signal data. For each: severity (High/Medium/Low), company (exact name from the files), description, source, recommended_action.
 
-6. **sector_distribution**: From companies.csv - group by sector with percentage and exposure for each sector.
+5. **prospects**: Identify 4-6 companies that could be better served. For each: company_name, sector, estimated_wallet, rationale, suggested_approach.
 
-7. **wallet_summary**: From filings.csv and trade_signals.csv:
+6. **sector_distribution**: Group companies by sector with percentage and exposure for each sector.
+
+7. **wallet_summary**:
    - total_opportunity: Total estimated wallet opportunity
    - avg_utilisation: Average wallet utilisation percentage
    - top_products: Array of product opportunities with product name and opportunity value
 
-IMPORTANT: Use REAL company names, sectors, and figures from the uploaded CSV data. Do NOT use placeholder or generic data. Every company name, sector, and metric should come directly from the knowledge base files.`,
+Return ONLY companies and data that exist in the knowledge base. Do NOT generate fictional companies or data.`,
         MANAGER_AGENT_ID
       )
       const parsed = parseAgentResponse(result)

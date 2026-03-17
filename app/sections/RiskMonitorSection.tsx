@@ -26,11 +26,24 @@ function SeverityBadge({ severity }: { severity: string }) {
 }
 
 function parseAgentResponse(result: any) {
-  if (!result?.success || !result?.response?.result) return null
-  let d = result.response.result
+  if (!result) return null
+  let d = result?.response?.result ?? result?.result ?? result?.response
+  if (!d && result?.success === false) return null
+  if (result?.signals || result?.risk_alerts || result?.sector_trends) d = result
+  if (!d) return null
   if (typeof d === 'string') { try { d = JSON.parse(d) } catch { const p = parseLLMJson(d); if (p && typeof p === 'object') d = p; else return null } }
   if (d?.result && typeof d.result === 'object' && !Array.isArray(d.result)) d = d.result
   if (d?.response?.result && typeof d.response.result === 'object') d = d.response.result
+  if (d?.text && typeof d.text === 'string') {
+    try { const tp = JSON.parse(d.text); if (tp && typeof tp === 'object') d = tp } catch {
+      const p = parseLLMJson(d.text); if (p && typeof p === 'object' && (p.signals || p.risk_alerts)) d = p
+    }
+  }
+  if (d?.message && typeof d.message === 'string') {
+    try { const mp = JSON.parse(d.message); if (mp && typeof mp === 'object') d = mp } catch {
+      const p = parseLLMJson(d.message); if (p && typeof p === 'object' && (p.signals || p.risk_alerts)) d = p
+    }
+  }
   return d
 }
 
@@ -64,15 +77,17 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick }
     setDeepLoading(true)
     try {
       const result = await callAIAgent(
-        `Search the knowledge base CSV files (news_events.csv, trade_signals.csv, companies.csv) to identify ALL risk signals and growth opportunities across the portfolio.
+        `Search the ENTIRE knowledge base (all uploaded files) to identify ALL risk signals and growth opportunities across the portfolio.
 
-For each signal found in the data, provide:
+CRITICAL: ONLY use data found in the uploaded knowledge base files. Do NOT use any external or internet data. Do NOT fabricate or invent any information. Every company name and data point must come directly from the uploaded files.
+
+For each signal found in the uploaded data, provide:
 - type: "risk" or "opportunity"
 - severity: "High", "Medium", or "Low"
-- company: The exact company name from the CSV data
-- sector: The sector of the company
+- company: The exact company name as it appears in the uploaded files
+- sector: The sector of the company from the uploaded files
 - description: Detailed description of the risk or opportunity from the data
-- source: Which data source (news_events.csv, trade_signals.csv, etc.)
+- source: Which uploaded file this data came from
 - confidence: High, Medium, or Low
 - justification: Why this is classified as risk or opportunity
 - recommended_action: What the RM should do about it
@@ -80,7 +95,7 @@ For each signal found in the data, provide:
 
 Also provide sector_trends showing macro trends across sectors with sector name, trend direction, impact level, and details.
 
-Use REAL data from the CSV files. Include ALL relevant signals found in news_events.csv and trade_signals.csv.`,
+Return ONLY companies and signals that exist in the uploaded knowledge base files.`,
         RISK_AGENT_ID
       )
       const parsed = parseAgentResponse(result)

@@ -170,22 +170,24 @@ export default function Client360Section({ company, allData }: Client360Props) {
     }])
 
     try {
-      setAgentSteps(prev => [...prev, 'Querying companies.csv, filings.csv, directors.csv...'])
+      setAgentSteps(prev => [...prev, 'Querying knowledge base for company data...'])
 
       const result = await callAIAgent(
-        `Search ALL knowledge base CSV files for complete information about the company "${name}".
+        `Search the ENTIRE knowledge base thoroughly for ALL information about the company "${name}".
 
-Look in these files and extract EVERY data point you can find:
-1. companies.csv - company profile, sector, segment, relationship status, any identifiers
-2. filings.csv - ALL financial filings, revenue figures, exposure amounts, dates
-3. directors.csv - ALL directors/officers with their names and titles
-4. ownership.csv - ALL shareholders, ownership percentages, parent/subsidiary relationships
-5. news_events.csv - ALL recent news, events, press releases related to this company
-6. trade_signals.csv - ALL trade activity, signals, volumes, market indicators
+CRITICAL: ONLY use data found in the uploaded knowledge base files. Do NOT use any external or internet data. Do NOT fabricate or invent any information.
 
-IMPORTANT: Return ALL data you find. Even if some fields have partial data, include them. For the answer field, provide a comprehensive narrative summary. For data_points, list EVERY individual fact found with its source file. For recommendations, suggest actions based on the data found.
+Look through ALL uploaded documents and extract EVERY data point you can find about this company:
+- Company profile: sector, segment, relationship status, identifiers
+- Financial data: filings, revenue figures, exposure amounts, dates
+- Directors/Officers: names and titles
+- Ownership: shareholders, ownership percentages, parent/subsidiary relationships
+- News/Events: recent news, events, press releases
+- Trade activity: signals, volumes, market indicators
 
-If the company name appears slightly different in the data, still include those results.`,
+IMPORTANT: Return ALL data you find from the uploaded files. For the answer field, provide a comprehensive narrative summary of what was found. For data_points, list EVERY individual fact found. For recommendations, suggest actions based on the data found.
+
+If the company name appears slightly different in the uploaded data, still include those results. If no data is found for this company in the knowledge base, clearly state that.`,
         CHAT_AGENT_ID
       )
 
@@ -230,10 +232,10 @@ If the company name appears slightly different in the data, still include those 
     setTabLoading(prev => ({ ...prev, [tab]: true }))
 
     const prompts: Record<string, string> = {
-      financials: `Search filings.csv and trade_signals.csv for ALL financial data about "${companyName}". Return every filing, revenue figure, exposure amount, financial metric, and date you can find. Be thorough - include ALL rows that match this company.`,
-      ownership: `Search ownership.csv and directors.csv for ALL ownership and governance data about "${companyName}". Return every shareholder, ownership percentage, director name, title, and corporate relationship you can find.`,
-      news: `Search news_events.csv for ALL news, events, and announcements related to "${companyName}". Return every news item with its date, headline, description, and source.`,
-      signals: `Search trade_signals.csv for ALL trade signals and market indicators related to "${companyName}". Return every signal with its type, date, value, direction, and any market implications.`
+      financials: `Search the knowledge base for ALL financial data about "${companyName}". ONLY use data from the uploaded files - do NOT use external or internet data. Return every filing, revenue figure, exposure amount, financial metric, and date you can find in the knowledge base. Be thorough - include ALL records that match this company. If no financial data exists for this company in the knowledge base, clearly state that.`,
+      ownership: `Search the knowledge base for ALL ownership and governance data about "${companyName}". ONLY use data from the uploaded files - do NOT use external or internet data. Return every shareholder, ownership percentage, director name, title, and corporate relationship you can find. If no ownership data exists for this company in the knowledge base, clearly state that.`,
+      news: `Search the knowledge base for ALL news, events, and announcements related to "${companyName}". ONLY use data from the uploaded files - do NOT use external or internet data. Return every news item with its date, headline, description, and source. If no news data exists for this company in the knowledge base, clearly state that.`,
+      signals: `Search the knowledge base for ALL trade signals and market indicators related to "${companyName}". ONLY use data from the uploaded files - do NOT use external or internet data. Return every signal with its type, date, value, direction, and any market implications. If no trade signal data exists for this company in the knowledge base, clearly state that.`
     }
 
     try {
@@ -259,8 +261,8 @@ If the company name appears slightly different in the data, still include those 
     const text = msg ?? input
     if (!text.trim()) return
     const contextPrefix = companyName !== 'Select a Company'
-      ? `Regarding the company "${companyName}" in the ${company?.sector ?? 'unknown'} sector, search ALL knowledge base CSV files (companies.csv, filings.csv, directors.csv, ownership.csv, news_events.csv, trade_signals.csv) and provide detailed findings: `
-      : 'Search all knowledge base CSV files and answer: '
+      ? `Regarding the company "${companyName}" in the ${company?.sector ?? 'unknown'} sector, search the ENTIRE knowledge base (all uploaded files) and provide detailed findings. ONLY use data from the uploaded files - do NOT use external or internet data. Answer: `
+      : 'Search the entire knowledge base (all uploaded files) and answer using ONLY data from the uploaded files - do NOT use external or internet data: '
     setMessages(prev => [...prev, { role: 'user', content: text }])
     setInput('')
     setChatLoading(true)

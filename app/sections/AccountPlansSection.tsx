@@ -43,11 +43,23 @@ function renderMarkdown(text: string) {
 }
 
 function parseAgentResponse(result: any) {
-  if (!result?.success || !result?.response?.result) return null
-  let d = result.response.result
+  if (!result) return null
+  let d = result?.response?.result ?? result?.result ?? result?.response
+  if (!d && result?.success === false) return null
+  if (!d) return null
   if (typeof d === 'string') { try { d = JSON.parse(d) } catch { const p = parseLLMJson(d); if (p && typeof p === 'object') d = p; else return null } }
   if (d?.result && typeof d.result === 'object' && !Array.isArray(d.result)) d = d.result
   if (d?.response?.result && typeof d.response.result === 'object') d = d.response.result
+  if (d?.text && typeof d.text === 'string') {
+    try { const tp = JSON.parse(d.text); if (tp && typeof tp === 'object') d = tp } catch {
+      const p = parseLLMJson(d.text); if (p && typeof p === 'object') d = p
+    }
+  }
+  if (d?.message && typeof d.message === 'string') {
+    try { const mp = JSON.parse(d.message); if (mp && typeof mp === 'object') d = mp } catch {
+      const p = parseLLMJson(d.message); if (p && typeof p === 'object') d = p
+    }
+  }
   return d
 }
 
@@ -78,16 +90,23 @@ export default function AccountPlansSection({ companies, allData }: AccountPlans
     setStatusMsg(`Generating account plan for ${name}...`)
     try {
       const result = await callAIAgent(
-        `Generate a comprehensive account plan for ${name} in the ${company?.sector ?? 'unknown'} sector. Include: executive summary, wallet analysis, product opportunities, risk assessment, relationship strategy, and action plan with timelines.`,
+        `Generate a comprehensive account plan for ${name} in the ${company?.sector ?? 'unknown'} sector. Search the knowledge base for all data about this company. ONLY use data from the uploaded files - do NOT use external or internet data. Include: executive summary, wallet analysis, product opportunities, risk assessment, relationship strategy, and action plan with timelines. Base everything on the actual data found in the knowledge base files.`,
         MANAGER_AGENT_ID
       )
       const parsed = parseAgentResponse(result)
-      const textContent = result?.response?.result?.text ?? result?.response?.message ?? ''
+      const textContent = result?.response?.result?.text ?? result?.response?.result?.message ?? result?.response?.message ?? ''
+      // Extract text from parsed if it's an object with a text/message field
+      let planContent = parsed ?? textContent
+      if (parsed && typeof parsed === 'object' && !parsed.executive_summary && !parsed.top_opportunities) {
+        // If parsed is an object but doesn't have expected plan fields, try text/message
+        if (parsed.text) planContent = parsed.text
+        else if (parsed.message) planContent = parsed.message
+      }
       const newPlan: AccountPlan = {
         company_name: name,
         sector: company?.sector ?? '',
         status: 'draft',
-        content: parsed ?? textContent,
+        content: planContent,
         generatedAt: new Date().toLocaleString()
       }
       setPlans(prev => {

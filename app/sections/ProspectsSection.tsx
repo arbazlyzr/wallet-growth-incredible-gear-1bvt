@@ -28,11 +28,24 @@ function ConfidenceBadge({ level }: { level: string }) {
 }
 
 function parseAgentResponse(result: any) {
-  if (!result?.success || !result?.response?.result) return null
-  let d = result.response.result
+  if (!result) return null
+  let d = result?.response?.result ?? result?.result ?? result?.response
+  if (!d && result?.success === false) return null
+  if (result?.prospects || result?.sector_gaps) d = result
+  if (!d) return null
   if (typeof d === 'string') { try { d = JSON.parse(d) } catch { const p = parseLLMJson(d); if (p && typeof p === 'object') d = p; else return null } }
   if (d?.result && typeof d.result === 'object' && !Array.isArray(d.result)) d = d.result
   if (d?.response?.result && typeof d.response.result === 'object') d = d.response.result
+  if (d?.text && typeof d.text === 'string') {
+    try { const tp = JSON.parse(d.text); if (tp && typeof tp === 'object') d = tp } catch {
+      const p = parseLLMJson(d.text); if (p && typeof p === 'object' && (p.prospects || p.sector_gaps)) d = p
+    }
+  }
+  if (d?.message && typeof d.message === 'string') {
+    try { const mp = JSON.parse(d.message); if (mp && typeof mp === 'object') d = mp } catch {
+      const p = parseLLMJson(d.message); if (p && typeof p === 'object' && (p.prospects || p.sector_gaps)) d = p
+    }
+  }
   return d
 }
 
@@ -64,22 +77,24 @@ export default function ProspectsSection({ prospectsData, loading, onCompanyClic
     setDeepLoading(true)
     try {
       const result = await callAIAgent(
-        `Search the knowledge base CSV files (companies.csv, ownership.csv, directors.csv, filings.csv, trade_signals.csv) to identify ALL uncovered sector players and new prospects.
+        `Search the ENTIRE knowledge base (all uploaded files) to identify ALL companies that could be prospects or have uncovered opportunities.
 
-For each prospect found in the data, provide:
-- company_name: The exact company name from companies.csv
-- sector: The sector from companies.csv
-- segment: The segment from companies.csv
-- estimated_wallet: Estimate based on filings and trade data
+CRITICAL: ONLY use data found in the uploaded knowledge base files. Do NOT use any external or internet data. Do NOT fabricate or invent any company names or information. Every company name and data point must come directly from the uploaded files.
+
+For each prospect found in the uploaded data, provide:
+- company_name: The exact company name as it appears in the uploaded files
+- sector: The sector from the uploaded files
+- segment: The segment from the uploaded files if available
+- estimated_wallet: Estimate based on financial and trade data in the files
 - confidence: High, Medium, or Low
-- key_directors: Array of directors from directors.csv with name and title
+- key_directors: Array of directors found in the files with name and title
 - rationale: Why this company is a good prospect based on the data
 - suggested_approach: Recommended first-contact strategy
-- ownership_summary: Key ownership details from ownership.csv
+- ownership_summary: Key ownership details from the uploaded files
 
 Also provide sector_gaps showing which sectors have uncovered companies and the total estimated opportunity.
 
-Use REAL company names and data from the CSV files. Return as many prospects as found in the data.`,
+Return ONLY companies that exist in the uploaded knowledge base files. Do NOT generate fictional company names.`,
         PROSPECT_AGENT_ID
       )
       const parsed = parseAgentResponse(result)
