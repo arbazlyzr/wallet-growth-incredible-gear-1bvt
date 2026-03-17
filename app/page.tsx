@@ -2,7 +2,6 @@
 
 import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
-import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -308,7 +307,6 @@ export default function Page() {
   const [loading, setLoading] = useState(false)
   const [selectedCompany, setSelectedCompany] = useState<any>(null)
   const [activeAgentId, setActiveAgentId] = useState<string | null>(null)
-  const [sampleMode, setSampleMode] = useState(false)
   const [lastRefresh, setLastRefresh] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
 
@@ -338,7 +336,7 @@ export default function Page() {
   const [useWebSearch, setUseWebSearch] = useState(false)
   const chatScrollRef = useRef<HTMLDivElement>(null)
 
-  const effectiveData = sampleMode ? SAMPLE_DATA : dashboardData
+  const effectiveData = dashboardData
   const hasAutoLoaded = useRef(false)
 
   // Auto-scroll chat
@@ -398,11 +396,11 @@ Generate dashboard payload:
 
   // Auto-trigger refresh on mount
   useEffect(() => {
-    if (!hasAutoLoaded.current && !sampleMode) {
+    if (!hasAutoLoaded.current) {
       hasAutoLoaded.current = true
       refreshInsights()
     }
-  }, [refreshInsights, sampleMode])
+  }, [refreshInsights])
 
   const handleCompanyClick = useCallback((company: any) => {
     setSelectedCompany(company)
@@ -577,13 +575,9 @@ Generate dashboard payload:
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-sans text-muted-foreground hidden sm:inline">Sample</span>
-                <Switch checked={sampleMode} onCheckedChange={setSampleMode} />
-              </div>
               <Button onClick={refreshInsights} disabled={loading} variant="outline" size="sm" className="font-sans text-xs border-accent text-accent hover:bg-accent/10">
                 {loading ? <RiLoader4Line className="w-4 h-4 mr-1 animate-spin" /> : <RiRefreshLine className="w-4 h-4 mr-1" />}
-                <span className="hidden sm:inline">Refresh</span>
+                <span className="hidden sm:inline">Analyze</span>
               </Button>
               {activeAgentId && (
                 <Badge variant="outline" className="text-xs font-sans text-emerald-700 border-emerald-300 dark:text-emerald-400 dark:border-emerald-800 animate-pulse">
