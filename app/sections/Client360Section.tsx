@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,8 @@ import {
   RiSendPlaneLine, RiRobotLine, RiUser3Line, RiLoader4Line,
   RiChatSmile2Line, RiBuilding2Line, RiLineChartLine, RiTeamLine,
   RiNewspaperLine, RiSignalTowerLine, RiSparklingLine, RiCheckDoubleLine,
-  RiArrowRightSLine, RiFileListLine, RiPulseLine, RiRefreshLine
+  RiArrowRightSLine, RiFileListLine, RiPulseLine, RiRefreshLine,
+  RiBarChartBoxLine, RiShieldCheckLine, RiStarLine
 } from 'react-icons/ri'
 
 const CHAT_AGENT_ID = '69b869c10472dd578e2f929a'
@@ -57,16 +58,11 @@ function renderMarkdown(text: string) {
 function parseAgentResponse(result: any) {
   if (!result) return null
 
-  // Path 1: Standard success response
   let d = result?.response?.result ?? result?.result ?? result?.response
   if (!d && result?.success === false) return null
-
-  // If the whole result has answer/data_points at top level
   if (result?.answer || result?.data_points) d = result
-
   if (!d) return null
 
-  // Handle string responses
   if (typeof d === 'string') {
     try { d = JSON.parse(d) } catch {
       const p = parseLLMJson(d)
@@ -75,11 +71,9 @@ function parseAgentResponse(result: any) {
     }
   }
 
-  // Unwrap nested result/response
   if (d?.result && typeof d.result === 'object' && !Array.isArray(d.result)) d = d.result
   if (d?.response?.result && typeof d.response.result === 'object') d = d.response.result
 
-  // Handle text field containing JSON
   if (d?.text && typeof d.text === 'string') {
     try {
       const tp = JSON.parse(d.text)
@@ -91,7 +85,6 @@ function parseAgentResponse(result: any) {
     }
   }
 
-  // Handle message field
   if (!d.answer && d?.message && typeof d.message === 'string') {
     try {
       const mp = JSON.parse(d.message)
@@ -101,7 +94,6 @@ function parseAgentResponse(result: any) {
     }
   }
 
-  // Ensure answer is a string
   if (d?.answer && typeof d.answer !== 'string') {
     d.answer = JSON.stringify(d.answer)
   }
@@ -109,12 +101,10 @@ function parseAgentResponse(result: any) {
   return d
 }
 
-// Extract a plain text answer from any response shape
 function extractAnswer(result: any): string {
   if (!result) return ''
   const parsed = parseAgentResponse(result)
   if (parsed?.answer) return parsed.answer
-  // Fallback: try raw paths
   const raw = result?.response?.result
   if (typeof raw === 'string') return raw
   if (raw?.text) return raw.text
@@ -127,14 +117,14 @@ export default function Client360Section({ company, allData }: Client360Props) {
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [input, setInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
-  const [activeTab, setActiveTab] = useState<string>('chat')
+  const [activeTab, setActiveTab] = useState<string>('overview')
   const scrollRef = useRef<HTMLDivElement>(null)
   const companyName = company?.company_name ?? 'Select a Company'
   const prevCompanyRef = useRef<string>('')
 
-  // Tab-specific data loaded via agent
-  const [tabData, setTabData] = useState<Record<string, any>>({})
-  const [tabLoading, setTabLoading] = useState<Record<string, boolean>>({})
+  // Deep dive data loaded via agent
+  const [deepDiveData, setDeepDiveData] = useState<Record<string, any>>({})
+  const [deepDiveLoading, setDeepDiveLoading] = useState<Record<string, boolean>>({})
 
   // Agentic steps for visual flow
   const [agentSteps, setAgentSteps] = useState<string[]>([])
@@ -144,118 +134,72 @@ export default function Client360Section({ company, allData }: Client360Props) {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
   }, [messages])
 
-  // When company changes, auto-trigger the overview analysis
+  // Extract company-specific data from allData (dashboard data already fetched from KB)
+  const companyData = useMemo(() => {
+    if (!allData || companyName === 'Select a Company') return null
+
+    const nameLower = (companyName ?? '').toLowerCase()
+
+    const topOps = Array.isArray(allData?.top_opportunities) ? allData.top_opportunities : []
+    const risks = Array.isArray(allData?.risk_alerts) ? allData.risk_alerts : []
+    const prospects = Array.isArray(allData?.prospects) ? allData.prospects : []
+    const sectors = Array.isArray(allData?.sector_distribution) ? allData.sector_distribution : []
+    const ws = allData?.wallet_summary
+
+    const companyOps = topOps.filter((o: any) => (o?.company_name ?? '').toLowerCase() === nameLower)
+    const companyRisks = risks.filter((r: any) => (r?.company ?? '').toLowerCase() === nameLower)
+    const companyProspect = prospects.find((p: any) => (p?.company_name ?? '').toLowerCase() === nameLower)
+    const companySector = company?.sector ?? companyOps[0]?.sector ?? companyProspect?.sector ?? ''
+    const sectorInfo = sectors.find((s: any) => (s?.sector ?? '').toLowerCase() === (companySector ?? '').toLowerCase())
+
+    return {
+      opportunities: companyOps,
+      risks: companyRisks,
+      prospect: companyProspect,
+      sector: companySector,
+      sectorInfo,
+      walletSummary: ws,
+      executiveSummary: allData?.executive_summary,
+      portfolioSummary: allData?.portfolio_summary,
+      hasData: companyOps.length > 0 || companyRisks.length > 0 || !!companyProspect
+    }
+  }, [allData, companyName, company])
+
+  // When company changes, reset state and show dashboard data immediately
   useEffect(() => {
     if (companyName && companyName !== 'Select a Company' && companyName !== prevCompanyRef.current) {
       prevCompanyRef.current = companyName
       setMessages([])
-      setTabData({})
+      setDeepDiveData({})
       setAgentSteps([])
-      setActiveTab('chat')
-      runAgenticOverview(companyName)
+      setActiveTab('overview')
     }
   }, [companyName])
 
-  // Agentic overview: shows step-by-step agent workflow
-  const runAgenticOverview = async (name: string) => {
-    setIsAgentWorking(true)
-    setAgentSteps([])
+  // Deep dive: query KB agent for more detailed data on a specific topic
+  const loadDeepDive = async (topic: string) => {
+    if (deepDiveData[topic] || deepDiveLoading[topic] || companyName === 'Select a Company') return
 
-    // Step 1: Searching
-    setAgentSteps(['Searching knowledge base for company profile...'])
-    setMessages([{
-      role: 'system',
-      content: `Analyzing ${name} across all knowledge base sources...`,
-      agentStep: 'searching'
-    }])
-
-    try {
-      setAgentSteps(prev => [...prev, 'Querying knowledge base for company data...'])
-
-      const result = await callAIAgent(
-        `Search the ENTIRE knowledge base thoroughly for ALL information about the company "${name}".
-
-CRITICAL: ONLY use data found in the uploaded knowledge base files. Do NOT use any external or internet data. Do NOT fabricate or invent any information.
-
-Look through ALL uploaded documents and extract EVERY data point you can find about this company:
-- Company profile: sector, segment, relationship status, identifiers
-- Financial data: filings, revenue figures, exposure amounts, dates
-- Directors/Officers: names and titles
-- Ownership: shareholders, ownership percentages, parent/subsidiary relationships
-- News/Events: recent news, events, press releases
-- Trade activity: signals, volumes, market indicators
-
-IMPORTANT: Return ALL data you find from the uploaded files. For the answer field, provide a comprehensive narrative summary of what was found. For data_points, list EVERY individual fact found. For recommendations, suggest actions based on the data found.
-
-If the company name appears slightly different in the uploaded data, still include those results. If no data is found for this company in the knowledge base, clearly state that.`,
-        CHAT_AGENT_ID
-      )
-
-      setAgentSteps(prev => [...prev, 'Processing and structuring findings...'])
-
-      const parsed = parseAgentResponse(result)
-      const answer = parsed?.answer || extractAnswer(result)
-
-      setAgentSteps(prev => [...prev, 'Analysis complete'])
-
-      // Build the response message
-      const responseMsg: ChatMsg = {
-        role: 'assistant',
-        content: answer || `Here is the comprehensive analysis for ${name} based on the knowledge base data.`,
-        parsed: parsed,
-        agentStep: 'complete'
-      }
-
-      setMessages([responseMsg])
-
-      // Store the overview data for tabs
-      if (parsed) {
-        setTabData(prev => ({ ...prev, overview: parsed }))
-      }
-
-    } catch (err) {
-      setMessages([{
-        role: 'assistant',
-        content: `I was unable to retrieve data for ${name}. This could mean the company name doesn't exactly match entries in the knowledge base. Try asking me directly in the chat below.`,
-        agentStep: 'error'
-      }])
-      setAgentSteps(prev => [...prev, 'Could not complete - try the chat for specific queries'])
-    }
-
-    setIsAgentWorking(false)
-  }
-
-  // Load tab-specific data on demand
-  const loadTabData = async (tab: string) => {
-    if (tabData[tab] || tabLoading[tab] || companyName === 'Select a Company') return
-
-    setTabLoading(prev => ({ ...prev, [tab]: true }))
+    setDeepDiveLoading(prev => ({ ...prev, [topic]: true }))
 
     const prompts: Record<string, string> = {
-      financials: `Search the knowledge base for ALL financial data about "${companyName}". ONLY use data from the uploaded files - do NOT use external or internet data. Return every filing, revenue figure, exposure amount, financial metric, and date you can find in the knowledge base. Be thorough - include ALL records that match this company. If no financial data exists for this company in the knowledge base, clearly state that.`,
-      ownership: `Search the knowledge base for ALL ownership and governance data about "${companyName}". ONLY use data from the uploaded files - do NOT use external or internet data. Return every shareholder, ownership percentage, director name, title, and corporate relationship you can find. If no ownership data exists for this company in the knowledge base, clearly state that.`,
-      news: `Search the knowledge base for ALL news, events, and announcements related to "${companyName}". ONLY use data from the uploaded files - do NOT use external or internet data. Return every news item with its date, headline, description, and source. If no news data exists for this company in the knowledge base, clearly state that.`,
-      signals: `Search the knowledge base for ALL trade signals and market indicators related to "${companyName}". ONLY use data from the uploaded files - do NOT use external or internet data. Return every signal with its type, date, value, direction, and any market implications. If no trade signal data exists for this company in the knowledge base, clearly state that.`
+      financials: `Look up the company "${companyName}" in the knowledge base and return ALL financial data you can find - filings, revenue, exposure amounts, financial metrics, dates. ONLY use data from the uploaded files. If data exists, return it as structured data_points. If no financial data exists, say so clearly.`,
+      ownership: `Look up the company "${companyName}" in the knowledge base and return ALL ownership and governance data - shareholders, ownership percentages, directors, titles, corporate relationships. ONLY use data from the uploaded files. If data exists, return it as structured data_points.`,
+      news: `Look up the company "${companyName}" in the knowledge base and return ALL news, events, and announcements. ONLY use data from the uploaded files. Return each item with date, headline, description, source. If no news data exists, say so clearly.`,
+      signals: `Look up the company "${companyName}" in the knowledge base and return ALL trade signals and market indicators. ONLY use data from the uploaded files. Return each signal with type, date, value, direction. If no trade signal data exists, say so clearly.`
     }
 
     try {
-      const result = await callAIAgent(prompts[tab] || '', CHAT_AGENT_ID)
+      const result = await callAIAgent(prompts[topic] || '', CHAT_AGENT_ID)
       const parsed = parseAgentResponse(result)
       const answer = parsed?.answer || extractAnswer(result)
-      setTabData(prev => ({ ...prev, [tab]: { ...parsed, answer } }))
+      setDeepDiveData(prev => ({ ...prev, [topic]: { ...parsed, answer } }))
     } catch {
-      setTabData(prev => ({ ...prev, [tab]: { answer: 'Unable to load data. Try asking in the chat.', data_points: [] } }))
+      setDeepDiveData(prev => ({ ...prev, [topic]: { answer: 'Unable to load additional data. Try asking in the chat.', data_points: [] } }))
     }
 
-    setTabLoading(prev => ({ ...prev, [tab]: false }))
+    setDeepDiveLoading(prev => ({ ...prev, [topic]: false }))
   }
-
-  // When switching tabs, auto-load data
-  useEffect(() => {
-    if (activeTab !== 'chat' && activeTab !== 'overview') {
-      loadTabData(activeTab)
-    }
-  }, [activeTab])
 
   const sendMessage = async (msg?: string) => {
     const text = msg ?? input
@@ -281,84 +225,168 @@ If the company name appears slightly different in the uploaded data, still inclu
     setChatLoading(false)
   }
 
-  // Data from the dashboard for this company
-  const topOps = Array.isArray(allData?.top_opportunities) ? allData.top_opportunities : []
-  const risks = Array.isArray(allData?.risk_alerts) ? allData.risk_alerts : []
-  const prospects = Array.isArray(allData?.prospects) ? allData.prospects : []
-  const companyOps = topOps.filter((o: any) => (o?.company_name ?? '').toLowerCase() === (companyName ?? '').toLowerCase())
-  const companyRisks = risks.filter((r: any) => (r?.company ?? '').toLowerCase() === (companyName ?? '').toLowerCase())
-  const companyProspect = prospects.find((p: any) => (p?.company_name ?? '').toLowerCase() === (companyName ?? '').toLowerCase())
-
   const tabs = [
-    { key: 'chat', label: 'AI Chat', icon: <RiChatSmile2Line className="w-3.5 h-3.5" /> },
+    { key: 'overview', label: 'Overview', icon: <RiBarChartBoxLine className="w-3.5 h-3.5" /> },
     { key: 'financials', label: 'Financials', icon: <RiLineChartLine className="w-3.5 h-3.5" /> },
     { key: 'ownership', label: 'Ownership', icon: <RiTeamLine className="w-3.5 h-3.5" /> },
     { key: 'news', label: 'News', icon: <RiNewspaperLine className="w-3.5 h-3.5" /> },
     { key: 'signals', label: 'Signals', icon: <RiSignalTowerLine className="w-3.5 h-3.5" /> },
+    { key: 'chat', label: 'AI Chat', icon: <RiChatSmile2Line className="w-3.5 h-3.5" /> },
   ]
 
-  // Render tab data content (used for financials, ownership, news, signals)
-  const renderTabContent = (tab: string) => {
-    if (tabLoading[tab]) {
-      return (
-        <div className="space-y-4 p-6">
-          <div className="flex items-center gap-3 text-accent">
-            <RiLoader4Line className="w-5 h-5 animate-spin" />
-            <div>
-              <p className="text-sm font-sans font-medium">AI Agent is searching the knowledge base...</p>
-              <p className="text-xs font-sans text-muted-foreground mt-0.5">Extracting {tab} data for {companyName}</p>
-            </div>
-          </div>
-          <div className="space-y-2">
-            <div className="skeleton-shimmer h-4 w-full rounded" />
-            <div className="skeleton-shimmer h-4 w-3/4 rounded" />
-            <div className="skeleton-shimmer h-4 w-5/6 rounded" />
-            <div className="skeleton-shimmer h-12 w-full rounded mt-3" />
-            <div className="skeleton-shimmer h-12 w-full rounded" />
-          </div>
-        </div>
-      )
-    }
-
-    const data = tabData[tab]
-    if (!data) {
+  // Render overview tab with data already available from dashboard
+  const renderOverviewTab = () => {
+    if (!companyData || companyName === 'Select a Company') {
       return (
         <div className="p-6 text-center">
-          <Button onClick={() => loadTabData(tab)} variant="outline" className="font-sans text-sm border-accent text-accent">
-            <RiRefreshLine className="w-4 h-4 mr-2" />Load {tab} Data
-          </Button>
+          <RiBuilding2Line className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground font-sans">Select a company from the Dashboard to view its 360 profile.</p>
         </div>
       )
     }
 
     return (
+      <div className="p-5 space-y-5">
+        {/* Company Profile Header */}
+        <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
+          <div className="flex items-start gap-2 mb-2">
+            <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+            <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Company Profile from Knowledge Base</span>
+          </div>
+          <div className="text-sm font-sans text-foreground leading-relaxed">
+            <p>Company <strong>{companyName}</strong> is in the <strong>{companyData.sector || 'Unknown'}</strong> sector.
+            {companyData.sectorInfo && <> This sector represents <strong>{companyData.sectorInfo.percentage}%</strong> of the portfolio with <strong>{companyData.sectorInfo.exposure}</strong> exposure.</>}
+            {companyData.opportunities.length > 0 && <> There {companyData.opportunities.length === 1 ? 'is' : 'are'} <strong>{companyData.opportunities.length}</strong> identified opportunity{companyData.opportunities.length !== 1 ? 'ies' : 'y'} for this client.</>}
+            {companyData.risks.length > 0 && <> <strong>{companyData.risks.length}</strong> risk alert{companyData.risks.length !== 1 ? 's' : ''} require{companyData.risks.length === 1 ? 's' : ''} attention.</>}
+            </p>
+          </div>
+        </div>
+
+        {/* Opportunities */}
+        {companyData.opportunities.length > 0 && (
+          <div>
+            <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+              <RiStarLine className="w-3.5 h-3.5 text-accent" /> Opportunities ({companyData.opportunities.length})
+            </h4>
+            <div className="space-y-2">
+              {companyData.opportunities.map((op: any, i: number) => (
+                <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-sans font-medium text-foreground">{op?.recommended_action ?? ''}</span>
+                    <span className="text-sm font-mono text-accent font-medium">{op?.estimated_wallet ?? ''}</span>
+                  </div>
+                  <div className="flex items-center gap-2 mb-1">
+                    {op?.confidence && (
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                        (op.confidence ?? '').toLowerCase().includes('high') ? 'bg-emerald-900/30 text-emerald-400 border border-emerald-800' :
+                        (op.confidence ?? '').toLowerCase().includes('medium') ? 'bg-amber-900/30 text-amber-400 border border-amber-800' :
+                        'bg-secondary text-muted-foreground border border-border'
+                      }`}>{op.confidence}</span>
+                    )}
+                  </div>
+                  {op?.justification && <p className="text-xs font-sans text-muted-foreground">{op.justification}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Risk Alerts */}
+        {companyData.risks.length > 0 && (
+          <div>
+            <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+              <RiShieldCheckLine className="w-3.5 h-3.5 text-red-400" /> Risk Alerts ({companyData.risks.length})
+            </h4>
+            <div className="space-y-2">
+              {companyData.risks.map((r: any, i: number) => (
+                <div key={i} className="p-3 rounded-lg border border-red-900/30 bg-red-900/10">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                      (r?.severity ?? '').toLowerCase().includes('high') ? 'bg-red-900/30 text-red-400 border border-red-800' :
+                      (r?.severity ?? '').toLowerCase().includes('medium') ? 'bg-amber-900/30 text-amber-400 border border-amber-800' :
+                      'bg-emerald-900/30 text-emerald-400 border border-emerald-800'
+                    }`}>{r?.severity ?? 'Unknown'}</span>
+                    {r?.source && <span className="text-xs font-sans text-muted-foreground">{r.source}</span>}
+                  </div>
+                  <p className="text-sm font-sans text-muted-foreground mt-1">{r?.description ?? ''}</p>
+                  {r?.recommended_action && <p className="text-xs font-sans text-accent mt-2">{r.recommended_action}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Prospect Info */}
+        {companyData.prospect && (
+          <div>
+            <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+              <RiBuilding2Line className="w-3.5 h-3.5" /> Prospect Details
+            </h4>
+            <div className="p-3 rounded-lg border border-border bg-secondary/20">
+              {companyData.prospect.estimated_wallet && (
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-sans text-muted-foreground">Estimated Wallet</span>
+                  <span className="text-sm font-mono text-accent font-medium">{companyData.prospect.estimated_wallet}</span>
+                </div>
+              )}
+              {companyData.prospect.rationale && <p className="text-sm font-sans text-muted-foreground">{companyData.prospect.rationale}</p>}
+              {companyData.prospect.suggested_approach && <p className="text-xs font-sans text-accent mt-2">Approach: {companyData.prospect.suggested_approach}</p>}
+            </div>
+          </div>
+        )}
+
+        {/* No data fallback */}
+        {!companyData.hasData && (
+          <div className="p-4 rounded-lg border border-border bg-secondary/20 text-center">
+            <p className="text-sm font-sans text-muted-foreground mb-3">
+              No specific dashboard data available for {companyName}. Use the AI Chat tab or the deep-dive tabs to search the knowledge base for more details.
+            </p>
+            <Button onClick={() => setActiveTab('chat')} variant="outline" className="font-sans text-xs border-accent text-accent">
+              <RiChatSmile2Line className="w-3.5 h-3.5 mr-1.5" />Ask AI Agent
+            </Button>
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  // Render deep-dive tab content (financials, ownership, news, signals)
+  const renderDeepDiveTab = (tab: string) => {
+    const deepData = deepDiveData[tab]
+    const isLoading = deepDiveLoading[tab]
+
+    return (
       <div className="p-5 space-y-4">
-        {/* Agent answer narrative */}
-        {data.answer && (
+        {/* Show dashboard-level data first for context */}
+        {tab === 'financials' && companyData?.opportunities && companyData.opportunities.length > 0 && (
           <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
             <div className="flex items-start gap-2 mb-2">
               <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-              <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">AI Analysis</span>
+              <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Financial Highlights from Dashboard</span>
             </div>
-            <div className="text-sm font-sans text-foreground leading-relaxed">
-              {renderMarkdown(data.answer)}
-            </div>
-          </div>
-        )}
-
-        {/* Data points */}
-        {Array.isArray(data.data_points) && data.data_points.length > 0 && (
-          <div>
-            <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
-              <RiFileListLine className="w-3.5 h-3.5" /> Data Points ({data.data_points.length})
-            </h4>
             <div className="space-y-1.5">
-              {data.data_points.map((dp: any, i: number) => (
-                <div key={i} className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-secondary/20 hover:bg-secondary/30 transition-colors">
-                  <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
+              {companyData.opportunities.map((op: any, i: number) => (
+                <div key={i} className="flex items-center justify-between text-sm font-sans">
+                  <span className="text-muted-foreground">{op?.recommended_action ?? ''}</span>
+                  <span className="font-mono text-accent">{op?.estimated_wallet ?? ''}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'news' && companyData?.risks && companyData.risks.length > 0 && (
+          <div className="p-4 rounded-lg border border-red-900/20 bg-red-900/5">
+            <div className="flex items-start gap-2 mb-2">
+              <RiShieldCheckLine className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
+              <span className="text-xs font-sans text-red-400 uppercase tracking-wide font-medium">Risk Signals from Dashboard</span>
+            </div>
+            <div className="space-y-1.5">
+              {companyData.risks.map((r: any, i: number) => (
+                <div key={i} className="text-sm font-sans">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-mono text-accent font-medium">{dp?.value ?? ''}</span>
-                    {dp?.source && <span className="text-xs font-sans text-muted-foreground px-1.5 py-0.5 rounded bg-muted/50">{dp.source}</span>}
+                    <span className="text-xs text-red-400 font-medium">{r?.severity ?? ''}</span>
+                    <span className="text-muted-foreground">{r?.description ?? ''}</span>
                   </div>
                 </div>
               ))}
@@ -366,27 +394,88 @@ If the company name appears slightly different in the uploaded data, still inclu
           </div>
         )}
 
-        {/* Recommendations */}
-        {Array.isArray(data.recommendations) && data.recommendations.length > 0 && (
-          <div>
-            <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">Recommendations</h4>
-            <div className="space-y-2">
-              {data.recommendations.map((rec: any, i: number) => (
-                <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-sans font-medium text-foreground">{rec?.action ?? ''}</span>
-                    {rec?.priority && (
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        (rec.priority ?? '').toLowerCase() === 'high' ? 'bg-emerald-900/30 text-emerald-400 border border-emerald-800' :
-                        (rec.priority ?? '').toLowerCase() === 'medium' ? 'bg-amber-900/30 text-amber-400 border border-amber-800' :
-                        'bg-secondary text-muted-foreground border border-border'
-                      }`}>{rec.priority}</span>
-                    )}
-                  </div>
-                  {rec?.rationale && <p className="text-xs font-sans text-muted-foreground mt-1">{rec.rationale}</p>}
-                </div>
-              ))}
+        {/* Deep dive agent data */}
+        {isLoading && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 text-accent">
+              <RiLoader4Line className="w-5 h-5 animate-spin" />
+              <div>
+                <p className="text-sm font-sans font-medium">AI Agent is searching the knowledge base...</p>
+                <p className="text-xs font-sans text-muted-foreground mt-0.5">Extracting {tab} data for {companyName}</p>
+              </div>
             </div>
+            <div className="space-y-2">
+              <div className="skeleton-shimmer h-4 w-full rounded" />
+              <div className="skeleton-shimmer h-4 w-3/4 rounded" />
+              <div className="skeleton-shimmer h-4 w-5/6 rounded" />
+            </div>
+          </div>
+        )}
+
+        {deepData && (
+          <>
+            {deepData.answer && (
+              <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
+                <div className="flex items-start gap-2 mb-2">
+                  <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+                  <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">AI Deep Dive - {tab}</span>
+                </div>
+                <div className="text-sm font-sans text-foreground leading-relaxed">
+                  {renderMarkdown(deepData.answer)}
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(deepData.data_points) && deepData.data_points.length > 0 && (
+              <div>
+                <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                  <RiFileListLine className="w-3.5 h-3.5" /> Data Points ({deepData.data_points.length})
+                </h4>
+                <div className="space-y-1.5">
+                  {deepData.data_points.map((dp: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-secondary/20 hover:bg-secondary/30 transition-colors">
+                      <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-mono text-accent font-medium">{dp?.value ?? ''}</span>
+                        {dp?.source && <span className="text-xs font-sans text-muted-foreground px-1.5 py-0.5 rounded bg-muted/50">{dp.source}</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(deepData.recommendations) && deepData.recommendations.length > 0 && (
+              <div>
+                <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">Recommendations</h4>
+                <div className="space-y-2">
+                  {deepData.recommendations.map((rec: any, i: number) => (
+                    <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-sans font-medium text-foreground">{rec?.action ?? ''}</span>
+                        {rec?.priority && (
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
+                            (rec.priority ?? '').toLowerCase() === 'high' ? 'bg-emerald-900/30 text-emerald-400 border border-emerald-800' :
+                            (rec.priority ?? '').toLowerCase() === 'medium' ? 'bg-amber-900/30 text-amber-400 border border-amber-800' :
+                            'bg-secondary text-muted-foreground border border-border'
+                          }`}>{rec.priority}</span>
+                        )}
+                      </div>
+                      {rec?.rationale && <p className="text-xs font-sans text-muted-foreground mt-1">{rec.rationale}</p>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Load deep dive button */}
+        {!deepData && !isLoading && (
+          <div className="text-center pt-2">
+            <Button onClick={() => loadDeepDive(tab)} variant="outline" className="font-sans text-sm border-accent text-accent">
+              <RiRefreshLine className="w-4 h-4 mr-2" />Search Knowledge Base for {tab} Details
+            </Button>
           </div>
         )}
       </div>
@@ -395,7 +484,7 @@ If the company name appears slightly different in the uploaded data, still inclu
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 h-full">
-      {/* Left Panel - Company Profile + Agentic Context */}
+      {/* Left Panel - Company Profile */}
       <div className="lg:col-span-2 space-y-4">
         {/* Company Header Card */}
         <Card className="bg-card border-border">
@@ -406,6 +495,7 @@ If the company name appears slightly different in the uploaded data, still inclu
                 <div className="flex items-center gap-2 mt-1.5">
                   {company?.sector && <Badge variant="outline" className="text-xs font-sans">{company.sector}</Badge>}
                   {company?.segment && <Badge variant="outline" className="text-xs font-sans">{company.segment}</Badge>}
+                  {companyData?.hasData && <Badge variant="outline" className="text-xs font-sans text-emerald-400 border-emerald-800">KB Data Available</Badge>}
                 </div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-accent/15 flex items-center justify-center">
@@ -415,105 +505,65 @@ If the company name appears slightly different in the uploaded data, still inclu
           </CardContent>
         </Card>
 
-        {/* Agent Workflow Steps */}
-        {(agentSteps.length > 0 || isAgentWorking) && (
+        {/* Quick Stats from Dashboard Data */}
+        {companyData?.hasData && (
           <Card className="bg-card border-border">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-3">
                 <RiSparklingLine className="w-4 h-4 text-accent" />
-                <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Agent Workflow</span>
-                {isAgentWorking && <RiLoader4Line className="w-3.5 h-3.5 text-accent animate-spin ml-auto" />}
+                <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Quick Stats</span>
               </div>
-              <div className="space-y-2">
-                {agentSteps.map((step, i) => (
-                  <div key={i} className="flex items-start gap-2">
-                    <div className={`w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 ${
-                      i === agentSteps.length - 1 && isAgentWorking ? 'bg-accent/20' : 'bg-emerald-900/30'
-                    }`}>
-                      {i === agentSteps.length - 1 && isAgentWorking
-                        ? <RiPulseLine className="w-2.5 h-2.5 text-accent animate-pulse" />
-                        : <RiCheckDoubleLine className="w-2.5 h-2.5 text-emerald-400" />
-                      }
-                    </div>
-                    <span className="text-xs font-sans text-muted-foreground">{step}</span>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+                  <span className="text-xs font-sans text-muted-foreground">Opportunities</span>
+                  <p className="font-serif text-lg font-semibold text-foreground">{companyData.opportunities.length}</p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+                  <span className="text-xs font-sans text-muted-foreground">Risk Alerts</span>
+                  <p className="font-serif text-lg font-semibold text-red-400">{companyData.risks.length}</p>
+                </div>
+                {companyData.opportunities[0]?.estimated_wallet && (
+                  <div className="p-2.5 rounded-lg bg-secondary/20 border border-border col-span-2">
+                    <span className="text-xs font-sans text-muted-foreground">Top Wallet Estimate</span>
+                    <p className="font-serif text-lg font-semibold text-accent">{companyData.opportunities[0].estimated_wallet}</p>
                   </div>
-                ))}
+                )}
               </div>
             </CardContent>
           </Card>
         )}
 
-        {/* Dashboard Context Cards */}
-        {companyOps.length > 0 && (
+        {/* Sector Context */}
+        {companyData?.sectorInfo && (
           <Card className="bg-card border-border">
-            <CardHeader className="pb-2 pt-4 px-5">
-              <CardTitle className="font-serif text-sm flex items-center gap-1.5">
-                <RiLineChartLine className="w-4 h-4 text-accent" /> Opportunities
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-5 pb-4">
-              <div className="space-y-2">
-                {companyOps.map((op: any, i: number) => (
-                  <div key={i} className="p-2.5 rounded-lg border border-border bg-secondary/20 text-sm">
-                    <div className="flex justify-between mb-1">
-                      <span className="font-sans font-medium text-foreground text-xs">{op?.recommended_action ?? ''}</span>
-                      <span className="font-mono text-accent text-xs">{op?.estimated_wallet ?? ''}</span>
-                    </div>
-                    {op?.justification && <p className="text-xs font-sans text-muted-foreground">{op.justification}</p>}
-                  </div>
-                ))}
+            <CardContent className="p-4">
+              <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">Sector: {companyData.sector}</h4>
+              <div className="flex items-center justify-between text-sm font-sans">
+                <span className="text-muted-foreground">Portfolio Share</span>
+                <span className="text-foreground font-mono">{companyData.sectorInfo.percentage}%</span>
+              </div>
+              <div className="flex items-center justify-between text-sm font-sans mt-1">
+                <span className="text-muted-foreground">Sector Exposure</span>
+                <span className="text-foreground font-mono">{companyData.sectorInfo.exposure}</span>
+              </div>
+              <div className="h-2 bg-secondary rounded-full overflow-hidden mt-2">
+                <div className="h-full bg-accent rounded-full transition-all duration-500" style={{ width: `${parseFloat(String(companyData.sectorInfo.percentage ?? '0').replace('%', '')) || 0}%` }} />
               </div>
             </CardContent>
           </Card>
         )}
 
-        {companyRisks.length > 0 && (
-          <Card className="bg-card border-border">
-            <CardHeader className="pb-2 pt-4 px-5">
-              <CardTitle className="font-serif text-sm flex items-center gap-1.5 text-red-400">
-                <RiPulseLine className="w-4 h-4" /> Risk Alerts
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-5 pb-4">
-              <div className="space-y-2">
-                {companyRisks.map((r: any, i: number) => (
-                  <div key={i} className="p-2.5 rounded-lg border border-red-900/30 bg-red-900/10 text-sm">
-                    <span className="text-xs font-sans font-medium text-red-400">{r?.severity ?? ''}</span>
-                    <p className="text-xs font-sans text-muted-foreground mt-1">{r?.description ?? ''}</p>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {companyProspect && (
-          <Card className="bg-card border-border">
-            <CardHeader className="pb-2 pt-4 px-5">
-              <CardTitle className="font-serif text-sm">Prospect Info</CardTitle>
-            </CardHeader>
-            <CardContent className="px-5 pb-4 text-sm">
-              <p className="text-xs font-sans text-muted-foreground">{companyProspect.rationale ?? ''}</p>
-              {companyProspect.suggested_approach && (
-                <p className="text-xs font-sans text-accent mt-2">Approach: {companyProspect.suggested_approach}</p>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Reload Button */}
-        {companyName !== 'Select a Company' && !isAgentWorking && (
-          <Button
-            onClick={() => runAgenticOverview(companyName)}
-            variant="outline"
-            className="w-full font-sans text-xs border-accent/30 text-accent hover:bg-accent/10"
-          >
-            <RiRefreshLine className="w-3.5 h-3.5 mr-1.5" />Re-analyze from Knowledge Base
-          </Button>
-        )}
+        {/* Data Source Indicator */}
+        <div className="px-1">
+          <p className="text-xs font-sans text-muted-foreground">
+            {companyData?.hasData
+              ? 'Data displayed is from your uploaded knowledge base files. Use the tabs for detailed views.'
+              : 'Select a company from the Dashboard to view data from your uploaded files.'}
+          </p>
+        </div>
       </div>
 
-      {/* Right Panel - Agentic Chat + Data Tabs */}
+      {/* Right Panel - Tabs */}
       <div className="lg:col-span-3">
         <Card className="bg-card border-border h-full flex flex-col" style={{ minHeight: '680px' }}>
           {/* Tab Navigation */}
@@ -531,14 +581,18 @@ If the company name appears slightly different in the uploaded data, still inclu
                 >
                   {tab.icon}
                   {tab.label}
-                  {tabLoading[tab.key] && <RiLoader4Line className="w-3 h-3 animate-spin" />}
+                  {deepDiveLoading[tab.key] && <RiLoader4Line className="w-3 h-3 animate-spin" />}
                 </button>
               ))}
             </div>
           </div>
 
           {/* Tab Content */}
-          {activeTab === 'chat' ? (
+          {activeTab === 'overview' ? (
+            <ScrollArea className="flex-1">
+              {renderOverviewTab()}
+            </ScrollArea>
+          ) : activeTab === 'chat' ? (
             <>
               <ScrollArea className="flex-1">
                 <div ref={scrollRef} className="p-4 space-y-4">
@@ -598,7 +652,6 @@ If the company name appears slightly different in the uploaded data, still inclu
                         <div className={`max-w-[88%] rounded-lg ${msg.role === 'user' ? 'bg-accent/15 p-3' : 'bg-secondary/40 p-4'}`}>
                           {renderMarkdown(msg.content)}
 
-                          {/* Structured data from parsed response */}
                           {msg.parsed && (
                             <div className="mt-3 space-y-3">
                               {msg.parsed?.confidence && (
@@ -698,7 +751,7 @@ If the company name appears slightly different in the uploaded data, still inclu
             </>
           ) : (
             <ScrollArea className="flex-1">
-              {renderTabContent(activeTab)}
+              {renderDeepDiveTab(activeTab)}
             </ScrollArea>
           )}
         </Card>
