@@ -630,6 +630,20 @@ Generate dashboard payload:
               )}
             </div>
 
+            {/* ═══ CHAT PANEL EXPAND BUTTON (when collapsed) ═══ */}
+            {!chatPanelOpen && (
+              <button
+                onClick={() => setChatPanelOpen(true)}
+                className="flex-shrink-0 w-10 border-l border-border bg-card hover:bg-secondary/50 flex flex-col items-center justify-center gap-2 transition-colors group"
+                title="Open Portfolio Assistant"
+              >
+                <div className="w-7 h-7 rounded-full bg-accent/15 flex items-center justify-center group-hover:bg-accent/25 transition-colors">
+                  <RiChatSmile2Line className="w-4 h-4 text-accent" />
+                </div>
+                <span className="text-xs font-sans text-muted-foreground group-hover:text-foreground transition-colors [writing-mode:vertical-lr] tracking-wider">Chat</span>
+              </button>
+            )}
+
             {/* ═══ RIGHT CHAT PANEL ═══ */}
             <div
               className={`

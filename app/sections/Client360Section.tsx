@@ -334,6 +334,74 @@ Return the trade signal for this company and a summary of recent filing activity
           </div>
         </div>
 
+        {/* Quick Stats + Active Products Row */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Quick Stats */}
+          {companyData.hasData && (
+            <div>
+              <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                <RiSparklingLine className="w-3.5 h-3.5 text-accent" /> Quick Stats
+              </h4>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+                  <span className="text-xs font-sans text-muted-foreground">Opportunities</span>
+                  <p className="font-serif text-base font-medium text-foreground">{companyData.opportunities.length}</p>
+                </div>
+                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+                  <span className="text-xs font-sans text-muted-foreground">Risk Alerts</span>
+                  <p className="font-serif text-base font-medium text-red-600 dark:text-red-400">{companyData.risks.length}</p>
+                </div>
+                {companyData.opportunities[0]?.estimated_wallet && (
+                  <div className="p-2.5 rounded-lg bg-secondary/20 border border-border col-span-2">
+                    <span className="text-xs font-sans text-muted-foreground">Top Wallet Estimate</span>
+                    <p className="font-serif text-base font-medium text-accent">{companyData.opportunities[0].estimated_wallet}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Active Products */}
+          {companyData.products.length > 0 && (
+            <div>
+              <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                <RiFileListLine className="w-3.5 h-3.5 text-accent" /> Active Products ({companyData.products.length})
+              </h4>
+              <div className="space-y-1.5">
+                {companyData.products.map((product: string, i: number) => (
+                  <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-secondary/20 border border-border">
+                    <RiCheckDoubleLine className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                    <span className="text-sm font-sans text-foreground">{product}</span>
+                  </div>
+                ))}
+              </div>
+              {companyData.products.length < 4 && (
+                <p className="text-xs font-sans text-muted-foreground mt-2">
+                  {4 - companyData.products.length} product{4 - companyData.products.length !== 1 ? 's' : ''} available for cross-sell
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Sector Context */}
+        {companyData.sectorInfo && (
+          <div className="p-3 rounded-lg border border-border bg-secondary/20">
+            <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">Sector: {companyData.sector}</h4>
+            <div className="flex items-center justify-between text-sm font-sans">
+              <span className="text-muted-foreground">Portfolio Share</span>
+              <span className="text-foreground font-mono">{companyData.sectorInfo.percentage}%</span>
+            </div>
+            <div className="flex items-center justify-between text-sm font-sans mt-1">
+              <span className="text-muted-foreground">Sector Exposure</span>
+              <span className="text-foreground font-mono">{companyData.sectorInfo.exposure}</span>
+            </div>
+            <div className="h-2 bg-secondary rounded-full overflow-hidden mt-2">
+              <div className="h-full bg-accent rounded-full transition-all duration-500" style={{ width: `${parseFloat(String(companyData.sectorInfo.percentage ?? '0').replace('%', '')) || 0}%` }} />
+            </div>
+          </div>
+        )}
+
         {/* Opportunities */}
         {companyData.opportunities.length > 0 && (
           <div>
@@ -580,115 +648,24 @@ Return the trade signal for this company and a summary of recent filing activity
   }
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-5 gap-5 h-full">
-      {/* Left Panel - Company Profile */}
-      <div className="xl:col-span-2 space-y-4">
-        {/* Company Header Card */}
-        <Card className="bg-card border-border">
-          <CardContent className="p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="font-serif text-base font-medium text-foreground">{companyName}</h2>
-                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                  {(company?.sector || companyData?.tradeSignal?.sector) && <Badge variant="outline" className="text-xs font-sans">{company?.sector || companyData?.tradeSignal?.sector}</Badge>}
-                  {company?.segment && <Badge variant="outline" className="text-xs font-sans">{company.segment}</Badge>}
-                  {companyData?.hasData && <Badge variant="outline" className="text-xs font-sans text-emerald-700 border-emerald-300 dark:text-emerald-400 dark:border-emerald-800">KB Data Available</Badge>}
-                  {companyData?.rmName && <Badge variant="outline" className="text-xs font-sans text-accent border-accent/50">RM: {companyData.rmName}</Badge>}
-                </div>
-              </div>
-              <div className="w-10 h-10 rounded-lg bg-accent/15 flex items-center justify-center">
-                <RiBuilding2Line className="w-5 h-5 text-accent" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Active Products from client_products.pdf */}
-        {companyData?.products && companyData.products.length > 0 && (
-          <Card className="bg-card border-border">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <RiFileListLine className="w-4 h-4 text-accent" />
-                <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Active Products ({companyData.products.length})</span>
-              </div>
-              <div className="space-y-1.5">
-                {companyData.products.map((product: string, i: number) => (
-                  <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-secondary/20 border border-border">
-                    <RiCheckDoubleLine className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                    <span className="text-sm font-sans text-foreground">{product}</span>
-                  </div>
-                ))}
-              </div>
-              {companyData.products.length < 4 && (
-                <p className="text-xs font-sans text-muted-foreground mt-2">
-                  {4 - companyData.products.length} product{4 - companyData.products.length !== 1 ? 's' : ''} available for cross-sell
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Quick Stats from Dashboard Data */}
-        {companyData?.hasData && (
-          <Card className="bg-card border-border">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <RiSparklingLine className="w-4 h-4 text-accent" />
-                <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Quick Stats</span>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
-                  <span className="text-xs font-sans text-muted-foreground">Opportunities</span>
-                  <p className="font-serif text-base font-medium text-foreground">{companyData.opportunities.length}</p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
-                  <span className="text-xs font-sans text-muted-foreground">Risk Alerts</span>
-                  <p className="font-serif text-base font-medium text-red-600 dark:text-red-400">{companyData.risks.length}</p>
-                </div>
-                {companyData.opportunities[0]?.estimated_wallet && (
-                  <div className="p-2.5 rounded-lg bg-secondary/20 border border-border col-span-2">
-                    <span className="text-xs font-sans text-muted-foreground">Top Wallet Estimate</span>
-                    <p className="font-serif text-base font-medium text-accent">{companyData.opportunities[0].estimated_wallet}</p>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Sector Context */}
-        {companyData?.sectorInfo && (
-          <Card className="bg-card border-border">
-            <CardContent className="p-4">
-              <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">Sector: {companyData.sector}</h4>
-              <div className="flex items-center justify-between text-sm font-sans">
-                <span className="text-muted-foreground">Portfolio Share</span>
-                <span className="text-foreground font-mono">{companyData.sectorInfo.percentage}%</span>
-              </div>
-              <div className="flex items-center justify-between text-sm font-sans mt-1">
-                <span className="text-muted-foreground">Sector Exposure</span>
-                <span className="text-foreground font-mono">{companyData.sectorInfo.exposure}</span>
-              </div>
-              <div className="h-2 bg-secondary rounded-full overflow-hidden mt-2">
-                <div className="h-full bg-accent rounded-full transition-all duration-500" style={{ width: `${parseFloat(String(companyData.sectorInfo.percentage ?? '0').replace('%', '')) || 0}%` }} />
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Data Source Indicator */}
-        <div className="px-1">
-          <p className="text-xs font-sans text-muted-foreground">
-            {companyData?.hasData
-              ? 'Data displayed is from your uploaded knowledge base files. Use the tabs for detailed views.'
-              : 'Select a company from the Dashboard to view data from your uploaded files.'}
-          </p>
+    <div className="flex flex-col h-full">
+      {/* Company Header - compact */}
+      <div className="flex items-center gap-3 mb-4">
+        <div className="w-9 h-9 rounded-lg bg-accent/15 flex items-center justify-center flex-shrink-0">
+          <RiBuilding2Line className="w-5 h-5 text-accent" />
+        </div>
+        <div className="min-w-0">
+          <h2 className="font-serif text-base font-medium text-foreground truncate">{companyName}</h2>
+          <div className="flex items-center gap-2 flex-wrap">
+            {(company?.sector || companyData?.tradeSignal?.sector) && <Badge variant="outline" className="text-xs font-sans">{company?.sector || companyData?.tradeSignal?.sector}</Badge>}
+            {companyData?.rmName && <Badge variant="outline" className="text-xs font-sans text-accent border-accent/50">RM: {companyData.rmName}</Badge>}
+            {companyData?.hasData && <Badge variant="outline" className="text-xs font-sans text-emerald-700 border-emerald-300 dark:text-emerald-400 dark:border-emerald-800">KB Data</Badge>}
+          </div>
         </div>
       </div>
 
-      {/* Right Panel - Tabs */}
-      <div className="xl:col-span-3">
-        <Card className="bg-card border-border h-full flex flex-col" style={{ minHeight: '680px' }}>
+      {/* Full-width Tabs */}
+      <Card className="bg-card border-border flex-1 flex flex-col" style={{ minHeight: '600px' }}>
           {/* Tab Navigation */}
           <div className="border-b border-border px-3 pt-3 flex-shrink-0">
             <div className="flex gap-1 overflow-x-auto">
@@ -926,7 +903,6 @@ Return the trade signal for this company and a summary of recent filing activity
             </ScrollArea>
           )}
         </Card>
-      </div>
     </div>
   )
 }
