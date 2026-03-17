@@ -197,14 +197,22 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     setDeepDiveLoading(prev => ({ ...prev, [topic]: true }))
 
     const prompts: Record<string, string> = {
-      financials: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio.
+      financials: `Search the knowledge base first for internal financial data, then search the web for the latest financial information about "${companyName}". This company is from our commercial banking portfolio.
 
-UPLOADED FILES TO SEARCH:
+INTERNAL KB FILES TO CHECK FIRST:
 - filings.pdf: Contains filing records with company_number, type (SH01-SH06=capital, AA=accounts, AP01/TM01=officers, CS01=confirmation-statement), category, date
 - client_products.pdf: Contains products (Cash Management, FX Hedging, Trade Finance, Working Capital Loan) for each company
 - companies.pdf: Contains company_number, name, status, created date, city, country, SIC code
 
-Return ALL financial data as structured data_points with metric, value, and source fields. Include: SIC code, filing types and dates, active products, company status. ONLY use data from uploaded files.`,
+THEN SEARCH THE WEB FOR:
+- Latest financial results, revenue, and earnings for ${companyName}
+- Recent annual/quarterly reports and key financial metrics
+- Stock price performance and market capitalisation
+- Credit ratings and analyst financial outlook
+- Recent financial news, acquisitions, or restructuring activity
+- Debt levels, cash flow, and balance sheet highlights
+
+Combine internal KB filing data with external web financial data. Return ALL data as structured data_points with metric, value, and source fields (indicate "KB" or the web source for each). Include: SIC code, filing types and dates, active products, company status from KB, plus revenue, market cap, credit rating, key financial metrics from web. Also return recommendations for RM action items based on the financial picture.`,
       ownership: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio.
 
 UPLOADED FILES TO SEARCH:
@@ -237,8 +245,8 @@ Return the trade signal for this company and a summary of recent filing activity
     }
 
     try {
-      // Use Web Research Agent for news tab (Perplexity for web search), Chat Agent for others
-      const targetAgentId = topic === 'news' && webResearchAgentId ? webResearchAgentId : CHAT_AGENT_ID
+      // Use Web Research Agent for news and financials tabs (Perplexity for KB + web search), Chat Agent for others
+      const targetAgentId = (topic === 'news' || topic === 'financials') && webResearchAgentId ? webResearchAgentId : CHAT_AGENT_ID
       const result = await callAIAgent(prompts[topic] || '', targetAgentId)
       const parsed = parseAgentResponse(result)
       const answer = parsed?.answer || extractAnswer(result)
@@ -464,8 +472,8 @@ Return the trade signal for this company and a summary of recent filing activity
             <div className="flex items-center gap-3 text-accent">
               <RiLoader4Line className="w-5 h-5 animate-spin" />
               <div>
-                <p className="text-sm font-sans font-medium">{tab === 'news' ? 'Searching KB + Web for latest news...' : 'AI Agent is searching the knowledge base...'}</p>
-                <p className="text-xs font-sans text-muted-foreground mt-0.5">{tab === 'news' ? `Fetching internal filings and web news for ${companyName}` : `Extracting ${tab} data for ${companyName}`}</p>
+                <p className="text-sm font-sans font-medium">{tab === 'news' ? 'Searching KB + Web for latest news...' : tab === 'financials' ? 'Searching KB + Web for financial data...' : 'AI Agent is searching the knowledge base...'}</p>
+                <p className="text-xs font-sans text-muted-foreground mt-0.5">{tab === 'news' ? `Fetching internal filings and web news for ${companyName}` : tab === 'financials' ? `Fetching internal filings and web financial data for ${companyName}` : `Extracting ${tab} data for ${companyName}`}</p>
               </div>
             </div>
             <div className="space-y-2">
@@ -563,7 +571,7 @@ Return the trade signal for this company and a summary of recent filing activity
         {!deepData && !isLoading && (
           <div className="text-center pt-2">
             <Button onClick={() => loadDeepDive(tab)} variant="outline" className="font-sans text-sm border-accent text-accent">
-              <RiRefreshLine className="w-4 h-4 mr-2" />{tab === 'news' ? `Search KB + Web for ${companyName} News` : `Search Knowledge Base for ${tab} Details`}
+              <RiRefreshLine className="w-4 h-4 mr-2" />{tab === 'news' ? `Search KB + Web for ${companyName} News` : tab === 'financials' ? `Search KB + Web for ${companyName} Financials` : `Search Knowledge Base for ${tab} Details`}
             </Button>
           </div>
         )}
