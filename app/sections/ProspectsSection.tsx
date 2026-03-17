@@ -5,7 +5,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { callAIAgent } from '@/lib/aiAgent'
@@ -186,7 +185,7 @@ Return ONLY companies from the list above.`,
       </Card>
 
       {/* Prospect Cards */}
-      <ScrollArea className="h-[calc(100vh-400px)]">
+      <div>
         {filtered.length === 0 && <div className="text-center py-12"><RiUserSearchLine className="w-12 h-12 text-muted-foreground mx-auto mb-3" /><p className="text-sm text-muted-foreground font-sans">{deepLoading ? 'Analyzing knowledge base for prospects...' : 'No prospects found matching filters. Try adjusting filters or run Deep Analysis.'}</p></div>}
         <div className="space-y-3 pr-2">
           {filtered.map((p: any, i: number) => {
@@ -237,7 +236,7 @@ Return ONLY companies from the list above.`,
             )
           })}
         </div>
-      </ScrollArea>
+      </div>
     </div>
   )
 }

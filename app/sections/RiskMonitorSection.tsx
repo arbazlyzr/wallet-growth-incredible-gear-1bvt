@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { callAIAgent } from '@/lib/aiAgent'
 import parseLLMJson from '@/lib/jsonParser'
@@ -174,7 +173,7 @@ Return ONLY companies from the list above.`,
       </Card>
 
       {/* Signals Feed */}
-      <ScrollArea className="h-[calc(100vh-460px)]">
+      <div>
         {filtered.length === 0 && (
           <div className="text-center py-12">
             <RiShieldCheckLine className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
@@ -214,7 +213,7 @@ Return ONLY companies from the list above.`,
             )
           })}
         </div>
-      </ScrollArea>
+      </div>
 
       {/* Sector Trends */}
       {sectorTrends.length > 0 && (
