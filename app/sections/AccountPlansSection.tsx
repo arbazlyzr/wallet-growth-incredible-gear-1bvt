@@ -65,8 +65,8 @@ function parseAgentResponse(result: any) {
 
 function StatusBadge({ status }: { status: string }) {
   switch (status) {
-    case 'approved': return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-900/30 text-emerald-400 border border-emerald-800"><RiCheckLine className="w-3 h-3 mr-1" />Approved</span>
-    case 'review': return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-900/30 text-amber-400 border border-amber-800"><RiEditLine className="w-3 h-3 mr-1" />In Review</span>
+    case 'approved': return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800"><RiCheckLine className="w-3 h-3 mr-1" />Approved</span>
+    case 'review': return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800"><RiEditLine className="w-3 h-3 mr-1" />In Review</span>
     default: return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-secondary text-muted-foreground border border-border"><RiFileTextLine className="w-3 h-3 mr-1" />Draft</span>
   }
 }
@@ -176,7 +176,7 @@ ONLY use data from uploaded files. Include: executive summary, current products,
                         <span className="text-xs font-sans text-muted-foreground ml-2">{c?.sector ?? ''}</span>
                       </div>
                       {hasPlan ? (
-                        <Badge variant="outline" className="text-xs font-sans text-emerald-400 border-emerald-800">Plan Ready</Badge>
+                        <Badge variant="outline" className="text-xs font-sans text-emerald-700 border-emerald-300 dark:text-emerald-400 dark:border-emerald-800">Plan Ready</Badge>
                       ) : (
                         <Button variant="ghost" size="sm" disabled={isGenerating} onClick={() => handleGeneratePlan(c)} className="font-sans text-xs text-accent">
                           {isGenerating ? <RiLoader4Line className="w-3 h-3 animate-spin" /> : <><RiAddLine className="w-3 h-3 mr-1" />Generate</>}
@@ -259,7 +259,7 @@ ONLY use data from uploaded files. Include: executive summary, current products,
                                   <h4 className="font-serif font-medium text-xs mb-2">Risk Assessment</h4>
                                   {content.risk_alerts.map((r: any, j: number) => (
                                     <div key={j} className="text-sm font-sans p-2 border-b border-border last:border-0">
-                                      <span className="font-medium text-red-400">{r?.severity ?? ''}</span> - <span className="text-foreground">{r?.company ?? ''}</span>
+                                      <span className="font-medium text-red-600 dark:text-red-400">{r?.severity ?? ''}</span> - <span className="text-foreground">{r?.company ?? ''}</span>
                                       <p className="text-xs text-muted-foreground mt-1">{r?.description ?? ''}</p>
                                     </div>
                                   ))}
@@ -269,8 +269,8 @@ ONLY use data from uploaded files. Include: executive summary, current products,
                           )}
                           <Separator />
                           <div className="flex gap-2">
-                            {plan.status !== 'approved' && <Button size="sm" className="font-sans text-xs bg-emerald-900/30 text-emerald-400 border border-emerald-800 hover:bg-emerald-900/50" onClick={() => updateStatus(i, 'approved')}><RiCheckLine className="w-3 h-3 mr-1" />Approve</Button>}
-                            {plan.status !== 'review' && plan.status !== 'approved' && <Button variant="outline" size="sm" className="font-sans text-xs border-amber-800 text-amber-400 hover:bg-amber-900/20" onClick={() => updateStatus(i, 'review')}><RiEditLine className="w-3 h-3 mr-1" />Submit for Review</Button>}
+                            {plan.status !== 'approved' && <Button size="sm" className="font-sans text-xs bg-emerald-100 text-emerald-700 border border-emerald-200 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800 dark:hover:bg-emerald-900/50" onClick={() => updateStatus(i, 'approved')}><RiCheckLine className="w-3 h-3 mr-1" />Approve</Button>}
+                            {plan.status !== 'review' && plan.status !== 'approved' && <Button variant="outline" size="sm" className="font-sans text-xs border-amber-300 text-amber-700 hover:bg-amber-100 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-900/20" onClick={() => updateStatus(i, 'review')}><RiEditLine className="w-3 h-3 mr-1" />Submit for Review</Button>}
                             {plan.status === 'approved' && <Button variant="outline" size="sm" className="font-sans text-xs" onClick={() => updateStatus(i, 'draft')}>Revert to Draft</Button>}
                           </div>
                         </div>

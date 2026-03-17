@@ -17,16 +17,16 @@ interface DashboardSectionProps {
 
 function ConfidenceBadge({ level }: { level: string }) {
   const l = (level ?? '').toLowerCase()
-  if (l.includes('high')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-900/30 text-emerald-400 border border-emerald-800">High</span>
-  if (l.includes('medium') || l.includes('moderate')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-900/30 text-amber-400 border border-amber-800">Medium</span>
-  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-900/30 text-red-400 border border-red-800">Low</span>
+  if (l.includes('high')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800">High</span>
+  if (l.includes('medium') || l.includes('moderate')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800">Medium</span>
+  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800">Low</span>
 }
 
 function SeverityBadge({ severity }: { severity: string }) {
   const s = (severity ?? '').toLowerCase()
-  if (s.includes('high') || s.includes('critical')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-900/30 text-red-400 border border-red-800">{severity}</span>
-  if (s.includes('medium') || s.includes('moderate')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-900/30 text-amber-400 border border-amber-800">{severity}</span>
-  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-900/30 text-emerald-400 border border-emerald-800">{severity}</span>
+  if (s.includes('high') || s.includes('critical')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800">{severity}</span>
+  if (s.includes('medium') || s.includes('moderate')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800">{severity}</span>
+  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800">{severity}</span>
 }
 
 function MetricCard({ title, value, icon, trend }: { title: string; value: string; icon: React.ReactNode; trend?: string }) {
@@ -40,7 +40,7 @@ function MetricCard({ title, value, icon, trend }: { title: string; value: strin
         </div>
         <div className="font-serif text-base font-medium text-foreground">{value || '--'}</div>
         {trend && (
-          <div className={`flex items-center gap-1 mt-1 text-xs font-sans ${isUp ? 'text-emerald-400' : 'text-red-400'}`}>
+          <div className={`flex items-center gap-1 mt-1 text-xs font-sans ${isUp ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
             {isUp ? <RiArrowUpLine className="w-3 h-3" /> : <RiArrowDownLine className="w-3 h-3" />}
             <span>{trend}</span>
           </div>
@@ -177,16 +177,16 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
           {/* Risk Alerts */}
           <Card className="bg-card border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="font-serif text-sm font-medium flex items-center gap-2"><RiAlertLine className="w-4 h-4 text-red-400" /> Risk Alerts</CardTitle>
+              <CardTitle className="font-serif text-sm font-medium flex items-center gap-2"><RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400" /> Risk Alerts</CardTitle>
             </CardHeader>
             <CardContent className="px-5 pb-5">
               <ScrollArea className="h-[200px] pr-2">
                 {risks.length === 0 && <p className="text-sm text-muted-foreground font-sans">No active risk alerts.</p>}
                 <div className="space-y-3">
                   {risks.map((r: any, i: number) => (
-                    <div key={i} className="p-3 rounded-lg border border-border bg-secondary/30">
+                    <div key={i} className="p-3 rounded-lg border border-border bg-secondary/30 cursor-pointer hover:bg-secondary/50 transition-colors" onClick={() => onCompanyClick({ company_name: r?.company, sector: '' })}>
                       <div className="flex items-start justify-between mb-1">
-                        <span className="font-sans font-medium text-xs text-foreground">{r?.company ?? 'Unknown'}</span>
+                        <span className="font-sans font-medium text-xs text-foreground hover:text-accent transition-colors">{r?.company ?? 'Unknown'}</span>
                         <SeverityBadge severity={r?.severity ?? 'Unknown'} />
                       </div>
                       <p className="text-xs font-sans text-muted-foreground">{r?.description ?? ''}</p>

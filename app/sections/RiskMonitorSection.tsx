@@ -20,9 +20,9 @@ interface RiskMonitorProps {
 
 function SeverityBadge({ severity }: { severity: string }) {
   const s = (severity ?? '').toLowerCase()
-  if (s.includes('high') || s.includes('critical')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-900/30 text-red-400 border border-red-800">{severity}</span>
-  if (s.includes('medium') || s.includes('moderate')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-900/30 text-amber-400 border border-amber-800">{severity}</span>
-  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-900/30 text-emerald-400 border border-emerald-800">{severity}</span>
+  if (s.includes('high') || s.includes('critical')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800">{severity}</span>
+  if (s.includes('medium') || s.includes('moderate')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800">{severity}</span>
+  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800">{severity}</span>
 }
 
 function parseAgentResponse(result: any) {
@@ -138,7 +138,7 @@ Return ONLY companies from the list above.`,
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <Card className="bg-card border-border">
           <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-lg bg-red-900/20 flex items-center justify-center"><RiAlertLine className="w-6 h-6 text-red-400" /></div>
+            <div className="w-12 h-12 rounded-lg bg-red-100 dark:bg-red-900/20 flex items-center justify-center"><RiAlertLine className="w-6 h-6 text-red-600 dark:text-red-400" /></div>
             <div>
               <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Risk Alerts</span>
               <p className="font-serif text-lg font-medium text-foreground">{riskCount}</p>
@@ -147,7 +147,7 @@ Return ONLY companies from the list above.`,
         </Card>
         <Card className="bg-card border-border">
           <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-lg bg-emerald-900/20 flex items-center justify-center"><RiLightbulbLine className="w-6 h-6 text-emerald-400" /></div>
+            <div className="w-12 h-12 rounded-lg bg-emerald-100 dark:bg-emerald-900/20 flex items-center justify-center"><RiLightbulbLine className="w-6 h-6 text-emerald-600 dark:text-emerald-400" /></div>
             <div>
               <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Opportunities</span>
               <p className="font-serif text-lg font-medium text-foreground">{oppCount}</p>
@@ -185,12 +185,12 @@ Return ONLY companies from the list above.`,
           {filtered.map((s: any, i: number) => {
             const isRisk = (s?.type ?? '').toLowerCase() === 'risk'
             return (
-              <Card key={i} className={`bg-card border-border ${isRisk ? 'border-l-2 border-l-red-800' : 'border-l-2 border-l-emerald-800'}`}>
+              <Card key={i} className={`bg-card border-border ${isRisk ? 'border-l-2 border-l-red-400 dark:border-l-red-800' : 'border-l-2 border-l-emerald-400 dark:border-l-emerald-800'}`}>
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between mb-2">
                     <div className="flex items-center gap-2">
-                      {isRisk ? <RiAlertLine className="w-4 h-4 text-red-400" /> : <RiLightbulbLine className="w-4 h-4 text-emerald-400" />}
-                      <Badge variant="outline" className={`text-xs font-sans ${isRisk ? 'text-red-400 border-red-800' : 'text-emerald-400 border-emerald-800'}`}>{s?.type ?? 'Signal'}</Badge>
+                      {isRisk ? <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400" /> : <RiLightbulbLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
+                      <Badge variant="outline" className={`text-xs font-sans ${isRisk ? 'text-red-600 border-red-300 dark:text-red-400 dark:border-red-800' : 'text-emerald-600 border-emerald-300 dark:text-emerald-400 dark:border-emerald-800'}`}>{s?.type ?? 'Signal'}</Badge>
                       <SeverityBadge severity={s?.severity ?? 'Unknown'} />
                     </div>
                     {s?.timestamp && <span className="text-xs font-sans text-muted-foreground">{s.timestamp}</span>}

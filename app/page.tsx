@@ -14,7 +14,8 @@ import {
   RiDashboardLine, RiUser3Line, RiSearchEyeLine, RiShieldCheckLine, RiFileTextLine,
   RiRefreshLine, RiLoader4Line, RiMenuLine, RiCloseLine, RiPulseLine,
   RiRobotLine, RiSendPlaneLine, RiChatSmile2Line, RiArrowRightSLine,
-  RiGlobalLine, RiArrowLeftSLine, RiArrowRightLine
+  RiGlobalLine, RiArrowLeftSLine, RiArrowRightLine,
+  RiSunLine, RiMoonLine
 } from 'react-icons/ri'
 
 import DashboardSection from './sections/DashboardSection'
@@ -315,6 +316,20 @@ export default function Page() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false)
   const [chatPanelOpen, setChatPanelOpen] = useState(true)
+  const [isDarkMode, setIsDarkMode] = useState(true)
+
+  // Theme toggle
+  const toggleTheme = useCallback(() => {
+    setIsDarkMode(prev => {
+      const next = !prev
+      if (next) {
+        document.documentElement.classList.add('dark')
+      } else {
+        document.documentElement.classList.remove('dark')
+      }
+      return next
+    })
+  }, [])
 
   // Chat state (global, persistent across all pages)
   const [chatMessages, setChatMessages] = useState<ChatMsg[]>([])
@@ -571,25 +586,25 @@ Generate dashboard payload:
                 <span className="hidden sm:inline">Refresh</span>
               </Button>
               {activeAgentId && (
-                <Badge variant="outline" className="text-xs font-sans text-emerald-400 border-emerald-800 animate-pulse">
+                <Badge variant="outline" className="text-xs font-sans text-emerald-700 border-emerald-300 dark:text-emerald-400 dark:border-emerald-800 animate-pulse">
                   <RiPulseLine className="w-3 h-3 mr-1" />Active
                 </Badge>
               )}
-              {/* Chat panel toggle */}
+              {/* Theme toggle */}
               <Button
-                onClick={() => setChatPanelOpen(!chatPanelOpen)}
-                variant={chatPanelOpen ? 'default' : 'outline'}
+                onClick={toggleTheme}
+                variant="outline"
                 size="sm"
-                className={`font-sans text-xs ${chatPanelOpen ? 'bg-accent text-accent-foreground' : 'border-accent text-accent hover:bg-accent/10'}`}
+                className="font-sans text-xs border-border text-muted-foreground hover:text-foreground hover:bg-secondary/50"
+                title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               >
-                <RiChatSmile2Line className="w-4 h-4 mr-1" />
-                <span className="hidden sm:inline">AI Chat</span>
+                {isDarkMode ? <RiSunLine className="w-4 h-4" /> : <RiMoonLine className="w-4 h-4" />}
               </Button>
             </div>
           </header>
 
           {error && (
-            <div className="mx-4 sm:mx-5 mt-2 p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-sm font-sans text-red-400">
+            <div className="mx-4 sm:mx-5 mt-2 p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-sm font-sans text-red-600 dark:text-red-400">
               {error}
             </div>
           )}

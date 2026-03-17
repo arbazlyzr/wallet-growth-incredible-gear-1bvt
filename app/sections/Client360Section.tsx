@@ -350,8 +350,8 @@ Return the trade signal for this company and a summary of recent filing activity
                   <div className="flex items-center gap-2 mb-1">
                     {op?.confidence && (
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                        (op.confidence ?? '').toLowerCase().includes('high') ? 'bg-emerald-900/30 text-emerald-400 border border-emerald-800' :
-                        (op.confidence ?? '').toLowerCase().includes('medium') ? 'bg-amber-900/30 text-amber-400 border border-amber-800' :
+                        (op.confidence ?? '').toLowerCase().includes('high') ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' :
+                        (op.confidence ?? '').toLowerCase().includes('medium') ? 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' :
                         'bg-secondary text-muted-foreground border border-border'
                       }`}>{op.confidence}</span>
                     )}
@@ -367,16 +367,16 @@ Return the trade signal for this company and a summary of recent filing activity
         {companyData.risks.length > 0 && (
           <div>
             <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
-              <RiShieldCheckLine className="w-3.5 h-3.5 text-red-400" /> Risk Alerts ({companyData.risks.length})
+              <RiShieldCheckLine className="w-3.5 h-3.5 text-red-600 dark:text-red-400" /> Risk Alerts ({companyData.risks.length})
             </h4>
             <div className="space-y-2">
               {companyData.risks.map((r: any, i: number) => (
-                <div key={i} className="p-3 rounded-lg border border-red-900/30 bg-red-900/10">
+                <div key={i} className="p-3 rounded-lg border border-red-200 bg-red-50 dark:border-red-900/30 dark:bg-red-900/10">
                   <div className="flex items-center justify-between mb-1">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                      (r?.severity ?? '').toLowerCase().includes('high') ? 'bg-red-900/30 text-red-400 border border-red-800' :
-                      (r?.severity ?? '').toLowerCase().includes('medium') ? 'bg-amber-900/30 text-amber-400 border border-amber-800' :
-                      'bg-emerald-900/30 text-emerald-400 border border-emerald-800'
+                      (r?.severity ?? '').toLowerCase().includes('high') ? 'bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800' :
+                      (r?.severity ?? '').toLowerCase().includes('medium') ? 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' :
+                      'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800'
                     }`}>{r?.severity ?? 'Unknown'}</span>
                     {r?.source && <span className="text-xs font-sans text-muted-foreground">{r.source}</span>}
                   </div>
@@ -448,16 +448,16 @@ Return the trade signal for this company and a summary of recent filing activity
         )}
 
         {tab === 'news' && companyData?.risks && companyData.risks.length > 0 && (
-          <div className="p-4 rounded-lg border border-red-900/20 bg-red-900/5">
+          <div className="p-4 rounded-lg border border-red-200 bg-red-50 dark:border-red-900/20 dark:bg-red-900/5">
             <div className="flex items-start gap-2 mb-2">
-              <RiShieldCheckLine className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
-              <span className="text-xs font-sans text-red-400 uppercase tracking-wide font-medium">Risk Signals from Dashboard</span>
+              <RiShieldCheckLine className="w-4 h-4 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
+              <span className="text-xs font-sans text-red-600 dark:text-red-400 uppercase tracking-wide font-medium">Risk Signals from Dashboard</span>
             </div>
             <div className="space-y-1.5">
               {companyData.risks.map((r: any, i: number) => (
                 <div key={i} className="text-sm font-sans">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-red-400 font-medium">{r?.severity ?? ''}</span>
+                    <span className="text-xs text-red-600 dark:text-red-400 font-medium">{r?.severity ?? ''}</span>
                     <span className="text-muted-foreground">{r?.description ?? ''}</span>
                   </div>
                 </div>
@@ -552,8 +552,8 @@ Return the trade signal for this company and a summary of recent filing activity
                         <span className="text-sm font-sans font-medium text-foreground">{rec?.action ?? ''}</span>
                         {rec?.priority && (
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                            (rec.priority ?? '').toLowerCase() === 'high' ? 'bg-emerald-900/30 text-emerald-400 border border-emerald-800' :
-                            (rec.priority ?? '').toLowerCase() === 'medium' ? 'bg-amber-900/30 text-amber-400 border border-amber-800' :
+                            (rec.priority ?? '').toLowerCase() === 'high' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' :
+                            (rec.priority ?? '').toLowerCase() === 'medium' ? 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' :
                             'bg-secondary text-muted-foreground border border-border'
                           }`}>{rec.priority}</span>
                         )}
@@ -592,7 +592,7 @@ Return the trade signal for this company and a summary of recent filing activity
                 <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                   {(company?.sector || companyData?.tradeSignal?.sector) && <Badge variant="outline" className="text-xs font-sans">{company?.sector || companyData?.tradeSignal?.sector}</Badge>}
                   {company?.segment && <Badge variant="outline" className="text-xs font-sans">{company.segment}</Badge>}
-                  {companyData?.hasData && <Badge variant="outline" className="text-xs font-sans text-emerald-400 border-emerald-800">KB Data Available</Badge>}
+                  {companyData?.hasData && <Badge variant="outline" className="text-xs font-sans text-emerald-700 border-emerald-300 dark:text-emerald-400 dark:border-emerald-800">KB Data Available</Badge>}
                   {companyData?.rmName && <Badge variant="outline" className="text-xs font-sans text-accent border-accent/50">RM: {companyData.rmName}</Badge>}
                 </div>
               </div>
@@ -614,7 +614,7 @@ Return the trade signal for this company and a summary of recent filing activity
               <div className="space-y-1.5">
                 {companyData.products.map((product: string, i: number) => (
                   <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-secondary/20 border border-border">
-                    <RiCheckDoubleLine className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                    <RiCheckDoubleLine className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                     <span className="text-sm font-sans text-foreground">{product}</span>
                   </div>
                 ))}
@@ -643,7 +643,7 @@ Return the trade signal for this company and a summary of recent filing activity
                 </div>
                 <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
                   <span className="text-xs font-sans text-muted-foreground">Risk Alerts</span>
-                  <p className="font-serif text-base font-medium text-red-400">{companyData.risks.length}</p>
+                  <p className="font-serif text-base font-medium text-red-600 dark:text-red-400">{companyData.risks.length}</p>
                 </div>
                 {companyData.opportunities[0]?.estimated_wallet && (
                   <div className="p-2.5 rounded-lg bg-secondary/20 border border-border col-span-2">
