@@ -42,40 +42,80 @@ const AGENTS = [
   { id: CHAT_AGENT_ID, name: 'Client360 Chat', purpose: 'Conversational Q&A' },
 ]
 
+// RM Portfolio assignments from rm_portfolio.pdf
+const RM_ASSIGNMENTS: Record<string, string> = {
+  'BP P.L.C.': 'David Walsh', 'SHELL PLC': 'Michael Roberts', 'TROTT CP LIMITED': 'Sarah Chen',
+  'BARCLAYS PLC': 'James Mitchell', 'LLOYDS BANKING GROUP PLC': 'David Walsh', 'UNILEVER PLC': 'James Mitchell',
+  'TESCO PLC': 'James Mitchell', 'SAINSBURY BRIDGECO HOLDCO LIMITED': 'Sarah Chen', 'MARKS AND SPENCER P.L.C.': 'Sarah Chen',
+  'VODAFONE LIMITED': 'Michael Roberts', 'BT GROUP PLC': 'Sarah Chen', 'ASTRAZENECA PLC': 'Emma Thompson',
+  'GSK PLC': 'Emma Thompson', 'DIAGEO PLC': 'Michael Roberts', 'ROLLS-ROYCE PLC': 'Sarah Chen',
+  'BAE SYSTEMS PLC': 'Sarah Chen', 'RIO TINTO PLC': 'David Walsh', 'ANGLO AMERICAN PLC': 'Michael Roberts',
+  'GLENCORE LIMITED': 'David Walsh', 'DELIVEROO LIMITED': 'James Mitchell', 'WISE PLC': 'James Mitchell',
+  'FLUTTER ENTERTAINMENT UK LIMITED': 'Sarah Chen', 'COMPASS GROUP PLC': 'Sarah Chen', 'NATIONAL GRID PLC': 'Michael Roberts',
+  'SSE PLC': 'Emma Thompson', 'PRUDENTIAL PUBLIC LIMITED COMPANY': 'David Walsh', 'AVIVA PLC': 'James Mitchell',
+  'RELX PLC': 'Sarah Chen', 'EXPERIAN LIMITED': 'Michael Roberts',
+}
+
+// Client products from client_products.pdf
+const CLIENT_PRODUCTS: Record<string, string[]> = {
+  'BP P.L.C.': ['Trade Finance', 'Working Capital Loan'], 'SHELL PLC': ['Cash Management'],
+  'TROTT CP LIMITED': ['Working Capital Loan'], 'BARCLAYS PLC': ['Trade Finance', 'FX Hedging'],
+  'LLOYDS BANKING GROUP PLC': ['FX Hedging', 'Trade Finance'], 'UNILEVER PLC': ['FX Hedging'],
+  'TESCO PLC': ['Working Capital Loan'], 'SAINSBURY BRIDGECO HOLDCO LIMITED': ['Working Capital Loan'],
+  'MARKS AND SPENCER P.L.C.': ['Cash Management', 'FX Hedging', 'Trade Finance'],
+  'VODAFONE LIMITED': ['FX Hedging', 'Working Capital Loan'], 'BT GROUP PLC': ['Trade Finance', 'Cash Management'],
+  'ASTRAZENECA PLC': ['FX Hedging', 'Trade Finance', 'Cash Management'], 'GSK PLC': ['Cash Management'],
+  'DIAGEO PLC': ['Trade Finance', 'Cash Management', 'FX Hedging'], 'ROLLS-ROYCE PLC': ['Working Capital Loan'],
+  'BAE SYSTEMS PLC': ['FX Hedging'], 'RIO TINTO PLC': ['FX Hedging', 'Working Capital Loan'],
+  'ANGLO AMERICAN PLC': ['Cash Management', 'Working Capital Loan'], 'GLENCORE LIMITED': ['Trade Finance'],
+  'DELIVEROO LIMITED': ['Cash Management'], 'WISE PLC': ['FX Hedging', 'Cash Management', 'Trade Finance'],
+  'FLUTTER ENTERTAINMENT UK LIMITED': ['Cash Management', 'FX Hedging'], 'COMPASS GROUP PLC': ['Working Capital Loan'],
+  'NATIONAL GRID PLC': ['Cash Management'], 'SSE PLC': ['Cash Management'],
+  'PRUDENTIAL PUBLIC LIMITED COMPANY': ['Trade Finance'], 'AVIVA PLC': ['Working Capital Loan'],
+  'RELX PLC': ['Cash Management', 'FX Hedging'], 'EXPERIAN LIMITED': ['Cash Management'],
+}
+
+// Trade signals from trade_signals.pdf
+const TRADE_SIGNALS: Record<string, { sector: string; signal: string }> = {
+  'BP P.L.C.': { sector: 'General', signal: 'General UK trade activity' },
+  'SHELL PLC': { sector: 'General', signal: 'General UK trade activity' },
+  'BARCLAYS PLC': { sector: 'General', signal: 'General UK trade activity' },
+  'TESCO PLC': { sector: 'Retail', signal: 'Increased import volumes' },
+  'VODAFONE LIMITED': { sector: 'Telecom', signal: 'International infrastructure expansion' },
+  'BT GROUP PLC': { sector: 'Telecom', signal: 'International infrastructure expansion' },
+  'ASTRAZENECA PLC': { sector: 'Pharmaceutical', signal: 'Export growth in EU' },
+}
+
 const SAMPLE_DATA = {
-  executive_summary: 'Portfolio health remains strong with total exposure of $4.8B across 30 active clients spanning Energy, Banking, Pharmaceuticals, Defence, Mining and Consumer sectors. High-confidence cross-sell opportunities identified for BP P.L.C., SHELL PLC, BARCLAYS PLC, and NATIONAL GRID PLC. Risk alerts flagged for GLENCORE LIMITED (dissolved status) and MARKS AND SPENCER P.L.C. (converted-closed status).',
+  executive_summary: 'Portfolio of 30 UK-registered companies managed by 5 RMs (Sarah Chen: 9, Michael Roberts: 7, James Mitchell: 6, David Walsh: 5, Emma Thompson: 3). Active products include Cash Management (15), FX Hedging (14), Trade Finance (11), and Working Capital Loans (10). Key trade signals: TESCO PLC showing increased import volumes, VODAFONE LIMITED and BT GROUP PLC with international infrastructure expansion, ASTRAZENECA PLC with EU export growth. Risk alerts for GLENCORE LIMITED (dissolved) and MARKS AND SPENCER P.L.C. (converted-closed).',
   portfolio_summary: { total_exposure: '$4.8B', active_clients: '30', avg_wallet_utilisation: '58%', pipeline_value: '$620M', risk_alerts_count: '3' },
   top_opportunities: [
-    { company_name: 'BP P.L.C.', sector: 'Energy', estimated_wallet: '$120M', confidence: 'High', recommended_action: 'Cross-sell structured finance and commodity hedging products', justification: 'Major energy company (SIC 70100) active since 1909 with significant capex requirements for energy transition' },
-    { company_name: 'SHELL PLC', sector: 'Energy', estimated_wallet: '$115M', confidence: 'High', recommended_action: 'Introduce project finance and FX hedging solutions', justification: 'Global energy major with diversified operations requiring sophisticated treasury and trade finance solutions' },
-    { company_name: 'BARCLAYS PLC', sector: 'Banking', estimated_wallet: '$85M', confidence: 'High', recommended_action: 'Offer interbank lending and structured products', justification: 'Major UK bank (SIC 64191) headquartered in London with extensive financial services operations since 1896' },
-    { company_name: 'ASTRAZENECA PLC', sector: 'Pharmaceuticals', estimated_wallet: '$72M', confidence: 'High', recommended_action: 'FX hedging and R&D project finance', justification: 'Global pharma company in Cambridge with multi-SIC operations (21100, 21200, 46460, 72110) indicating diversified revenue streams' },
-    { company_name: 'NATIONAL GRID PLC', sector: 'Energy/Utilities', estimated_wallet: '$68M', confidence: 'Medium', recommended_action: 'Infrastructure project finance and green bonds', justification: 'Major utility company (SIC 70100) with significant infrastructure investment pipeline' },
-    { company_name: 'RIO TINTO PLC', sector: 'Mining', estimated_wallet: '$65M', confidence: 'Medium', recommended_action: 'Commodity hedging and trade finance facilities', justification: 'Global mining giant headquartered in London with extensive commodity exposure requiring hedging solutions' },
+    { company_name: 'BP P.L.C.', sector: 'Energy', estimated_wallet: '$120M', confidence: 'High', recommended_action: 'Add Cash Management and FX Hedging to existing Trade Finance and Working Capital Loan', justification: 'Only 2 products active. RM: David Walsh. SIC 70100, active since 1909. High filing activity (25 recent filings) indicates active corporate actions.' },
+    { company_name: 'SHELL PLC', sector: 'Energy', estimated_wallet: '$115M', confidence: 'High', recommended_action: 'Cross-sell Trade Finance, FX Hedging and Working Capital Loan alongside existing Cash Management', justification: 'Only 1 product active (Cash Management). RM: Michael Roberts. Major energy company with 19 recent filings.' },
+    { company_name: 'ROLLS-ROYCE PLC', sector: 'Defence/Aerospace', estimated_wallet: '$85M', confidence: 'High', recommended_action: 'Add Trade Finance, FX Hedging and Cash Management to existing Working Capital Loan', justification: 'Only 1 product active. RM: Sarah Chen. SIC 25300/25620/28110. 25 recent filings including accounts and PSC changes.' },
+    { company_name: 'GSK PLC', sector: 'Pharmaceutical', estimated_wallet: '$72M', confidence: 'High', recommended_action: 'Add FX Hedging, Trade Finance and Working Capital Loan to existing Cash Management', justification: 'Only 1 product active. RM: Emma Thompson. SIC 70100 with 22 recent capital filings indicating share activity.' },
+    { company_name: 'NATIONAL GRID PLC', sector: 'Energy/Utilities', estimated_wallet: '$68M', confidence: 'Medium', recommended_action: 'Add Trade Finance, FX Hedging and Working Capital Loan to existing Cash Management', justification: 'Only 1 product active. RM: Michael Roberts. SIC 70100 with 25 recent filings including capital and officer changes.' },
+    { company_name: 'BAE SYSTEMS PLC', sector: 'Defence', estimated_wallet: '$65M', confidence: 'Medium', recommended_action: 'Add Trade Finance, Cash Management and Working Capital Loan to existing FX Hedging', justification: 'Only 1 product active. RM: Sarah Chen. Multi-SIC (25400/29100/30110/30300) defence company with 21 recent filings.' },
   ],
   risk_alerts: [
-    { severity: 'High', company: 'GLENCORE LIMITED', description: 'Company status: DISSOLVED. Ceased operations as of 2007-12-17. Potential exposure write-down required.', source: 'Companies House', recommended_action: 'Immediate review of any outstanding exposure. Initiate recovery proceedings if applicable.' },
-    { severity: 'Medium', company: 'MARKS AND SPENCER P.L.C.', description: 'Company status: CONVERTED-CLOSED. Entity restructuring may impact existing banking relationships.', source: 'Companies House', recommended_action: 'Verify successor entity and update banking agreements. Schedule client review meeting.' },
-    { severity: 'Low', company: 'TESCO PLC', description: 'Retail sector under pressure from changing consumer patterns. Monitor revenue trends and covenant compliance.', source: 'Market Intelligence', recommended_action: 'Review covenant terms and schedule quarterly review with treasury team.' },
+    { severity: 'High', company: 'GLENCORE LIMITED', description: 'Company status: DISSOLVED (2007-12-17). Dissolution filing (DS01) confirmed. Only product: Trade Finance. RM: David Walsh.', source: 'companies.pdf / filings.pdf', recommended_action: 'Immediate review of Trade Finance exposure. Initiate recovery proceedings. Contact RM David Walsh.' },
+    { severity: 'Medium', company: 'MARKS AND SPENCER P.L.C.', description: 'Company status: CONVERTED-CLOSED (NF001553). Has 3 active products (Cash Management, FX Hedging, Trade Finance). RM: Sarah Chen.', source: 'companies.pdf / client_products.pdf', recommended_action: 'Verify successor entity. Update all 3 product agreements. RM Sarah Chen to schedule client review.' },
+    { severity: 'Low', company: 'TESCO PLC', description: 'Retail sector showing increased import volumes (trade signal). Only 1 product active (Working Capital Loan). Monitor for covenant compliance.', source: 'trade_signals.pdf', recommended_action: 'RM James Mitchell to review Working Capital Loan terms. Consider adding FX Hedging for import exposure.' },
   ],
   prospects: [
-    { company_name: 'DELIVEROO LIMITED', sector: 'Financial Services/Technology', estimated_wallet: '$32M', rationale: 'Recently incorporated (2021) fintech-adjacent company with SIC 64209, currently underbanked with growth potential', suggested_approach: 'Offer growth capital, FX hedging for international expansion, and working capital facilities' },
-    { company_name: 'WISE PLC', sector: 'Financial Services', estimated_wallet: '$45M', rationale: 'Global payments company (SIC 64205) incorporated 2021 with significant FX flows and international treasury needs', suggested_approach: 'Lead with FX solutions and correspondent banking services' },
-    { company_name: 'FLUTTER ENTERTAINMENT UK LIMITED', sector: 'Entertainment/Services', estimated_wallet: '$28M', rationale: 'Recently incorporated (2024) UK entity of major entertainment group, likely establishing UK banking relationships', suggested_approach: 'Offer comprehensive corporate banking package including cash management and payment solutions' },
-    { company_name: 'COMPASS GROUP PLC', sector: 'Services/Hospitality', estimated_wallet: '$55M', rationale: 'Major services company (SIC 70100) based in Chertsey with global operations since 2000', suggested_approach: 'Multi-currency cash management and trade finance for global food services operations' },
+    { company_name: 'DELIVEROO LIMITED', sector: 'General', estimated_wallet: '$32M', rationale: 'Recently incorporated (2021), only 1 product (Cash Management). 23 recent filings including restructuring activity. RM: James Mitchell.', suggested_approach: 'Add FX Hedging, Trade Finance and Working Capital Loan.' },
+    { company_name: 'WISE PLC', sector: 'Financial Services', estimated_wallet: '$45M', rationale: 'Already has 3 products (FX Hedging, Cash Management, Trade Finance). Strong filing activity. RM: James Mitchell.', suggested_approach: 'Add Working Capital Loan and explore structured finance.' },
+    { company_name: 'FLUTTER ENTERTAINMENT UK LIMITED', sector: 'Entertainment', estimated_wallet: '$28M', rationale: 'Recently incorporated (2024), 2 products (Cash Management, FX Hedging). Only 4 filings so far. RM: Sarah Chen.', suggested_approach: 'Add Trade Finance and Working Capital Loan as operations scale.' },
+    { company_name: 'COMPASS GROUP PLC', sector: 'Services', estimated_wallet: '$55M', rationale: 'Only 1 product (Working Capital Loan) despite being a major company since 2000. 24 recent filings. RM: Sarah Chen.', suggested_approach: 'Add Cash Management, FX Hedging and Trade Finance for global operations.' },
   ],
   sector_distribution: [
-    { sector: 'Energy/Utilities', percentage: '20', exposure: '$960M' },
-    { sector: 'Banking/Financial Services', percentage: '17', exposure: '$816M' },
-    { sector: 'Pharmaceuticals/Healthcare', percentage: '13', exposure: '$624M' },
-    { sector: 'Mining/Resources', percentage: '13', exposure: '$624M' },
-    { sector: 'Defence/Aerospace', percentage: '10', exposure: '$480M' },
-    { sector: 'Consumer/Retail', percentage: '10', exposure: '$480M' },
-    { sector: 'Telecommunications', percentage: '7', exposure: '$336M' },
-    { sector: 'Insurance/Financial', percentage: '7', exposure: '$336M' },
-    { sector: 'Technology/Services', percentage: '3', exposure: '$144M' },
+    { sector: 'General', percentage: '70', exposure: '$3,360M' },
+    { sector: 'Retail', percentage: '7', exposure: '$336M' },
+    { sector: 'Telecom', percentage: '7', exposure: '$336M' },
+    { sector: 'Pharmaceutical', percentage: '7', exposure: '$336M' },
+    { sector: 'Other', percentage: '9', exposure: '$432M' },
   ],
-  wallet_summary: { total_opportunity: '$420M', avg_utilisation: '58%', top_products: [{ product: 'Structured Finance', opportunity: '$95M' }, { product: 'FX Hedging', opportunity: '$78M' }, { product: 'Trade Finance', opportunity: '$65M' }, { product: 'Project Finance', opportunity: '$62M' }, { product: 'Commodity Hedging', opportunity: '$55M' }, { product: 'Cash Management', opportunity: '$45M' }] },
+  wallet_summary: { total_opportunity: '$420M', avg_utilisation: '58%', top_products: [{ product: 'Cash Management', opportunity: '$150M' }, { product: 'FX Hedging', opportunity: '$140M' }, { product: 'Trade Finance', opportunity: '$110M' }, { product: 'Working Capital Loan', opportunity: '$100M' }] },
 }
 
 function parseAgentResponse(result: any) {
@@ -175,34 +215,34 @@ export default function Page() {
     setActiveAgentId(MANAGER_AGENT_ID)
     try {
       const result = await callAIAgent(
-        `You are the Dashboard Insight Coordinator for a commercial banking RM co-pilot. Search the ENTIRE knowledge base thoroughly for all data about these specific companies from our portfolio.
+        `You are the Dashboard Insight Coordinator for a commercial banking RM co-pilot. Search the ENTIRE knowledge base for data about our portfolio companies.
 
-THE ONLY COMPANIES IN OUR PORTFOLIO (from companies.pdf):
+UPLOADED DATA FILES IN KNOWLEDGE BASE:
+1. companies.pdf: 30 companies with company_number, name, status, created date, city, country, SIC code
+2. filings.pdf: ~600 filing records with company_number, type (SH01-SH06, AA, AP01, TM01, CS01, etc.), category (capital, officers, accounts, etc.), date
+3. trade_signals.pdf: 30 records with company_number, company_name, sector (General/Retail/Telecom/Pharmaceutical), trade_signal
+4. rm_portfolio.pdf: 30 RM assignments with rm_name (David Walsh, Michael Roberts, Sarah Chen, James Mitchell, Emma Thompson), company_number, company_name
+5. client_products.pdf: 47 product records with company_number, company_name, product (Cash Management, FX Hedging, Trade Finance, Working Capital Loan)
+
+THE 30 PORTFOLIO COMPANIES:
 BP P.L.C., SHELL PLC, TROTT CP LIMITED, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, SAINSBURY BRIDGECO HOLDCO LIMITED, MARKS AND SPENCER P.L.C., VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, GLENCORE LIMITED, DELIVEROO LIMITED, WISE PLC, FLUTTER ENTERTAINMENT UK LIMITED, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED
 
-CRITICAL RULES:
-- ONLY use companies from the list above. Do NOT invent or use any other company names.
-- ONLY use data that exists in the uploaded knowledge base files. Do NOT use external/internet data.
-- Every company name MUST match exactly as listed above.
-- If a field has no data in the knowledge base, omit it rather than making something up.
+CRITICAL: ONLY use companies and data from the uploaded files. Do NOT invent data or use external sources.
 
-Generate a comprehensive dashboard payload with these sections:
+KEY FACTS:
+- GLENCORE LIMITED status: dissolved (risk alert)
+- MARKS AND SPENCER P.L.C. status: converted-closed (risk alert)
+- Products available: Cash Management (15 clients), FX Hedging (14), Trade Finance (11), Working Capital Loan (10)
+- Trade signals: TESCO/Ocado = Increased import volumes, VODAFONE/BT = International infrastructure expansion, ASTRAZENECA = Export growth in EU
 
-1. **executive_summary**: A 2-3 sentence overview of the portfolio health based on the companies listed above and any financial data found in the knowledge base.
-
+Generate dashboard payload:
+1. **executive_summary**: 2-3 sentences about portfolio health
 2. **portfolio_summary**: { total_exposure, active_clients: "30", avg_wallet_utilisation, pipeline_value, risk_alerts_count }
-
-3. **top_opportunities**: Identify 5-8 companies FROM THE LIST ABOVE with highest wallet growth potential. For each: company_name (EXACT name from list above), sector, estimated_wallet, confidence (High/Medium/Low), recommended_action, justification.
-
-4. **risk_alerts**: Identify 3-6 risk signals. Note: GLENCORE LIMITED has status "dissolved" and MARKS AND SPENCER P.L.C. has status "converted-closed". For each: severity (High/Medium/Low), company (EXACT name from list above), description, source, recommended_action.
-
-5. **prospects**: Identify 4-6 companies FROM THE LIST ABOVE that could be better served. For each: company_name, sector, estimated_wallet, rationale, suggested_approach.
-
-6. **sector_distribution**: Group the 30 companies by sector with percentage and exposure for each sector.
-
-7. **wallet_summary**: { total_opportunity, avg_utilisation, top_products: [{ product, opportunity }] }
-
-Return ONLY companies from the list above. Do NOT generate fictional companies.`,
+3. **top_opportunities**: 5-8 companies with fewest products that could be cross-sold more. Include company_name, sector, estimated_wallet, confidence, recommended_action, justification
+4. **risk_alerts**: Include GLENCORE (dissolved), M&S (converted-closed), plus any from trade signals. Each: severity, company, description, source, recommended_action
+5. **prospects**: 4-6 companies with growth potential. Each: company_name, sector, estimated_wallet, rationale, suggested_approach
+6. **sector_distribution**: Group by sector from trade_signals.pdf with percentage and exposure
+7. **wallet_summary**: { total_opportunity, avg_utilisation, top_products based on Cash Management/FX Hedging/Trade Finance/Working Capital Loan }`,
         MANAGER_AGENT_ID
       )
       const parsed = parseAgentResponse(result)
@@ -290,7 +330,7 @@ Return ONLY companies from the list above. Do NOT generate fictional companies.`
               <div>
                 <h2 className="font-serif text-base font-semibold text-foreground">{NAV_ITEMS.find(n => n.key === activePage)?.label ?? 'Dashboard'}</h2>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-sans text-muted-foreground">RM: Sarah Mitchell</span>
+                  <span className="text-xs font-sans text-muted-foreground">Portfolio: 30 Companies | 5 RMs</span>
                   {lastRefresh && <span className="text-xs font-sans text-muted-foreground">| Last refresh: {lastRefresh}</span>}
                 </div>
               </div>
@@ -323,7 +363,7 @@ Return ONLY companies from the list above. Do NOT generate fictional companies.`
               <DashboardSection dashboardData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} />
             )}
             {activePage === 'client360' && (
-              <Client360Section company={selectedCompany} allData={effectiveData} />
+              <Client360Section company={selectedCompany} allData={effectiveData} rmAssignments={RM_ASSIGNMENTS} clientProducts={CLIENT_PRODUCTS} tradeSignals={TRADE_SIGNALS} />
             )}
             {activePage === 'prospects' && (
               <ProspectsSection prospectsData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} />

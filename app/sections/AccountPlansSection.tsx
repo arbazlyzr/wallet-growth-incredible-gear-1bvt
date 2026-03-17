@@ -90,7 +90,16 @@ export default function AccountPlansSection({ companies, allData }: AccountPlans
     setStatusMsg(`Generating account plan for ${name}...`)
     try {
       const result = await callAIAgent(
-        `Generate a comprehensive account plan for ${name} in the ${company?.sector ?? 'unknown'} sector. This company is from our portfolio (companies.pdf). Search ALL uploaded knowledge base files (filings, ownership, directors, news_events, trade_signals) for data about this company. ONLY use data from the uploaded files - do NOT use external or internet data. Include: executive summary, wallet analysis, product opportunities, risk assessment, relationship strategy, and action plan with timelines. Base everything on the actual data found in the knowledge base files.`,
+        `Generate a comprehensive account plan for ${name} in the ${company?.sector ?? 'unknown'} sector.
+
+UPLOADED FILES TO SEARCH:
+- companies.pdf: company_number, name, status, created date, city, country, SIC code
+- filings.pdf: filing history with type, category, date
+- trade_signals.pdf: sector and trade signal for this company
+- rm_portfolio.pdf: Relationship Manager assignment
+- client_products.pdf: active products (Cash Management, FX Hedging, Trade Finance, Working Capital Loan)
+
+ONLY use data from uploaded files. Include: executive summary, current products, product gaps (which of the 4 products they don't have), wallet analysis, risk assessment (company status, filing activity), RM details, relationship strategy, and action plan with timelines.`,
         MANAGER_AGENT_ID
       )
       const parsed = parseAgentResponse(result)

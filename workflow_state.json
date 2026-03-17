@@ -8,12 +8,11 @@
     "rag_id": "69b8693bc09ad5d984904a62",
     "rag_name": "deloittermcopkb27cv",
     "files_ingested": [
-      "companies.csv",
-      "directors.csv",
-      "filings.csv",
-      "news_events.csv",
-      "ownership.csv",
-      "trade_signals.csv"
+      "companies.pdf",
+      "filings.pdf",
+      "trade_signals.pdf",
+      "rm_portfolio.pdf",
+      "client_products.pdf"
     ]
   },
   "agents": {

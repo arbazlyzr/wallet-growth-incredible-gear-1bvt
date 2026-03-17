@@ -22,6 +22,9 @@ const CHAT_AGENT_ID = '69b869c10472dd578e2f929a'
 interface Client360Props {
   company: any
   allData: any
+  rmAssignments?: Record<string, string>
+  clientProducts?: Record<string, string[]>
+  tradeSignals?: Record<string, { sector: string; signal: string }>
 }
 
 interface ChatMsg {
@@ -113,7 +116,7 @@ function extractAnswer(result: any): string {
   return ''
 }
 
-export default function Client360Section({ company, allData }: Client360Props) {
+export default function Client360Section({ company, allData, rmAssignments, clientProducts, tradeSignals }: Client360Props) {
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [input, setInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
@@ -152,6 +155,11 @@ export default function Client360Section({ company, allData }: Client360Props) {
     const companySector = company?.sector ?? companyOps[0]?.sector ?? companyProspect?.sector ?? ''
     const sectorInfo = sectors.find((s: any) => (s?.sector ?? '').toLowerCase() === (companySector ?? '').toLowerCase())
 
+    // Get RM, products and trade signal from static data
+    const rmName = rmAssignments?.[companyName] ?? ''
+    const products = clientProducts?.[companyName] ?? []
+    const tradeSignal = tradeSignals?.[companyName]
+
     return {
       opportunities: companyOps,
       risks: companyRisks,
@@ -161,9 +169,12 @@ export default function Client360Section({ company, allData }: Client360Props) {
       walletSummary: ws,
       executiveSummary: allData?.executive_summary,
       portfolioSummary: allData?.portfolio_summary,
-      hasData: companyOps.length > 0 || companyRisks.length > 0 || !!companyProspect
+      rmName,
+      products,
+      tradeSignal,
+      hasData: companyOps.length > 0 || companyRisks.length > 0 || !!companyProspect || products.length > 0 || !!rmName
     }
-  }, [allData, companyName, company])
+  }, [allData, companyName, company, rmAssignments, clientProducts, tradeSignals])
 
   // When company changes, reset state and show dashboard data immediately
   useEffect(() => {
@@ -183,10 +194,36 @@ export default function Client360Section({ company, allData }: Client360Props) {
     setDeepDiveLoading(prev => ({ ...prev, [topic]: true }))
 
     const prompts: Record<string, string> = {
-      financials: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio (companies.pdf). Search ALL uploaded files (filings, trade_signals, etc.) and return ALL financial data you can find - filings, revenue, exposure amounts, financial metrics, dates, SIC codes. ONLY use data from the uploaded files. If data exists, return it as structured data_points with metric, value, and source fields. If no financial data exists, say so clearly.`,
-      ownership: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio (companies.pdf). Search ALL uploaded files (ownership, directors, etc.) and return ALL ownership and governance data - shareholders, ownership percentages, directors, titles, corporate relationships, company_number, incorporation date, registered city, country. ONLY use data from the uploaded files. If data exists, return it as structured data_points.`,
-      news: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio (companies.pdf). Search ALL uploaded files (news_events, etc.) and return ALL news, events, and announcements related to this company. ONLY use data from the uploaded files. Return each item with date, headline, description, source. If no news data exists, say so clearly.`,
-      signals: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio (companies.pdf). Search ALL uploaded files (trade_signals, etc.) and return ALL trade signals and market indicators for this company. ONLY use data from the uploaded files. Return each signal with type, date, value, direction. If no trade signal data exists, say so clearly.`
+      financials: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio.
+
+UPLOADED FILES TO SEARCH:
+- filings.pdf: Contains filing records with company_number, type (SH01-SH06=capital, AA=accounts, AP01/TM01=officers, CS01=confirmation-statement), category, date
+- client_products.pdf: Contains products (Cash Management, FX Hedging, Trade Finance, Working Capital Loan) for each company
+- companies.pdf: Contains company_number, name, status, created date, city, country, SIC code
+
+Return ALL financial data as structured data_points with metric, value, and source fields. Include: SIC code, filing types and dates, active products, company status. ONLY use data from uploaded files.`,
+      ownership: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio.
+
+UPLOADED FILES TO SEARCH:
+- companies.pdf: Contains company_number, name, status, created date, city, country, SIC
+- rm_portfolio.pdf: Contains rm_name (Relationship Manager), company_number, company_name
+- filings.pdf: Contains PSC (persons-with-significant-control) filings, officer changes (AP01, TM01, CH01)
+
+Return ALL ownership and governance data as structured data_points: company_number, incorporation date, city, country, SIC code, RM name, officer/PSC filing history. ONLY use data from uploaded files.`,
+      news: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio.
+
+UPLOADED FILES TO SEARCH:
+- filings.pdf: Contains all corporate filings which serve as corporate events/news - officer appointments (AP01), resignations (TM01), account filings (AA), resolutions, address changes, etc.
+- trade_signals.pdf: Contains trade signals (sector activity, import volumes, infrastructure expansion, export growth)
+
+Return recent corporate events from filings as news items with date, type, category, description. ONLY use data from uploaded files.`,
+      signals: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio.
+
+UPLOADED FILES TO SEARCH:
+- trade_signals.pdf: Contains company_number, company_name, sector (General/Retail/Telecom/Pharmaceutical), trade_signal (General UK trade activity, Increased import volumes, International infrastructure expansion, Export growth in EU)
+- filings.pdf: Contains recent filing activity which indicates corporate health
+
+Return the trade signal for this company and a summary of recent filing activity. ONLY use data from uploaded files.`
     }
 
     try {
@@ -205,8 +242,8 @@ export default function Client360Section({ company, allData }: Client360Props) {
     const text = msg ?? input
     if (!text.trim()) return
     const contextPrefix = companyName !== 'Select a Company'
-      ? `Regarding the company "${companyName}" which is from our portfolio (companies.pdf), search the ENTIRE knowledge base (all uploaded files including filings, ownership, directors, news_events, trade_signals) and provide detailed findings. ONLY use data from the uploaded files - do NOT use external or internet data. Answer: `
-      : 'Search the entire knowledge base (all uploaded files) and answer using ONLY data from the uploaded files - do NOT use external or internet data. Our portfolio companies are: BP P.L.C., SHELL PLC, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, DELIVEROO LIMITED, WISE PLC, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED. Answer: '
+      ? `Regarding the company "${companyName}" from our portfolio. Search ALL uploaded files: companies.pdf (company details, SIC, status), filings.pdf (filing history), trade_signals.pdf (sector, trade signals), rm_portfolio.pdf (RM assignment), client_products.pdf (active products: Cash Management, FX Hedging, Trade Finance, Working Capital Loan). ONLY use data from uploaded files. Answer: `
+      : 'Search all uploaded knowledge base files (companies.pdf, filings.pdf, trade_signals.pdf, rm_portfolio.pdf, client_products.pdf). Our 30 portfolio companies include: BP P.L.C., SHELL PLC, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, DELIVEROO LIMITED, WISE PLC, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED, and others. ONLY use data from uploaded files. Answer: '
     setMessages(prev => [...prev, { role: 'user', content: text }])
     setInput('')
     setChatLoading(true)
@@ -253,12 +290,19 @@ export default function Client360Section({ company, allData }: Client360Props) {
             <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
             <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Company Profile from Knowledge Base</span>
           </div>
-          <div className="text-sm font-sans text-foreground leading-relaxed">
-            <p>Company <strong>{companyName}</strong> is in the <strong>{companyData.sector || 'Unknown'}</strong> sector.
+          <div className="text-sm font-sans text-foreground leading-relaxed space-y-1">
+            <p>Company <strong>{companyName}</strong> is in the <strong>{companyData.sector || companyData.tradeSignal?.sector || 'General'}</strong> sector.
+            {companyData.rmName && <> Relationship Manager: <strong>{companyData.rmName}</strong>.</>}
             {companyData.sectorInfo && <> This sector represents <strong>{companyData.sectorInfo.percentage}%</strong> of the portfolio with <strong>{companyData.sectorInfo.exposure}</strong> exposure.</>}
             {companyData.opportunities.length > 0 && <> There {companyData.opportunities.length === 1 ? 'is' : 'are'} <strong>{companyData.opportunities.length}</strong> identified opportunity{companyData.opportunities.length !== 1 ? 'ies' : 'y'} for this client.</>}
             {companyData.risks.length > 0 && <> <strong>{companyData.risks.length}</strong> risk alert{companyData.risks.length !== 1 ? 's' : ''} require{companyData.risks.length === 1 ? 's' : ''} attention.</>}
             </p>
+            {companyData.products.length > 0 && (
+              <p>Active Products: <strong>{companyData.products.join(', ')}</strong></p>
+            )}
+            {companyData.tradeSignal && (
+              <p>Trade Signal: <strong>{companyData.tradeSignal.signal}</strong></p>
+            )}
           </div>
         </div>
 
@@ -492,10 +536,11 @@ export default function Client360Section({ company, allData }: Client360Props) {
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="font-serif text-xl font-semibold text-foreground">{companyName}</h2>
-                <div className="flex items-center gap-2 mt-1.5">
-                  {company?.sector && <Badge variant="outline" className="text-xs font-sans">{company.sector}</Badge>}
+                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
+                  {(company?.sector || companyData?.tradeSignal?.sector) && <Badge variant="outline" className="text-xs font-sans">{company?.sector || companyData?.tradeSignal?.sector}</Badge>}
                   {company?.segment && <Badge variant="outline" className="text-xs font-sans">{company.segment}</Badge>}
                   {companyData?.hasData && <Badge variant="outline" className="text-xs font-sans text-emerald-400 border-emerald-800">KB Data Available</Badge>}
+                  {companyData?.rmName && <Badge variant="outline" className="text-xs font-sans text-accent border-accent/50">RM: {companyData.rmName}</Badge>}
                 </div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-accent/15 flex items-center justify-center">
@@ -504,6 +549,31 @@ export default function Client360Section({ company, allData }: Client360Props) {
             </div>
           </CardContent>
         </Card>
+
+        {/* Active Products from client_products.pdf */}
+        {companyData?.products && companyData.products.length > 0 && (
+          <Card className="bg-card border-border">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <RiFileListLine className="w-4 h-4 text-accent" />
+                <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Active Products ({companyData.products.length})</span>
+              </div>
+              <div className="space-y-1.5">
+                {companyData.products.map((product: string, i: number) => (
+                  <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-secondary/20 border border-border">
+                    <RiCheckDoubleLine className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />
+                    <span className="text-sm font-sans text-foreground">{product}</span>
+                  </div>
+                ))}
+              </div>
+              {companyData.products.length < 4 && (
+                <p className="text-xs font-sans text-muted-foreground mt-2">
+                  {4 - companyData.products.length} product{4 - companyData.products.length !== 1 ? 's' : ''} available for cross-sell
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Quick Stats from Dashboard Data */}
         {companyData?.hasData && (

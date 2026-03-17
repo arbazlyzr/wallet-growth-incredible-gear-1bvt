@@ -77,28 +77,26 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick }
     setDeepLoading(true)
     try {
       const result = await callAIAgent(
-        `Search the ENTIRE knowledge base (all uploaded files) to identify ALL risk signals and growth opportunities for our portfolio companies.
+        `Identify ALL risk signals and growth opportunities for our 30 portfolio companies.
 
-THE ONLY COMPANIES IN OUR PORTFOLIO (from companies.pdf):
+UPLOADED DATA FILES:
+1. companies.pdf: company_number, name, status (active/dissolved/converted-closed), created, city, country, SIC
+2. filings.pdf: ~600 filing records - company_number, type, category, date. Look for dissolution (DS01), insolvency (CAP-SS), gazette notices (GAZ1/GAZ2)
+3. trade_signals.pdf: company_number, company_name, sector, trade_signal (General UK trade activity / Increased import volumes / International infrastructure expansion / Export growth in EU)
+4. rm_portfolio.pdf: rm_name, company_number, company_name
+5. client_products.pdf: company_number, company_name, product (Cash Management/FX Hedging/Trade Finance/Working Capital Loan)
+
+KNOWN RISKS:
+- GLENCORE LIMITED: status "dissolved" (2007-12-17), has DS01 dissolution filing, 1 product (Trade Finance), RM: David Walsh
+- MARKS AND SPENCER P.L.C.: status "converted-closed" (NF001553), has 3 products, RM: Sarah Chen
+- VODAFONE LIMITED: insolvency filing (CAP-SS) on 2025-04-28
+
+PORTFOLIO COMPANIES:
 BP P.L.C., SHELL PLC, TROTT CP LIMITED, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, SAINSBURY BRIDGECO HOLDCO LIMITED, MARKS AND SPENCER P.L.C., VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, GLENCORE LIMITED, DELIVEROO LIMITED, WISE PLC, FLUTTER ENTERTAINMENT UK LIMITED, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED
 
-IMPORTANT NOTES: GLENCORE LIMITED has status "dissolved". MARKS AND SPENCER P.L.C. has status "converted-closed". These are risk signals.
+For each signal provide: type (risk/opportunity), severity, company (EXACT name), sector, description, source (which PDF file), confidence, justification, recommended_action, timestamp.
 
-CRITICAL: ONLY use companies from the list above. Do NOT invent or use any other company names. Search filings, ownership, directors, news_events, trade_signals files for risk data.
-
-For each signal, provide:
-- type: "risk" or "opportunity"
-- severity: "High", "Medium", or "Low"
-- company: The EXACT company name from the list above
-- sector: Based on SIC code and knowledge base data
-- description: Detailed description of the risk or opportunity
-- source: Which uploaded file this data came from
-- confidence: High, Medium, or Low
-- justification: Why this is classified as risk or opportunity
-- recommended_action: What the RM should do about it
-- timestamp: Date/time from the data if available
-
-Also provide sector_trends showing trends across sectors.
+Also provide sector_trends from trade_signals data.
 
 Return ONLY companies from the list above.`,
         RISK_AGENT_ID

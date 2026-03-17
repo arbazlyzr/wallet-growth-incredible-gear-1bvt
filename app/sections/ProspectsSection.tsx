@@ -77,25 +77,31 @@ export default function ProspectsSection({ prospectsData, loading, onCompanyClic
     setDeepLoading(true)
     try {
       const result = await callAIAgent(
-        `Search the ENTIRE knowledge base (all uploaded files) to identify prospect opportunities from our portfolio companies.
+        `Identify prospect and cross-sell opportunities from our 30 portfolio companies.
 
-THE ONLY COMPANIES IN OUR PORTFOLIO (from companies.pdf):
+UPLOADED DATA FILES:
+1. companies.pdf: company_number, name, status, created, city, country, SIC
+2. filings.pdf: company_number, type, category (capital/officers/accounts/etc.), date
+3. trade_signals.pdf: company_number, company_name, sector (General/Retail/Telecom/Pharmaceutical), trade_signal
+4. rm_portfolio.pdf: rm_name, company_number, company_name
+5. client_products.pdf: company_number, company_name, product (Cash Management/FX Hedging/Trade Finance/Working Capital Loan)
+
+PORTFOLIO COMPANIES:
 BP P.L.C., SHELL PLC, TROTT CP LIMITED, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, SAINSBURY BRIDGECO HOLDCO LIMITED, MARKS AND SPENCER P.L.C., VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, GLENCORE LIMITED, DELIVEROO LIMITED, WISE PLC, FLUTTER ENTERTAINMENT UK LIMITED, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED
 
-CRITICAL: ONLY use companies from the list above. Do NOT invent or use any other company names. Search the knowledge base for data about these companies in filings, ownership, directors, news_events, trade_signals files.
+CRITICAL: ONLY use companies from the list above. Focus on companies with fewer active products as cross-sell prospects.
 
-For each prospect from the list above, provide:
-- company_name: The EXACT company name from the list above
-- sector: Based on SIC code and knowledge base data
-- segment: If available from the data
-- estimated_wallet: Estimate based on financial and trade data in the files
-- confidence: High, Medium, or Low
-- key_directors: Array of directors found in the files with name and title
-- rationale: Why this company is a good prospect based on the data
-- suggested_approach: Recommended first-contact strategy
-- ownership_summary: Key ownership details from the uploaded files
+For each prospect, provide:
+- company_name: EXACT name from list above
+- sector: From trade_signals.pdf
+- segment: SIC code from companies.pdf
+- estimated_wallet: Based on company size and product gaps
+- confidence: High/Medium/Low
+- rationale: Why this is a prospect (e.g., only 1 product active, could add 3 more)
+- suggested_approach: Which products to cross-sell
+- ownership_summary: RM assignment from rm_portfolio.pdf
 
-Also provide sector_gaps showing which sectors have uncovered opportunities.
+Also provide sector_gaps showing product distribution gaps.
 
 Return ONLY companies from the list above.`,
         PROSPECT_AGENT_ID
