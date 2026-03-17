@@ -156,9 +156,9 @@ ONLY use data from uploaded files. Include: executive summary, current products,
         </Card>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         {/* Company List */}
-        <Card className="bg-card border-border lg:col-span-1">
+        <Card className="bg-card border-border xl:col-span-1">
           <CardHeader className="pb-3">
             <CardTitle className="font-serif text-lg flex items-center gap-2"><RiBuilding2Line className="w-5 h-5 text-accent" /> Companies</CardTitle>
           </CardHeader>
@@ -191,7 +191,7 @@ ONLY use data from uploaded files. Include: executive summary, current products,
         </Card>
 
         {/* Plans List */}
-        <div className="lg:col-span-2 space-y-4">
+        <div className="xl:col-span-2 space-y-4">
           {plans.length === 0 && (
             <Card className="bg-card border-border">
               <CardContent className="p-12 text-center">

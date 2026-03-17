@@ -580,9 +580,9 @@ Return the trade signal for this company and a summary of recent filing activity
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 h-full">
+    <div className="grid grid-cols-1 xl:grid-cols-5 gap-5 h-full">
       {/* Left Panel - Company Profile */}
-      <div className="lg:col-span-2 space-y-4">
+      <div className="xl:col-span-2 space-y-4">
         {/* Company Header Card */}
         <Card className="bg-card border-border">
           <CardContent className="p-5">
@@ -687,7 +687,7 @@ Return the trade signal for this company and a summary of recent filing activity
       </div>
 
       {/* Right Panel - Tabs */}
-      <div className="lg:col-span-3">
+      <div className="xl:col-span-3">
         <Card className="bg-card border-border h-full flex flex-col" style={{ minHeight: '680px' }}>
           {/* Tab Navigation */}
           <div className="border-b border-border px-3 pt-3 flex-shrink-0">
