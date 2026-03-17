@@ -69,6 +69,14 @@
       "has_knowledge_base": true,
       "provider": "openai",
       "model": "gpt-4.1"
+    },
+    "web_research": {
+      "agent_id": "69b8e4c461719483452b2061",
+      "name": "Web Research Agent",
+      "type": "independent",
+      "has_knowledge_base": true,
+      "provider": "perplexity",
+      "model": "sonar-pro"
     }
   }
 }

@@ -25,6 +25,7 @@ interface Client360Props {
   rmAssignments?: Record<string, string>
   clientProducts?: Record<string, string[]>
   tradeSignals?: Record<string, { sector: string; signal: string }>
+  webResearchAgentId?: string
 }
 
 interface ChatMsg {
@@ -116,7 +117,7 @@ function extractAnswer(result: any): string {
   return ''
 }
 
-export default function Client360Section({ company, allData, rmAssignments, clientProducts, tradeSignals }: Client360Props) {
+export default function Client360Section({ company, allData, rmAssignments, clientProducts, tradeSignals, webResearchAgentId }: Client360Props) {
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [input, setInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
@@ -210,13 +211,20 @@ UPLOADED FILES TO SEARCH:
 - filings.pdf: Contains PSC (persons-with-significant-control) filings, officer changes (AP01, TM01, CH01)
 
 Return ALL ownership and governance data as structured data_points: company_number, incorporation date, city, country, SIC code, RM name, officer/PSC filing history. ONLY use data from uploaded files.`,
-      news: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio.
+      news: `Search the knowledge base first for internal filing data, then search the web for the latest external news about "${companyName}". This company is from our commercial banking portfolio.
 
-UPLOADED FILES TO SEARCH:
-- filings.pdf: Contains all corporate filings which serve as corporate events/news - officer appointments (AP01), resignations (TM01), account filings (AA), resolutions, address changes, etc.
+INTERNAL KB FILES TO CHECK FIRST:
+- filings.pdf: Contains corporate filings (officer appointments AP01, resignations TM01, account filings AA, resolutions, address changes, etc.)
 - trade_signals.pdf: Contains trade signals (sector activity, import volumes, infrastructure expansion, export growth)
 
-Return recent corporate events from filings as news items with date, type, category, description. ONLY use data from uploaded files.`,
+THEN SEARCH THE WEB FOR:
+- Latest news articles about ${companyName}
+- Recent press releases and announcements
+- Regulatory updates affecting this company
+- Market analysis and analyst reports
+- Industry trends relevant to this company's sector
+
+Combine internal KB filing data with external web news. Return news_items with title, date, summary, source (indicate "KB Filing" or the web source), and url (empty for KB items). Also return data_points for key metrics and recommendations for RM action items.`,
       signals: `Look up the company "${companyName}" in the knowledge base. This company is from our portfolio.
 
 UPLOADED FILES TO SEARCH:
@@ -227,7 +235,9 @@ Return the trade signal for this company and a summary of recent filing activity
     }
 
     try {
-      const result = await callAIAgent(prompts[topic] || '', CHAT_AGENT_ID)
+      // Use Web Research Agent for news tab (Perplexity for web search), Chat Agent for others
+      const targetAgentId = topic === 'news' && webResearchAgentId ? webResearchAgentId : CHAT_AGENT_ID
+      const result = await callAIAgent(prompts[topic] || '', targetAgentId)
       const parsed = parseAgentResponse(result)
       const answer = parsed?.answer || extractAnswer(result)
       setDeepDiveData(prev => ({ ...prev, [topic]: { ...parsed, answer } }))
@@ -444,8 +454,8 @@ Return the trade signal for this company and a summary of recent filing activity
             <div className="flex items-center gap-3 text-accent">
               <RiLoader4Line className="w-5 h-5 animate-spin" />
               <div>
-                <p className="text-sm font-sans font-medium">AI Agent is searching the knowledge base...</p>
-                <p className="text-xs font-sans text-muted-foreground mt-0.5">Extracting {tab} data for {companyName}</p>
+                <p className="text-sm font-sans font-medium">{tab === 'news' ? 'Searching KB + Web for latest news...' : 'AI Agent is searching the knowledge base...'}</p>
+                <p className="text-xs font-sans text-muted-foreground mt-0.5">{tab === 'news' ? `Fetching internal filings and web news for ${companyName}` : `Extracting ${tab} data for ${companyName}`}</p>
               </div>
             </div>
             <div className="space-y-2">
@@ -489,6 +499,31 @@ Return the trade signal for this company and a summary of recent filing activity
               </div>
             )}
 
+            {Array.isArray(deepData.news_items) && deepData.news_items.length > 0 && (
+              <div>
+                <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                  <RiNewspaperLine className="w-3.5 h-3.5" /> News ({deepData.news_items.length})
+                </h4>
+                <div className="space-y-2">
+                  {deepData.news_items.map((n: any, i: number) => (
+                    <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20 hover:bg-secondary/30 transition-colors">
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <span className="text-sm font-sans font-medium text-foreground">{n?.title ?? ''}</span>
+                        {n?.date && <span className="text-xs font-sans text-muted-foreground whitespace-nowrap">{n.date}</span>}
+                      </div>
+                      <p className="text-xs font-sans text-muted-foreground">{n?.summary ?? ''}</p>
+                      <div className="flex items-center gap-2 mt-1.5">
+                        {n?.source && <span className="text-xs font-sans text-accent">{n.source}</span>}
+                        {n?.url && n.url !== '' && (
+                          <a href={n.url} target="_blank" rel="noopener noreferrer" className="text-xs font-sans text-accent hover:underline">Read more</a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {Array.isArray(deepData.recommendations) && deepData.recommendations.length > 0 && (
               <div>
                 <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">Recommendations</h4>
@@ -518,7 +553,7 @@ Return the trade signal for this company and a summary of recent filing activity
         {!deepData && !isLoading && (
           <div className="text-center pt-2">
             <Button onClick={() => loadDeepDive(tab)} variant="outline" className="font-sans text-sm border-accent text-accent">
-              <RiRefreshLine className="w-4 h-4 mr-2" />Search Knowledge Base for {tab} Details
+              <RiRefreshLine className="w-4 h-4 mr-2" />{tab === 'news' ? `Search KB + Web for ${companyName} News` : `Search Knowledge Base for ${tab} Details`}
             </Button>
           </div>
         )}

@@ -22,6 +22,7 @@ const PROSPECT_AGENT_ID = '69b869701a509b54f0c8ce95'
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
 const WALLET_AGENT_ID = '69b86993e83b9fee4577a7f5'
 const CHAT_AGENT_ID = '69b869c10472dd578e2f929a'
+const WEB_RESEARCH_AGENT_ID = '69b8e4c461719483452b2061'
 
 type NavPage = 'dashboard' | 'client360' | 'prospects' | 'risk' | 'plans'
 
@@ -40,6 +41,7 @@ const AGENTS = [
   { id: RISK_AGENT_ID, name: 'Risk & Opportunity', purpose: 'Risk signals & opportunities' },
   { id: WALLET_AGENT_ID, name: 'Wallet Estimator', purpose: 'Wallet share estimation' },
   { id: CHAT_AGENT_ID, name: 'Client360 Chat', purpose: 'Conversational Q&A' },
+  { id: WEB_RESEARCH_AGENT_ID, name: 'Web Research', purpose: 'KB + Web search (Perplexity)' },
 ]
 
 // RM Portfolio assignments from rm_portfolio.pdf
@@ -360,10 +362,10 @@ Generate dashboard payload:
 
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {activePage === 'dashboard' && (
-              <DashboardSection dashboardData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} />
+              <DashboardSection dashboardData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} chatAgentId={CHAT_AGENT_ID} webResearchAgentId={WEB_RESEARCH_AGENT_ID} />
             )}
             {activePage === 'client360' && (
-              <Client360Section company={selectedCompany} allData={effectiveData} rmAssignments={RM_ASSIGNMENTS} clientProducts={CLIENT_PRODUCTS} tradeSignals={TRADE_SIGNALS} />
+              <Client360Section company={selectedCompany} allData={effectiveData} rmAssignments={RM_ASSIGNMENTS} clientProducts={CLIENT_PRODUCTS} tradeSignals={TRADE_SIGNALS} webResearchAgentId={WEB_RESEARCH_AGENT_ID} />
             )}
             {activePage === 'prospects' && (
               <ProspectsSection prospectsData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} />

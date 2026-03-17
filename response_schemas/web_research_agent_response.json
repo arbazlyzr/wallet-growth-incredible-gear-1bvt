@@ -1,0 +1,66 @@
+{
+  "agent_name": "Web Research Agent",
+  "agent_id": "69b8e4c461719483452b2061",
+  "description": "A web research agent that first searches the internal knowledge base for company data, then supplements with real-time web search for latest news, market updates, and external information about portfolio companies.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "answer": "string",
+    "data_points": [
+      {
+        "metric": "string",
+        "value": "string",
+        "source": "string"
+      }
+    ],
+    "news_items": [
+      {
+        "title": "string",
+        "date": "string",
+        "summary": "string",
+        "source": "string",
+        "url": "string"
+      }
+    ],
+    "recommendations": [
+      {
+        "action": "string",
+        "priority": "string",
+        "rationale": "string"
+      }
+    ],
+    "sources": [
+      "string"
+    ]
+  },
+  "example_response": {
+    "answer": "Comprehensive text answer combining KB and web data",
+    "data_points": [
+      {
+        "metric": "sample string",
+        "value": "sample string",
+        "source": "sample string"
+      }
+    ],
+    "news_items": [
+      {
+        "title": "sample string",
+        "date": "sample string",
+        "summary": "sample string",
+        "source": "sample string",
+        "url": "sample string"
+      }
+    ],
+    "recommendations": [
+      {
+        "action": "sample string",
+        "priority": "sample string",
+        "rationale": "sample string"
+      }
+    ],
+    "sources": [
+      "sample string"
+    ]
+  }
+}
