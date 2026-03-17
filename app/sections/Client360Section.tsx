@@ -14,7 +14,7 @@ import {
   RiChatSmile2Line, RiBuilding2Line, RiLineChartLine, RiTeamLine,
   RiNewspaperLine, RiSignalTowerLine, RiSparklingLine, RiCheckDoubleLine,
   RiArrowRightSLine, RiFileListLine, RiPulseLine, RiRefreshLine,
-  RiBarChartBoxLine, RiShieldCheckLine, RiStarLine
+  RiBarChartBoxLine, RiShieldCheckLine, RiStarLine, RiGlobalLine
 } from 'react-icons/ri'
 
 const CHAT_AGENT_ID = '69b869c10472dd578e2f929a'
@@ -33,6 +33,7 @@ interface ChatMsg {
   content: string
   parsed?: any
   agentStep?: string
+  source?: string
 }
 
 function formatInline(text: string): any {
@@ -122,6 +123,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
   const [input, setInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<string>('overview')
+  const [useWebSearch, setUseWebSearch] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const companyName = company?.company_name ?? 'Select a Company'
   const prevCompanyRef = useRef<string>('')
@@ -248,23 +250,31 @@ Return the trade signal for this company and a summary of recent filing activity
     setDeepDiveLoading(prev => ({ ...prev, [topic]: false }))
   }
 
+  const chatAgentId = useWebSearch && webResearchAgentId ? webResearchAgentId : CHAT_AGENT_ID
+
   const sendMessage = async (msg?: string) => {
     const text = msg ?? input
     if (!text.trim()) return
-    const contextPrefix = companyName !== 'Select a Company'
-      ? `Regarding the company "${companyName}" from our portfolio. Search ALL uploaded files: companies.pdf (company details, SIC, status), filings.pdf (filing history), trade_signals.pdf (sector, trade signals), rm_portfolio.pdf (RM assignment), client_products.pdf (active products: Cash Management, FX Hedging, Trade Finance, Working Capital Loan). ONLY use data from uploaded files. Answer: `
-      : 'Search all uploaded knowledge base files (companies.pdf, filings.pdf, trade_signals.pdf, rm_portfolio.pdf, client_products.pdf). Our 30 portfolio companies include: BP P.L.C., SHELL PLC, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, DELIVEROO LIMITED, WISE PLC, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED, and others. ONLY use data from uploaded files. Answer: '
+    const contextPrefix = useWebSearch
+      ? (companyName !== 'Select a Company'
+        ? `Search the knowledge base first, then search the web for the latest information about "${companyName}" from our portfolio. Knowledge base files: companies.pdf (company details, SIC, status), filings.pdf (filing history), trade_signals.pdf (sector, trade signals), rm_portfolio.pdf (RM assignment), client_products.pdf (active products: Cash Management, FX Hedging, Trade Finance, Working Capital Loan). Answer: `
+        : `Search the knowledge base first, then search the web for the latest information. Our 30 portfolio companies include: BP P.L.C., SHELL PLC, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, DELIVEROO LIMITED, WISE PLC, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED, and others. Knowledge base files: companies.pdf, filings.pdf, trade_signals.pdf, rm_portfolio.pdf, client_products.pdf. Answer: `)
+      : (companyName !== 'Select a Company'
+        ? `Regarding the company "${companyName}" from our portfolio. Search ALL uploaded files: companies.pdf (company details, SIC, status), filings.pdf (filing history), trade_signals.pdf (sector, trade signals), rm_portfolio.pdf (RM assignment), client_products.pdf (active products: Cash Management, FX Hedging, Trade Finance, Working Capital Loan). ONLY use data from uploaded files. Answer: `
+        : 'Search all uploaded knowledge base files (companies.pdf, filings.pdf, trade_signals.pdf, rm_portfolio.pdf, client_products.pdf). Our 30 portfolio companies include: BP P.L.C., SHELL PLC, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, DELIVEROO LIMITED, WISE PLC, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED, and others. ONLY use data from uploaded files. Answer: ')
     setMessages(prev => [...prev, { role: 'user', content: text }])
     setInput('')
     setChatLoading(true)
     try {
-      const result = await callAIAgent(contextPrefix + text, CHAT_AGENT_ID)
+      const result = await callAIAgent(contextPrefix + text, chatAgentId)
       const parsed = parseAgentResponse(result)
       const answer = parsed?.answer || extractAnswer(result) || 'No response received.'
+      const sourcesUsed = Array.isArray(parsed?.sources) ? parsed.sources.join(', ') : useWebSearch ? 'KB + Web' : 'Knowledge Base'
       setMessages(prev => [...prev, {
         role: 'assistant',
         content: answer,
-        parsed
+        parsed,
+        source: sourcesUsed
       }])
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: 'An error occurred. Please try again.' }])
@@ -699,6 +709,22 @@ Return the trade signal for this company and a summary of recent filing activity
             </ScrollArea>
           ) : activeTab === 'chat' ? (
             <>
+              {/* Web Search Toggle */}
+              <div className="px-4 py-2 border-b border-border flex items-center justify-between flex-shrink-0 bg-secondary/20">
+                <div className="flex items-center gap-2">
+                  <RiGlobalLine className={`w-3.5 h-3.5 ${useWebSearch ? 'text-accent' : 'text-muted-foreground'}`} />
+                  <span className="text-xs font-sans text-muted-foreground">
+                    {useWebSearch ? 'KB + Web Search (Perplexity)' : 'Knowledge Base Only'}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setUseWebSearch(!useWebSearch)}
+                  className={`relative w-9 h-5 rounded-full transition-colors ${useWebSearch ? 'bg-accent' : 'bg-secondary'}`}
+                >
+                  <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${useWebSearch ? 'left-[18px]' : 'left-0.5'}`} />
+                </button>
+              </div>
+
               <ScrollArea className="flex-1">
                 <div ref={scrollRef} className="p-4 space-y-4">
                   {messages.length === 0 && !isAgentWorking && (
@@ -766,6 +792,28 @@ Return the trade signal for this company and a summary of recent filing activity
                                 </div>
                               )}
 
+                              {/* News Items */}
+                              {Array.isArray(msg.parsed?.news_items) && msg.parsed.news_items.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">News</span>
+                                  {msg.parsed.news_items.map((n: any, j: number) => (
+                                    <div key={j} className="p-2.5 rounded-lg border border-border bg-background/40 text-xs font-sans">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="font-medium text-foreground">{n?.title ?? ''}</span>
+                                        {n?.date && <span className="text-muted-foreground whitespace-nowrap">{n.date}</span>}
+                                      </div>
+                                      <p className="text-muted-foreground mt-0.5">{n?.summary ?? ''}</p>
+                                      <div className="flex items-center gap-2 mt-1">
+                                        {n?.source && <span className="text-accent text-xs">{n.source}</span>}
+                                        {n?.url && n.url !== '' && (
+                                          <a href={n.url} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">Read more</a>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
                               {Array.isArray(msg.parsed?.data_points) && msg.parsed.data_points.length > 0 && (
                                 <div className="rounded-lg border border-border overflow-hidden">
                                   <div className="px-3 py-1.5 bg-muted/50">
@@ -810,6 +858,14 @@ Return the trade signal for this company and a summary of recent filing activity
                               )}
                             </div>
                           )}
+
+                          {/* Source indicator */}
+                          {msg.source && (
+                            <div className="mt-1.5 flex items-center gap-1">
+                              <RiGlobalLine className="w-3 h-3 text-muted-foreground" />
+                              <span className="text-xs font-sans text-muted-foreground">Source: {msg.source}</span>
+                            </div>
+                          )}
                         </div>
                         {msg.role === 'user' && (
                           <div className="w-7 h-7 rounded-full bg-secondary flex items-center justify-center flex-shrink-0 mt-1">
@@ -827,7 +883,9 @@ Return the trade signal for this company and a summary of recent filing activity
                       </div>
                       <div className="bg-secondary/40 rounded-lg p-3 flex items-center gap-2">
                         <RiLoader4Line className="w-4 h-4 text-accent animate-spin" />
-                        <span className="text-xs font-sans text-muted-foreground">Searching knowledge base...</span>
+                        <span className="text-xs font-sans text-muted-foreground">
+                          {useWebSearch ? 'Searching KB + Web...' : 'Searching knowledge base...'}
+                        </span>
                       </div>
                     </div>
                   )}
