@@ -131,7 +131,7 @@ Return ONLY companies from the list above.`,
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-serif text-xl font-semibold">Prospect Identification</h2>
+          <h2 className="font-serif text-base font-medium">Prospect Identification</h2>
           <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Searching knowledge base for prospects...' : `${totalProspects} prospects identified across sectors`}</p>
         </div>
         <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10">
@@ -146,7 +146,7 @@ Return ONLY companies from the list above.`,
             <Card key={i} className="bg-card border-border">
               <CardContent className="p-4">
                 <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Sector Gap</span>
-                <h4 className="font-serif font-semibold text-foreground mt-1">{sg?.sector ?? 'Unknown'}</h4>
+                <h4 className="font-serif font-medium text-sm text-foreground mt-1">{sg?.sector ?? 'Unknown'}</h4>
                 <div className="flex items-center justify-between mt-2 text-xs font-sans">
                   <span className="text-muted-foreground">{sg?.uncovered_count ?? '0'} uncovered</span>
                   <span className="text-accent font-mono">{sg?.total_estimated_opportunity ?? '--'}</span>
@@ -196,7 +196,7 @@ Return ONLY companies from the list above.`,
                 <CardContent className="p-5">
                   <div className="flex items-start justify-between mb-2">
                     <div className="cursor-pointer" onClick={() => onCompanyClick({ company_name: p?.company_name, sector: p?.sector, segment: p?.segment })}>
-                      <h3 className="font-serif font-semibold text-foreground hover:text-accent transition-colors">{p?.company_name ?? 'Unknown'}</h3>
+                      <h3 className="font-serif font-medium text-sm text-foreground hover:text-accent transition-colors">{p?.company_name ?? 'Unknown'}</h3>
                       <div className="flex items-center gap-2 mt-1">
                         {p?.sector && <Badge variant="outline" className="text-xs font-sans">{p.sector}</Badge>}
                         {p?.segment && <Badge variant="outline" className="text-xs font-sans">{p.segment}</Badge>}

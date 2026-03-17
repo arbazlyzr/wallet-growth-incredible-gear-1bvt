@@ -30,9 +30,9 @@ function renderMarkdown(text: string) {
   return (
     <div className="space-y-1.5">
       {text.split('\n').map((line, i) => {
-        if (line.startsWith('### ')) return <h4 key={i} className="font-semibold text-sm mt-2 mb-1 font-serif">{line.slice(4)}</h4>
-        if (line.startsWith('## ')) return <h3 key={i} className="font-semibold text-base mt-2 mb-1 font-serif">{line.slice(3)}</h3>
-        if (line.startsWith('# ')) return <h2 key={i} className="font-bold text-lg mt-3 mb-1 font-serif">{line.slice(2)}</h2>
+        if (line.startsWith('### ')) return <h4 key={i} className="font-medium text-xs mt-2 mb-1 font-serif">{line.slice(4)}</h4>
+        if (line.startsWith('## ')) return <h3 key={i} className="font-medium text-sm mt-2 mb-1 font-serif">{line.slice(3)}</h3>
+        if (line.startsWith('# ')) return <h2 key={i} className="font-semibold text-sm mt-3 mb-1 font-serif">{line.slice(2)}</h2>
         if (line.startsWith('- ') || line.startsWith('* ')) return <li key={i} className="ml-4 list-disc text-sm font-sans">{line.slice(2)}</li>
         if (/^\d+\.\s/.test(line)) return <li key={i} className="ml-4 list-decimal text-sm font-sans">{line.replace(/^\d+\.\s/, '')}</li>
         if (!line.trim()) return <div key={i} className="h-1" />
@@ -143,7 +143,7 @@ ONLY use data from uploaded files. Include: executive summary, current products,
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-serif text-xl font-semibold">Account Plans</h2>
+          <h2 className="font-serif text-base font-medium">Account Plans</h2>
           <p className="text-sm font-sans text-muted-foreground">{plans.length} plans generated, {plans.filter(p => p.status === 'approved').length} approved</p>
         </div>
       </div>
@@ -160,7 +160,7 @@ ONLY use data from uploaded files. Include: executive summary, current products,
         {/* Company List */}
         <Card className="bg-card border-border xl:col-span-1">
           <CardHeader className="pb-3">
-            <CardTitle className="font-serif text-lg flex items-center gap-2"><RiBuilding2Line className="w-5 h-5 text-accent" /> Companies</CardTitle>
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2"><RiBuilding2Line className="w-4 h-4 text-accent" /> Companies</CardTitle>
           </CardHeader>
           <CardContent className="px-6 pb-6">
             <ScrollArea className="h-[500px]">
@@ -196,7 +196,7 @@ ONLY use data from uploaded files. Include: executive summary, current products,
             <Card className="bg-card border-border">
               <CardContent className="p-12 text-center">
                 <RiFileTextLine className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-                <h3 className="font-serif text-lg font-semibold mb-2">No Account Plans Yet</h3>
+                <h3 className="font-serif text-base font-medium mb-2">No Account Plans Yet</h3>
                 <p className="text-sm font-sans text-muted-foreground">Select a company from the list and click Generate to create an AI-powered account plan.</p>
               </CardContent>
             </Card>
@@ -212,7 +212,7 @@ ONLY use data from uploaded files. Include: executive summary, current products,
                     <CardContent className="p-5">
                       <div className="flex items-start justify-between mb-3">
                         <div>
-                          <h3 className="font-serif font-semibold text-foreground">{plan.company_name}</h3>
+                          <h3 className="font-serif font-medium text-sm text-foreground">{plan.company_name}</h3>
                           <div className="flex items-center gap-2 mt-1">
                             {plan.sector && <Badge variant="outline" className="text-xs font-sans">{plan.sector}</Badge>}
                             <span className="text-xs font-sans text-muted-foreground">Generated: {plan.generatedAt}</span>
@@ -232,10 +232,10 @@ ONLY use data from uploaded files. Include: executive summary, current products,
                             <div className="bg-secondary/20 rounded-lg p-4">{renderMarkdown(content)}</div>
                           ) : (
                             <div className="space-y-3">
-                              {content?.executive_summary && <div className="bg-secondary/20 rounded-lg p-4"><h4 className="font-serif font-semibold text-sm mb-2">Executive Summary</h4><p className="text-sm font-sans text-muted-foreground">{content.executive_summary}</p></div>}
+                              {content?.executive_summary && <div className="bg-secondary/20 rounded-lg p-4"><h4 className="font-serif font-medium text-xs mb-2">Executive Summary</h4><p className="text-xs font-sans text-muted-foreground">{content.executive_summary}</p></div>}
                               {content?.portfolio_summary && (
                                 <div className="bg-secondary/20 rounded-lg p-4">
-                                  <h4 className="font-serif font-semibold text-sm mb-2">Portfolio Summary</h4>
+                                  <h4 className="font-serif font-medium text-xs mb-2">Portfolio Summary</h4>
                                   <div className="grid grid-cols-2 gap-2 text-sm font-sans">
                                     {Object.entries(content.portfolio_summary).map(([k, v]) => (
                                       <div key={k} className="flex justify-between"><span className="text-muted-foreground capitalize">{k.replace(/_/g, ' ')}</span><span className="text-foreground font-mono">{String(v ?? '--')}</span></div>
@@ -245,7 +245,7 @@ ONLY use data from uploaded files. Include: executive summary, current products,
                               )}
                               {Array.isArray(content?.top_opportunities) && content.top_opportunities.length > 0 && (
                                 <div className="bg-secondary/20 rounded-lg p-4">
-                                  <h4 className="font-serif font-semibold text-sm mb-2">Top Opportunities</h4>
+                                  <h4 className="font-serif font-medium text-xs mb-2">Top Opportunities</h4>
                                   {content.top_opportunities.map((op: any, j: number) => (
                                     <div key={j} className="text-sm font-sans p-2 border-b border-border last:border-0">
                                       <span className="font-medium text-foreground">{op?.company_name ?? ''}</span> - <span className="text-accent">{op?.estimated_wallet ?? ''}</span>
@@ -256,7 +256,7 @@ ONLY use data from uploaded files. Include: executive summary, current products,
                               )}
                               {Array.isArray(content?.risk_alerts) && content.risk_alerts.length > 0 && (
                                 <div className="bg-secondary/20 rounded-lg p-4">
-                                  <h4 className="font-serif font-semibold text-sm mb-2">Risk Assessment</h4>
+                                  <h4 className="font-serif font-medium text-xs mb-2">Risk Assessment</h4>
                                   {content.risk_alerts.map((r: any, j: number) => (
                                     <div key={j} className="text-sm font-sans p-2 border-b border-border last:border-0">
                                       <span className="font-medium text-red-400">{r?.severity ?? ''}</span> - <span className="text-foreground">{r?.company ?? ''}</span>

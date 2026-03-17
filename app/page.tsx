@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { callAIAgent } from '@/lib/aiAgent'
 import parseLLMJson from '@/lib/jsonParser'
 import {
@@ -146,9 +147,9 @@ function renderChatMarkdown(text: string) {
   return (
     <div className="space-y-1">
       {text.split('\n').map((line, i) => {
-        if (line.startsWith('### ')) return <h4 key={i} className="font-semibold text-sm mt-2 mb-1 font-serif text-foreground">{line.slice(4)}</h4>
-        if (line.startsWith('## ')) return <h3 key={i} className="font-semibold text-base mt-2 mb-1 font-serif text-foreground">{line.slice(3)}</h3>
-        if (line.startsWith('# ')) return <h2 key={i} className="font-bold text-lg mt-3 mb-1 font-serif text-foreground">{line.slice(2)}</h2>
+        if (line.startsWith('### ')) return <h4 key={i} className="font-medium text-xs mt-2 mb-1 font-serif text-foreground">{line.slice(4)}</h4>
+        if (line.startsWith('## ')) return <h3 key={i} className="font-medium text-sm mt-2 mb-1 font-serif text-foreground">{line.slice(3)}</h3>
+        if (line.startsWith('# ')) return <h2 key={i} className="font-semibold text-sm mt-3 mb-1 font-serif text-foreground">{line.slice(2)}</h2>
         if (line.startsWith('- ') || line.startsWith('* ')) return <li key={i} className="ml-4 list-disc text-sm font-sans text-muted-foreground">{formatInline(line.slice(2))}</li>
         if (/^\d+\.\s/.test(line)) return <li key={i} className="ml-4 list-decimal text-sm font-sans text-muted-foreground">{formatInline(line.replace(/^\d+\.\s/, ''))}</li>
         if (!line.trim()) return <div key={i} className="h-1" />
@@ -244,7 +245,7 @@ class ErrorBoundary extends React.Component<
       return (
         <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
           <div className="text-center p-8 max-w-md">
-            <h2 className="text-xl font-semibold mb-2">Something went wrong</h2>
+            <h2 className="text-base font-medium mb-2">Something went wrong</h2>
             <p className="text-muted-foreground mb-4 text-sm">{this.state.error}</p>
             <button onClick={() => this.setState({ hasError: false, error: '' })} className="px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm">Try again</button>
           </div>
@@ -311,7 +312,7 @@ export default function Page() {
   const [error, setError] = useState<string | null>(null)
 
   // Layout state
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false)
   const [chatPanelOpen, setChatPanelOpen] = useState(true)
 
@@ -397,6 +398,7 @@ Generate dashboard payload:
   const handleNavClick = useCallback((page: NavPage) => {
     setActivePage(page)
     setSidebarMobileOpen(false)
+    setSidebarCollapsed(true)
   }, [])
 
   // ── Chat send handler ──────────────────────────
@@ -460,8 +462,8 @@ Generate dashboard payload:
           <div className={`border-b border-border flex items-center ${sidebarCollapsed ? 'px-3 py-4 justify-center' : 'p-5 justify-between'}`}>
             {!sidebarCollapsed && (
               <div>
-                <h1 className="font-serif text-lg font-semibold text-foreground tracking-wide">DeloitteRM</h1>
-                <p className="text-xs font-sans text-accent tracking-widest uppercase mt-0.5">Co-Pilot</p>
+                <h1 className="font-serif text-base font-medium text-foreground tracking-wide">DeloitteRM</h1>
+                <p className="text-[10px] font-sans text-accent tracking-widest uppercase mt-0.5">Co-Pilot</p>
               </div>
             )}
             {sidebarCollapsed && (
@@ -479,19 +481,26 @@ Generate dashboard payload:
 
           {/* Navigation */}
           <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
-            {NAV_ITEMS.map(item => (
-              <button
-                key={item.key}
-                onClick={() => handleNavClick(item.key)}
-                className={`w-full flex items-center gap-3 rounded-lg text-sm font-sans transition-colors
-                  ${sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'px-3 py-2.5'}
-                  ${activePage === item.key ? 'bg-accent/15 text-accent' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'}`}
-                title={sidebarCollapsed ? item.label : undefined}
-              >
-                {item.icon}
-                {!sidebarCollapsed && <span>{item.label}</span>}
-              </button>
-            ))}
+            <TooltipProvider delayDuration={200}>
+              {NAV_ITEMS.map(item => (
+                <Tooltip key={item.key}>
+                  <TooltipTrigger asChild>
+                    <button
+                      onClick={() => handleNavClick(item.key)}
+                      className={`w-full flex items-center gap-3 rounded-lg text-xs font-sans transition-colors
+                        ${sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'px-3 py-2.5'}
+                        ${activePage === item.key ? 'bg-accent/15 text-accent' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'}`}
+                    >
+                      {item.icon}
+                      {!sidebarCollapsed && <span>{item.label}</span>}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right" className="text-xs">
+                    {item.label}
+                  </TooltipContent>
+                </Tooltip>
+              ))}
+            </TooltipProvider>
           </nav>
 
           <Separator />
@@ -545,7 +554,7 @@ Generate dashboard payload:
                 <RiMenuLine className="w-5 h-5" />
               </button>
               <div>
-                <h2 className="font-serif text-base font-semibold text-foreground">{currentPageLabel}</h2>
+                <h2 className="font-serif text-sm font-medium text-foreground">{currentPageLabel}</h2>
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-sans text-muted-foreground">30 Companies | 5 RMs</span>
                   {lastRefresh && <span className="text-xs font-sans text-muted-foreground">| {lastRefresh}</span>}
@@ -623,7 +632,7 @@ Generate dashboard payload:
                         <RiRobotLine className="w-4 h-4 text-accent" />
                       </div>
                       <div>
-                        <h3 className="font-serif text-sm font-semibold text-foreground">Portfolio Assistant</h3>
+                        <h3 className="font-serif text-xs font-medium text-foreground">Portfolio Assistant</h3>
                         <p className="text-xs font-sans text-muted-foreground">
                           {activePage === 'client360' && selectedCompany?.company_name
                             ? selectedCompany.company_name

@@ -47,9 +47,9 @@ function renderMarkdown(text: string) {
   return (
     <div className="space-y-1">
       {text.split('\n').map((line, i) => {
-        if (line.startsWith('### ')) return <h4 key={i} className="font-semibold text-sm mt-2 mb-1 font-serif text-foreground">{line.slice(4)}</h4>
-        if (line.startsWith('## ')) return <h3 key={i} className="font-semibold text-base mt-2 mb-1 font-serif text-foreground">{line.slice(3)}</h3>
-        if (line.startsWith('# ')) return <h2 key={i} className="font-bold text-lg mt-3 mb-1 font-serif text-foreground">{line.slice(2)}</h2>
+        if (line.startsWith('### ')) return <h4 key={i} className="font-medium text-xs mt-2 mb-1 font-serif text-foreground">{line.slice(4)}</h4>
+        if (line.startsWith('## ')) return <h3 key={i} className="font-medium text-sm mt-2 mb-1 font-serif text-foreground">{line.slice(3)}</h3>
+        if (line.startsWith('# ')) return <h2 key={i} className="font-semibold text-sm mt-3 mb-1 font-serif text-foreground">{line.slice(2)}</h2>
         if (line.startsWith('- ') || line.startsWith('* ')) return <li key={i} className="ml-4 list-disc text-sm font-sans text-muted-foreground">{formatInline(line.slice(2))}</li>
         if (/^\d+\.\s/.test(line)) return <li key={i} className="ml-4 list-decimal text-sm font-sans text-muted-foreground">{formatInline(line.replace(/^\d+\.\s/, ''))}</li>
         if (!line.trim()) return <div key={i} className="h-1" />
@@ -588,7 +588,7 @@ Return the trade signal for this company and a summary of recent filing activity
           <CardContent className="p-5">
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="font-serif text-xl font-semibold text-foreground">{companyName}</h2>
+                <h2 className="font-serif text-base font-medium text-foreground">{companyName}</h2>
                 <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                   {(company?.sector || companyData?.tradeSignal?.sector) && <Badge variant="outline" className="text-xs font-sans">{company?.sector || companyData?.tradeSignal?.sector}</Badge>}
                   {company?.segment && <Badge variant="outline" className="text-xs font-sans">{company.segment}</Badge>}
@@ -639,16 +639,16 @@ Return the trade signal for this company and a summary of recent filing activity
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
                   <span className="text-xs font-sans text-muted-foreground">Opportunities</span>
-                  <p className="font-serif text-lg font-semibold text-foreground">{companyData.opportunities.length}</p>
+                  <p className="font-serif text-base font-medium text-foreground">{companyData.opportunities.length}</p>
                 </div>
                 <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
                   <span className="text-xs font-sans text-muted-foreground">Risk Alerts</span>
-                  <p className="font-serif text-lg font-semibold text-red-400">{companyData.risks.length}</p>
+                  <p className="font-serif text-base font-medium text-red-400">{companyData.risks.length}</p>
                 </div>
                 {companyData.opportunities[0]?.estimated_wallet && (
                   <div className="p-2.5 rounded-lg bg-secondary/20 border border-border col-span-2">
                     <span className="text-xs font-sans text-muted-foreground">Top Wallet Estimate</span>
-                    <p className="font-serif text-lg font-semibold text-accent">{companyData.opportunities[0].estimated_wallet}</p>
+                    <p className="font-serif text-base font-medium text-accent">{companyData.opportunities[0].estimated_wallet}</p>
                   </div>
                 )}
               </div>
@@ -740,7 +740,7 @@ Return the trade signal for this company and a summary of recent filing activity
                       <div className="w-14 h-14 rounded-full bg-accent/10 flex items-center justify-center mx-auto mb-4">
                         <RiRobotLine className="w-7 h-7 text-accent" />
                       </div>
-                      <h3 className="font-serif text-base font-semibold mb-1">Client360 AI Agent</h3>
+                      <h3 className="font-serif text-sm font-medium mb-1">Client360 AI Agent</h3>
                       <p className="text-xs font-sans text-muted-foreground mb-4 max-w-sm mx-auto">
                         {companyName !== 'Select a Company'
                           ? `Ask me anything about ${companyName}. I search across all knowledge base files.`

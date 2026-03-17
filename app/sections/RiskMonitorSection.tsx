@@ -126,7 +126,7 @@ Return ONLY companies from the list above.`,
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-serif text-xl font-semibold">Risk & Opportunity Monitor</h2>
+          <h2 className="font-serif text-base font-medium">Risk & Opportunity Monitor</h2>
           <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Analyzing knowledge base for risk signals...' : 'Real-time signals across your portfolio'}</p>
         </div>
         <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10">
@@ -141,7 +141,7 @@ Return ONLY companies from the list above.`,
             <div className="w-12 h-12 rounded-lg bg-red-900/20 flex items-center justify-center"><RiAlertLine className="w-6 h-6 text-red-400" /></div>
             <div>
               <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Risk Alerts</span>
-              <p className="font-serif text-2xl font-semibold text-foreground">{riskCount}</p>
+              <p className="font-serif text-lg font-medium text-foreground">{riskCount}</p>
             </div>
           </CardContent>
         </Card>
@@ -150,7 +150,7 @@ Return ONLY companies from the list above.`,
             <div className="w-12 h-12 rounded-lg bg-emerald-900/20 flex items-center justify-center"><RiLightbulbLine className="w-6 h-6 text-emerald-400" /></div>
             <div>
               <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Opportunities</span>
-              <p className="font-serif text-2xl font-semibold text-foreground">{oppCount}</p>
+              <p className="font-serif text-lg font-medium text-foreground">{oppCount}</p>
             </div>
           </CardContent>
         </Card>
@@ -196,7 +196,7 @@ Return ONLY companies from the list above.`,
                     {s?.timestamp && <span className="text-xs font-sans text-muted-foreground">{s.timestamp}</span>}
                   </div>
                   <div className="flex items-center gap-2 mb-2">
-                    <h3 className="font-serif font-semibold text-foreground">{s?.company ?? 'Unknown Company'}</h3>
+                    <h3 className="font-serif font-medium text-sm text-foreground">{s?.company ?? 'Unknown Company'}</h3>
                     {s?.sector && <Badge variant="outline" className="text-xs font-sans">{s.sector}</Badge>}
                   </div>
                   <p className="text-sm font-sans text-muted-foreground">{s?.description ?? ''}</p>
@@ -220,7 +220,7 @@ Return ONLY companies from the list above.`,
       {sectorTrends.length > 0 && (
         <Card className="bg-card border-border">
           <CardHeader className="pb-3">
-            <CardTitle className="font-serif text-lg">Sector Trends</CardTitle>
+            <CardTitle className="font-serif text-sm font-medium">Sector Trends</CardTitle>
           </CardHeader>
           <CardContent className="px-6 pb-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

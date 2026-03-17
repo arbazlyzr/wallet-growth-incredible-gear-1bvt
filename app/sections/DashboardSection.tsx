@@ -38,7 +38,7 @@ function MetricCard({ title, value, icon, trend }: { title: string; value: strin
           <span className="text-muted-foreground text-xs font-sans uppercase tracking-wide">{title}</span>
           <span className="text-accent">{icon}</span>
         </div>
-        <div className="font-serif text-xl font-semibold text-foreground">{value || '--'}</div>
+        <div className="font-serif text-base font-medium text-foreground">{value || '--'}</div>
         {trend && (
           <div className={`flex items-center gap-1 mt-1 text-xs font-sans ${isUp ? 'text-emerald-400' : 'text-red-400'}`}>
             {isUp ? <RiArrowUpLine className="w-3 h-3" /> : <RiArrowDownLine className="w-3 h-3" />}
@@ -82,7 +82,7 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
       <Card className="bg-card border-border">
         <CardContent className="p-8 text-center">
           <RiBarChartBoxLine className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <h3 className="font-serif text-lg font-semibold text-foreground mb-2">Loading Portfolio Insights</h3>
+          <h3 className="font-serif text-base font-medium text-foreground mb-2">Loading Portfolio Insights</h3>
           <p className="text-sm font-sans text-muted-foreground mb-4">The AI agents are analyzing your knowledge base data (companies, filings, trade signals, news events, ownership, directors) to generate real-time portfolio insights.</p>
           <p className="text-xs font-sans text-muted-foreground">This typically takes 30-60 seconds on first load. If the data doesn&apos;t appear, click &quot;Refresh Insights&quot; in the header.</p>
         </CardContent>
@@ -118,7 +118,7 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
           {/* Top Opportunities */}
           <Card className="bg-card border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="font-serif text-lg flex items-center gap-2"><RiStarLine className="w-5 h-5 text-accent" /> Top Opportunities</CardTitle>
+              <CardTitle className="font-serif text-sm font-medium flex items-center gap-2"><RiStarLine className="w-4 h-4 text-accent" /> Top Opportunities</CardTitle>
             </CardHeader>
             <CardContent className="px-5 pb-5">
               <ScrollArea className="h-[300px] pr-2">
@@ -128,7 +128,7 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
                     <div key={i} className="p-3.5 rounded-lg border border-border bg-secondary/30 hover:bg-secondary/50 transition-colors cursor-pointer" onClick={() => onCompanyClick({ company_name: op?.company_name, sector: op?.sector })}>
                       <div className="flex items-start justify-between mb-2">
                         <div>
-                          <h4 className="font-serif font-semibold text-foreground text-sm">{op?.company_name ?? 'Unknown'}</h4>
+                          <h4 className="font-serif font-medium text-foreground text-xs">{op?.company_name ?? 'Unknown'}</h4>
                           <span className="text-xs font-sans text-muted-foreground">{op?.sector ?? ''}</span>
                         </div>
                         <ConfidenceBadge level={op?.confidence ?? ''} />
@@ -148,7 +148,7 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
           {/* Sector Distribution */}
           <Card className="bg-card border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="font-serif text-lg flex items-center gap-2"><RiBarChartBoxLine className="w-5 h-5 text-accent" /> Sector Distribution</CardTitle>
+              <CardTitle className="font-serif text-sm font-medium flex items-center gap-2"><RiBarChartBoxLine className="w-4 h-4 text-accent" /> Sector Distribution</CardTitle>
             </CardHeader>
             <CardContent className="px-5 pb-5">
               {sectors.length === 0 && <p className="text-sm text-muted-foreground font-sans">No sector data available.</p>}
@@ -177,7 +177,7 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
           {/* Risk Alerts */}
           <Card className="bg-card border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="font-serif text-lg flex items-center gap-2"><RiAlertLine className="w-5 h-5 text-red-400" /> Risk Alerts</CardTitle>
+              <CardTitle className="font-serif text-sm font-medium flex items-center gap-2"><RiAlertLine className="w-4 h-4 text-red-400" /> Risk Alerts</CardTitle>
             </CardHeader>
             <CardContent className="px-5 pb-5">
               <ScrollArea className="h-[200px] pr-2">
@@ -186,7 +186,7 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
                   {risks.map((r: any, i: number) => (
                     <div key={i} className="p-3 rounded-lg border border-border bg-secondary/30">
                       <div className="flex items-start justify-between mb-1">
-                        <span className="font-sans font-medium text-sm text-foreground">{r?.company ?? 'Unknown'}</span>
+                        <span className="font-sans font-medium text-xs text-foreground">{r?.company ?? 'Unknown'}</span>
                         <SeverityBadge severity={r?.severity ?? 'Unknown'} />
                       </div>
                       <p className="text-xs font-sans text-muted-foreground">{r?.description ?? ''}</p>
@@ -202,17 +202,17 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
           {/* Wallet Summary */}
           <Card className="bg-card border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="font-serif text-lg">Wallet Summary</CardTitle>
+              <CardTitle className="font-serif text-sm font-medium">Wallet Summary</CardTitle>
             </CardHeader>
             <CardContent className="px-5 pb-5">
               <div className="grid grid-cols-2 gap-3 mb-4">
                 <div className="p-3 rounded-lg bg-secondary/30 border border-border">
                   <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Total Opportunity</span>
-                  <p className="font-serif text-lg font-semibold text-foreground mt-1">{ws?.total_opportunity ?? '--'}</p>
+                  <p className="font-serif text-base font-medium text-foreground mt-1">{ws?.total_opportunity ?? '--'}</p>
                 </div>
                 <div className="p-3 rounded-lg bg-secondary/30 border border-border">
                   <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Avg Utilisation</span>
-                  <p className="font-serif text-lg font-semibold text-foreground mt-1">{ws?.avg_utilisation ?? '--'}</p>
+                  <p className="font-serif text-base font-medium text-foreground mt-1">{ws?.avg_utilisation ?? '--'}</p>
                 </div>
               </div>
               {topProducts.length > 0 && (
@@ -234,7 +234,7 @@ export default function DashboardSection({ dashboardData, loading, onCompanyClic
           {/* Prospects Preview */}
           <Card className="bg-card border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="font-serif text-lg">New Prospects</CardTitle>
+              <CardTitle className="font-serif text-sm font-medium">New Prospects</CardTitle>
             </CardHeader>
             <CardContent className="px-5 pb-5">
               {Array.isArray(data?.prospects) && data.prospects.length > 0 ? (
