@@ -187,16 +187,34 @@ async function submitTask(body: any) {
     payload.assets = assets
   }
 
-  const submitRes = await fetch(LYZR_TASK_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-api-key': LYZR_API_KEY,
-    },
-    body: JSON.stringify(payload),
-  })
+  // Retry logic for transient 502/503/504 errors
+  const MAX_RETRIES = 3
+  let submitRes: Response | null = null
+  let lastError = ''
 
-  if (!submitRes.ok) {
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    if (attempt > 0) {
+      await new Promise(r => setTimeout(r, 1000 * attempt))
+    }
+
+    submitRes = await fetch(LYZR_TASK_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': LYZR_API_KEY,
+      },
+      body: JSON.stringify(payload),
+    })
+
+    if (submitRes.ok) break
+
+    // Only retry on gateway errors (502, 503, 504)
+    if (submitRes.status >= 502 && submitRes.status <= 504 && attempt < MAX_RETRIES - 1) {
+      lastError = `Retry ${attempt + 1}: status ${submitRes.status}`
+      continue
+    }
+
+    // Non-retryable error or final attempt
     const submitText = await submitRes.text()
     let errorMsg = `Task submit failed with status ${submitRes.status}`
     try {
@@ -219,6 +237,17 @@ async function submitTask(body: any) {
     )
   }
 
+  if (!submitRes || !submitRes.ok) {
+    return NextResponse.json(
+      {
+        success: false,
+        response: { status: 'error', result: {}, message: lastError || 'Submit failed after retries' },
+        error: lastError || 'Submit failed after retries',
+      },
+      { status: 502 }
+    )
+  }
+
   const { task_id } = await submitRes.json()
 
   return NextResponse.json({
@@ -233,18 +262,36 @@ async function submitTask(body: any) {
  * Poll a task by ID — single request proxy with API key
  */
 async function pollTask(task_id: string) {
-  const pollRes = await fetch(`${LYZR_TASK_URL}/${task_id}`, {
-    headers: {
-      'accept': 'application/json',
-      'x-api-key': LYZR_API_KEY,
-    },
-  })
+  // Retry on transient 502/503/504 errors during polling
+  let pollRes: Response | null = null
 
-  if (!pollRes.ok) {
-    const pollText = await pollRes.text()
-    const msg = pollRes.status === 404
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      await new Promise(r => setTimeout(r, 800 * attempt))
+    }
+
+    pollRes = await fetch(`${LYZR_TASK_URL}/${task_id}`, {
+      headers: {
+        'accept': 'application/json',
+        'x-api-key': LYZR_API_KEY,
+      },
+    })
+
+    if (pollRes.ok) break
+
+    // Retry on gateway errors, otherwise break
+    if (pollRes.status >= 502 && pollRes.status <= 504 && attempt < 2) {
+      continue
+    }
+    break
+  }
+
+  if (!pollRes || !pollRes.ok) {
+    const pollText = pollRes ? await pollRes.text() : ''
+    const status = pollRes?.status ?? 502
+    const msg = status === 404
       ? 'Task expired or not found'
-      : `Poll failed with status ${pollRes.status}`
+      : `Poll failed with status ${status}`
     return NextResponse.json(
       {
         success: false,
@@ -252,7 +299,7 @@ async function pollTask(task_id: string) {
         error: msg,
         raw_response: pollText,
       },
-      { status: pollRes.status }
+      { status }
     )
   }
 
