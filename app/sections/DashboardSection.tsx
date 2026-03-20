@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { callAIAgent } from '@/lib/aiAgent'
+import AgentResultModal, { type AgentModalState, INITIAL_MODAL_STATE } from './AgentResultModal'
 import type { PortfolioCompany } from '../page'
 import {
   RiAlertLine, RiBarChartBoxLine, RiBriefcaseLine, RiGroupLine,
@@ -219,26 +220,35 @@ export default function DashboardSection({
   prospectClients,
   totalExposure,
 }: DashboardSectionProps) {
-  const [agentAction, setAgentAction] = useState<{
-    companyName: string
-    type: string
-    loading: boolean
-    result: string | null
-  }>({ companyName: '', type: '', loading: false, result: null })
+  const [modalState, setModalState] = useState<AgentModalState>(INITIAL_MODAL_STATE)
 
   const handleAgentAction = async (companyName: string, type: string, prompt: string) => {
-    setAgentAction({ companyName, type, loading: true, result: null })
+    setModalState({ open: true, companyName, actionType: type, loading: true, result: null })
     try {
       const result = await callAIAgent(prompt, RISK_AGENT_ID)
-      const text = result?.response?.result?.text
-        || result?.response?.result?.answer
-        || result?.response?.message
-        || (result?.response?.result ? JSON.stringify(result.response.result) : 'No response received.')
-      setAgentAction({ companyName, type, loading: false, result: text })
+      // Pass the full result object as JSON string so the modal can parse structured fields
+      const rawResult = result?.response?.result
+      let text: string
+      if (typeof rawResult === 'string') {
+        text = rawResult
+      } else if (rawResult && typeof rawResult === 'object') {
+        // Try text/answer first, but if JSON has structured fields, pass full JSON
+        const hasStructuredFields = rawResult.talking_points || rawResult.recommended_products || rawResult.approach_strategy || rawResult.risks || rawResult.mitigation || rawResult.recommendations || rawResult.opportunities || rawResult.strategy || rawResult.contacts || rawResult.agenda || rawResult.questions || rawResult.follow_up || rawResult.action_items || rawResult.hedging_strategies || rawResult.early_warning
+        if (hasStructuredFields) {
+          text = JSON.stringify(rawResult)
+        } else {
+          text = rawResult?.text ?? rawResult?.answer ?? result?.response?.message ?? JSON.stringify(rawResult)
+        }
+      } else {
+        text = result?.response?.message ?? 'No response received.'
+      }
+      setModalState(prev => ({ ...prev, loading: false, result: text }))
     } catch (err) {
-      setAgentAction({ companyName, type, loading: false, result: 'Failed to generate report. Please try again.' })
+      setModalState(prev => ({ ...prev, loading: false, result: 'Failed to generate report. Please try again.' }))
     }
   }
+
+  const closeModal = () => setModalState(INITIAL_MODAL_STATE)
 
   if (loading) return <SkeletonDashboard />
 
@@ -476,29 +486,7 @@ export default function DashboardSection({
                           <RiFlashlightFill className="w-3 h-3" />Prepare Pitch
                         </button>
                       </div>
-                      {/* Inline agent action result for opportunity */}
-                      {agentAction.companyName === (co?.name ?? '') && agentAction.type === 'prepare_pitch' && (
-                        <div className="mx-3 mb-2 p-3 rounded-lg border border-accent/20 bg-accent/5">
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">
-                              {agentAction.loading ? 'Generating...' : 'AI Cross-Sell Pitch'}
-                            </span>
-                            <button onClick={(e) => { e.stopPropagation(); setAgentAction({ companyName: '', type: '', loading: false, result: null }); }} className="text-muted-foreground hover:text-foreground transition-colors">
-                              <RiCloseLine className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          {agentAction.loading ? (
-                            <div className="flex items-center gap-2">
-                              <RiLoader4Line className="w-4 h-4 animate-spin text-accent" />
-                              <span className="text-xs text-muted-foreground">AI agent is preparing pitch strategy...</span>
-                            </div>
-                          ) : (
-                            <div className="text-sm text-foreground leading-relaxed">
-                              {renderMarkdown(agentAction.result ?? '')}
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      {/* Agent result now shown in modal */}
                     </div>
                   )
                 })}
@@ -735,29 +723,7 @@ export default function DashboardSection({
                           <RiLightbulbLine className="w-3 h-3" />Suggest Actions
                         </button>
                       </div>
-                      {/* Inline agent action result */}
-                      {agentAction.companyName === (co?.name ?? '') && (agentAction.type === 'risk_report' || agentAction.type === 'suggest_actions') && (
-                        <div className="mt-3 p-3 rounded-lg border border-accent/20 bg-accent/5">
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">
-                              {agentAction.loading ? 'Generating...' : agentAction.type === 'risk_report' ? 'AI Risk Report' : 'AI Suggested Actions'}
-                            </span>
-                            <button onClick={(e) => { e.stopPropagation(); setAgentAction({ companyName: '', type: '', loading: false, result: null }); }} className="text-muted-foreground hover:text-foreground transition-colors">
-                              <RiCloseLine className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          {agentAction.loading ? (
-                            <div className="flex items-center gap-2">
-                              <RiLoader4Line className="w-4 h-4 animate-spin text-accent" />
-                              <span className="text-xs text-muted-foreground">AI agent is analyzing...</span>
-                            </div>
-                          ) : (
-                            <div className="text-sm text-foreground leading-relaxed">
-                              {renderMarkdown(agentAction.result ?? '')}
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      {/* Agent result now shown in modal */}
                     </div>
                   )
                 })}
@@ -861,6 +827,9 @@ export default function DashboardSection({
           </CardContent>
         </Card>
       </div>
+
+      {/* Agent Result Modal */}
+      <AgentResultModal state={modalState} onClose={closeModal} />
     </div>
   )
 }
