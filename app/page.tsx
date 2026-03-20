@@ -346,7 +346,7 @@ export default function Page() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
   const [sidebarMobileOpen, setSidebarMobileOpen] = useState(false)
   const [chatPanelOpen, setChatPanelOpen] = useState(true)
-  const [isDarkMode, setIsDarkMode] = useState(true)
+  const [isDarkMode, setIsDarkMode] = useState(false)
 
   // Theme toggle
   const toggleTheme = useCallback(() => {

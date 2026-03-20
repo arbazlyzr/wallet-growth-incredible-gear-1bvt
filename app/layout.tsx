@@ -24,7 +24,7 @@ export default function RootLayout({
 }) {
   const isPaidUser = process.env.IS_PAID_USER === 'true'
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className="" suppressHydrationWarning>
       <body className={inter.className} suppressHydrationWarning>
         <IframeLoggerInit />
         <ErrorBoundary>

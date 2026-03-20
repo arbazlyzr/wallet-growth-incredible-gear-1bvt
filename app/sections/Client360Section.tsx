@@ -214,7 +214,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     }
   }, [allData, companyName, company, rmAssignments, clientProducts, tradeSignals, portfolioMatch])
 
-  // When company changes, reset state
+  // When company changes, reset state and auto-run deep dives
   useEffect(() => {
     if (companyName && companyName !== 'Select a Company' && companyName !== prevCompanyRef.current) {
       prevCompanyRef.current = companyName
@@ -223,6 +223,22 @@ export default function Client360Section({ company, allData, rmAssignments, clie
       setAgentSteps([])
       setActiveTab('overview')
     }
+  }, [companyName])
+
+  // Auto-run deep dive searches for all tabs when a valid company is selected
+  const autoLoadTriggered = useRef<string>('')
+  useEffect(() => {
+    if (companyName && companyName !== 'Select a Company' && autoLoadTriggered.current !== companyName) {
+      autoLoadTriggered.current = companyName
+      // Small delay to let the state reset from the previous effect settle
+      const timer = setTimeout(() => {
+        loadDeepDive('financials')
+        loadDeepDive('ownership')
+        loadDeepDive('news')
+      }, 500)
+      return () => clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyName])
 
   // Deep dive: query KB agent for more detailed data on a specific topic
