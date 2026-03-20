@@ -215,35 +215,58 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     }
   }, [allData, companyName, company, rmAssignments, clientProducts, tradeSignals, portfolioMatch])
 
-  // When company changes, reset state and auto-run deep dives
+  // When company changes, reset ALL state and auto-run deep dives
+  // Combined into a single effect to avoid race conditions between reset and auto-load
   useEffect(() => {
-    if (companyName && companyName !== 'Select a Company' && companyName !== prevCompanyRef.current) {
-      prevCompanyRef.current = companyName
-      setMessages([])
-      setDeepDiveData({})
-      setAgentSteps([])
-      setActiveTab('overview')
-    }
-  }, [companyName])
+    if (!companyName || companyName === 'Select a Company' || companyName === prevCompanyRef.current) return
+    prevCompanyRef.current = companyName
 
-  // Auto-run deep dive searches for all tabs when a valid company is selected
-  const autoLoadTriggered = useRef<string>('')
-  useEffect(() => {
-    if (companyName && companyName !== 'Select a Company' && autoLoadTriggered.current !== companyName) {
-      autoLoadTriggered.current = companyName
-      // Small delay to let the state reset from the previous effect settle
-      // Stagger the requests to avoid overwhelming the API
-      const timer = setTimeout(() => {
-        loadDeepDive('overview')
-        loadDeepDive('opportunities')
-        loadDeepDive('financials')
-        loadDeepDive('ownership')
-        loadDeepDive('news')
-      }, 500)
-      return () => clearTimeout(timer)
-    }
+    // Reset all state for the new company
+    setMessages([])
+    setDeepDiveData({})
+    setDeepDiveLoading({})
+    setAgentSteps([])
+    setActiveTab('overview')
+
+    // Auto-load all tabs after state resets have been flushed
+    const timer = setTimeout(() => {
+      const topics = ['overview', 'opportunities', 'financials', 'ownership', 'news']
+      topics.forEach(topic => {
+        // Directly set loading and fire requests — don't rely on loadDeepDive's
+        // closure-based guards which may see stale state
+        setDeepDiveLoading(prev => ({ ...prev, [topic]: true }))
+      })
+      // Trigger the actual loads (they'll skip the deepDiveData check since we just reset)
+      topics.forEach(topic => {
+        loadDeepDiveForCompany(companyName, topic)
+      })
+    }, 300)
+    return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [companyName])
+
+  // Deep dive loader that takes company name as parameter — used by the auto-load
+  // effect to avoid stale closure issues with companyName/deepDiveData
+  const loadDeepDiveForCompany = async (name: string, topic: string) => {
+    if (!name || name === 'Select a Company') return
+    const prompts: Record<string, string> = {
+      overview: `Search the knowledge base for a comprehensive overview of "${name}".\n\nUPLOADED FILES TO SEARCH:\n- companies.pdf, rm_portfolio.pdf, filings.pdf, client_products.pdf, trade_signals.pdf, uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 09_loan_agreements_contracts.txt\n\nProvide a comprehensive company overview including:\n1. Business description, sector positioning, and competitive landscape\n2. Current banking relationship status (products held, wallet share, RM assignment)\n3. Key strategic priorities and banking needs\n4. Recent filing activity and any notable corporate actions\n5. Trade signals and market positioning\n\nReturn structured data with: answer (comprehensive overview text), data_points (key metrics with metric, value, source fields), and recommendations (strategic actions with action, priority, rationale). The "source" field MUST be the specific file name or "Internal KB".`,
+      opportunities: `Search the knowledge base for cross-sell and growth opportunities for "${name}".\n\nUPLOADED FILES TO SEARCH:\n- client_products.pdf, trade_signals.pdf, uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt\n\nAnalyze and return:\n1. Products NOT currently held by this client (cross-sell gaps)\n2. Revenue potential for each product gap with confidence assessment\n3. Competitive positioning - which banks currently service these needs\n4. Timing recommendations (upcoming events, contract renewals, annual review dates)\n5. Recommended approach strategy for each opportunity\n6. Risk factors that could impact deal success\n\nReturn structured data with: answer (detailed opportunities narrative), data_points (opportunity metrics with metric, value, source fields), and recommendations (specific actions with action, priority, rationale). The "source" field MUST be the specific file name or "Internal KB".`,
+      financials: `Search the knowledge base first for internal financial data, then search these PRIORITY financial sources for the latest financial information about "${name}": Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com).\n\nINTERNAL KB FILES TO CHECK FIRST:\n- filings.pdf, client_products.pdf, companies.pdf, uk30_portfolio_companies.json\n\nTHEN SEARCH THE PRIORITY SOURCES FOR latest financial results, revenue, earnings, stock price, credit ratings, and analyst outlook for ${name}.\n\nCRITICAL: Return ALL data as structured data_points with metric, value, and source fields. The "source" field MUST be the SPECIFIC source name (e.g. "Financial Times", "Bloomberg", "Internal KB") - NEVER use generic labels like "web search".`,
+      ownership: `Look up the company "${name}" in the knowledge base.\n\nUPLOADED FILES TO SEARCH:\n- companies.pdf, rm_portfolio.pdf, filings.pdf, uk30_portfolio_companies.json\n\nReturn ALL ownership and governance data as structured data_points. The "source" field MUST be the specific file name or "Internal KB".`,
+      news: `Search the knowledge base first for internal filing data, then search these PRIORITY financial sources for the latest news about "${name}": Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), City A.M. (cityam.com), Associated Press (apnews.com).\n\nReturn news_items with title, date, summary, source, and url. The "source" field MUST be the SPECIFIC publication name (e.g. "Financial Times", "Reuters", "Bloomberg") - NEVER "web search". Also return data_points and recommendations.`,
+    }
+    try {
+      const targetAgentId = (topic === 'news' || topic === 'financials') && webResearchAgentId ? webResearchAgentId : CHAT_AGENT_ID
+      const result = await callAIAgent(prompts[topic] || '', targetAgentId)
+      const parsed = parseAgentResponse(result)
+      const answer = parsed?.answer || extractAnswer(result)
+      setDeepDiveData(prev => ({ ...prev, [topic]: { ...parsed, answer } }))
+    } catch {
+      setDeepDiveData(prev => ({ ...prev, [topic]: { answer: 'Unable to load additional data. Try asking in the chat.', data_points: [] } }))
+    }
+    setDeepDiveLoading(prev => ({ ...prev, [topic]: false }))
+  }
 
   // Deep dive: query KB agent for more detailed data on a specific topic
   const loadDeepDive = async (topic: string) => {
