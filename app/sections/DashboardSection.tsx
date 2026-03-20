@@ -964,6 +964,39 @@ export default function DashboardSection({
         </Card>
       </div>
 
+      {/* ═══ Risk & Concentration Visuals ═══ */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+        {/* ── Risk / Opportunity Matrix (Scatter Plot) ── */}
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400" />
+              Risk / Opportunity Matrix
+              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{Array.isArray(portfolioCompanies) ? portfolioCompanies.length : 0} companies</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 pb-5">
+            <RiskOpportunityMatrix companies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []} onCompanyClick={onCompanyClick} />
+          </CardContent>
+        </Card>
+
+        {/* ── Product Concentration Heatmap ── */}
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiBarChartBoxLine className="w-4 h-4 text-accent" />
+              Concentration Heatmap
+              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Product exposure</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 pb-5">
+            <ConcentrationHeatmap companies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []} onCompanyClick={onCompanyClick} />
+          </CardContent>
+        </Card>
+
+      </div>
+
       {/* ═══ Three Column Row: Rating, Signals, Strategic ═══ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 
@@ -1100,39 +1133,6 @@ export default function DashboardSection({
             )}
           </CardContent>
         </Card>
-      </div>
-
-      {/* ═══ Risk & Concentration Visuals ═══ */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-
-        {/* ── Risk / Opportunity Matrix (Scatter Plot) ── */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400" />
-              Risk / Opportunity Matrix
-              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{Array.isArray(portfolioCompanies) ? portfolioCompanies.length : 0} companies</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <RiskOpportunityMatrix companies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []} onCompanyClick={onCompanyClick} />
-          </CardContent>
-        </Card>
-
-        {/* ── Product Concentration Heatmap ── */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiBarChartBoxLine className="w-4 h-4 text-accent" />
-              Concentration Heatmap
-              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Product exposure</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <ConcentrationHeatmap companies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []} onCompanyClick={onCompanyClick} />
-          </CardContent>
-        </Card>
-
       </div>
 
       {/* Agent Result Modal */}
