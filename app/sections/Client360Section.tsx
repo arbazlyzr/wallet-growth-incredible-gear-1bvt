@@ -30,6 +30,7 @@ interface Client360Props {
   tradeSignals?: Record<string, { sector: string; signal: string }>
   webResearchAgentId?: string
   portfolioCompanies?: any[]
+  onCompanySelect?: (name: string) => void
 }
 
 interface ChatMsg {
@@ -149,7 +150,7 @@ function ratingColor(outlook?: string): string {
   }
 }
 
-export default function Client360Section({ company, allData, rmAssignments, clientProducts, tradeSignals, webResearchAgentId, portfolioCompanies }: Client360Props) {
+export default function Client360Section({ company, allData, rmAssignments, clientProducts, tradeSignals, webResearchAgentId, portfolioCompanies, onCompanySelect }: Client360Props) {
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [input, setInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
@@ -939,10 +940,22 @@ export default function Client360Section({ company, allData, rmAssignments, clie
           </div>
         </div>
 
-        {/* Company Selector Dropdown */}
+        {/* Company Navigation */}
         {allCompanyNames.length > 0 && (
-          <div className="flex-shrink-0 w-52">
-            <Select value={companyName !== 'Select a Company' ? companyName : ''} onValueChange={() => {}}>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <button
+              onClick={() => {
+                const idx = allCompanyNames.indexOf(companyName)
+                const prevIdx = idx > 0 ? idx - 1 : allCompanyNames.length - 1
+                if (onCompanySelect) onCompanySelect(allCompanyNames[prevIdx])
+              }}
+              className="w-7 h-7 rounded-md border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+              title="Previous company"
+            >
+              <RiArrowRightSLine className="w-4 h-4 rotate-180" />
+            </button>
+            <div className="w-48">
+            <Select value={companyName !== 'Select a Company' ? companyName : ''} onValueChange={(name) => { if (onCompanySelect) onCompanySelect(name) }}>
               <SelectTrigger className="text-xs font-sans bg-secondary/30 border-border h-8">
                 <SelectValue placeholder="Select Company" />
               </SelectTrigger>
@@ -954,6 +967,18 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                 ))}
               </SelectContent>
             </Select>
+            </div>
+            <button
+              onClick={() => {
+                const idx = allCompanyNames.indexOf(companyName)
+                const nextIdx = idx < allCompanyNames.length - 1 ? idx + 1 : 0
+                if (onCompanySelect) onCompanySelect(allCompanyNames[nextIdx])
+              }}
+              className="w-7 h-7 rounded-md border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+              title="Next company"
+            >
+              <RiArrowRightSLine className="w-4 h-4" />
+            </button>
           </div>
         )}
       </div>

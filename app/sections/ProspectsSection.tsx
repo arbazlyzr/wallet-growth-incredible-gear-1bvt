@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { callAIAgent } from '@/lib/aiAgent'
 import parseLLMJson from '@/lib/jsonParser'
-import { RiSearchLine, RiLoader4Line, RiArrowDownSLine, RiArrowUpSLine, RiUserSearchLine, RiBuilding2Line, RiTeamLine, RiRefreshLine, RiLineChartLine, RiShieldCheckLine, RiBarChartBoxLine } from 'react-icons/ri'
+import { RiSearchLine, RiLoader4Line, RiArrowDownSLine, RiArrowUpSLine, RiUserSearchLine, RiBuilding2Line, RiTeamLine, RiRefreshLine, RiLineChartLine, RiShieldCheckLine, RiBarChartBoxLine, RiFileTextLine, RiContactsLine, RiCalendarLine, RiMailLine, RiSparklingLine, RiCloseLine } from 'react-icons/ri'
 
 const PROSPECT_AGENT_ID = '69b869701a509b54f0c8ce95'
 
@@ -18,6 +18,7 @@ interface ProspectsSectionProps {
   loading: boolean
   onCompanyClick: (company: any) => void
   portfolioCompanies: any[]
+  activeClients?: any[]
 }
 
 function ConfidenceBadge({ level }: { level: string }) {
@@ -78,7 +79,7 @@ function parseAgentResponse(result: any) {
   return d
 }
 
-export default function ProspectsSection({ prospectsData, loading, onCompanyClick, portfolioCompanies }: ProspectsSectionProps) {
+export default function ProspectsSection({ prospectsData, loading, onCompanyClick, portfolioCompanies, activeClients }: ProspectsSectionProps) {
   const [deepData, setDeepData] = useState<any>(null)
   const [deepLoading, setDeepLoading] = useState(false)
   const [search, setSearch] = useState('')
@@ -86,6 +87,8 @@ export default function ProspectsSection({ prospectsData, loading, onCompanyClic
   const [confFilter, setConfFilter] = useState('all')
   const [signalFilter, setSignalFilter] = useState('all')
   const [expanded, setExpanded] = useState<Record<number, boolean>>({})
+  const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({})
+  const [agentResult, setAgentResult] = useState<{companyName: string; type: string; loading: boolean; result: string | null}>({companyName: '', type: '', loading: false, result: null})
 
   // Use portfolioCompanies as PRIMARY data source, sorted by cross-sell gap
   const companies = Array.isArray(portfolioCompanies) ? portfolioCompanies : []
@@ -167,6 +170,29 @@ Return ONLY companies from the list above.`,
       if (parsed) setDeepData(parsed)
     } catch { /* silently fail */ }
     setDeepLoading(false)
+  }
+
+  const runAgentAction = async (company: any, actionType: string) => {
+    setAgentResult({ companyName: company.name, type: actionType, loading: true, result: null })
+    const prompts: Record<string, string> = {
+      prepare_report: `Generate a concise prospect report for "${company.name}" (${company.sector} sector, ${company.sub_sector}). Include: company overview, current banking products (${(company.existing_products_likely || []).join(', ')}), products NOT held (${(company.products_not_held || []).join(', ')}), top opportunities with confidence scores, estimated wallet size (£${company.wallet_estimate_gbp_m}M), cross-sell gap (£${company.cross_sell_gap_gbp_m}M), key risks, and recommended approach for initial outreach.`,
+      identify_contacts: `Identify and suggest the key contacts to approach at "${company.name}" for banking relationship development. Current known contacts: ${JSON.stringify(company.key_contacts || [])}. The company is in ${company.sector} (${company.sub_sector}). Suggest additional roles to target (e.g., Group Treasurer, Head of Treasury, CFO team), how to approach them, and what topics to lead with based on their banking needs: ${(company.banking_needs || []).join(', ')}.`,
+      schedule_meeting: `Create a meeting preparation brief for an initial/follow-up meeting with "${company.name}". Include: meeting agenda (3-4 topics), talking points based on their top opportunities (${JSON.stringify(company.top_opportunities?.map((o: any) => o.opportunity) || [])}), key metrics to reference (Revenue: £${company.annual_revenue_gbp_bn}B, Wallet: £${company.wallet_estimate_gbp_m}M, Cross-sell gap: £${company.cross_sell_gap_gbp_m}M), questions to ask, and follow-up action items to prepare.`,
+      draft_outreach: `Draft a professional outreach email to "${company.name}" for banking relationship development. The company is in ${company.sector} (${company.sub_sector}). Their strategic importance is ${company.strategic_importance}. Reference their key banking needs: ${(company.banking_needs || []).join(', ')}. Products we could offer that they don't currently hold: ${(company.products_not_held || []).join(', ')}. Top opportunity: ${company.top_opportunities?.[0]?.opportunity || 'General relationship'}. Keep tone professional and consultative. Include subject line.`,
+    }
+    try {
+      const result = await callAIAgent(prompts[actionType] || '', PROSPECT_AGENT_ID)
+      let text = ''
+      const d = result?.response?.result
+      if (typeof d === 'string') text = d
+      else if (d?.text) text = d.text
+      else if (d?.answer) text = d.answer
+      else if (result?.response?.message) text = result.response.message
+      else text = JSON.stringify(d)
+      setAgentResult(prev => ({ ...prev, loading: false, result: text }))
+    } catch {
+      setAgentResult(prev => ({ ...prev, loading: false, result: 'Error generating content. Please try again.' }))
+    }
   }
 
   if (loading) return (
@@ -326,18 +352,22 @@ Return ONLY companies from the list above.`,
                       <p className="text-sm font-sans font-medium text-foreground mt-0.5">{c?.signal ?? '--'}</p>
                     </div>
                     <div>
-                      <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Wallet Est.</span>
-                      <p className="text-sm font-mono font-medium text-foreground mt-0.5">{c?.wallet_estimate_gbp_m ?? '--'}M</p>
+                      <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Wallet Estimate</span>
+                      <p className="text-sm font-mono font-medium text-foreground mt-0.5">&pound;{c?.wallet_estimate_gbp_m ?? '--'}M</p>
+                      <p className="text-[10px] font-sans text-muted-foreground">Estimated total banking wallet</p>
                     </div>
                     <div>
                       <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Cross-Sell Gap</span>
-                      <p className="text-sm font-mono font-medium text-accent mt-0.5">{c?.cross_sell_gap_gbp_m ?? '--'}M</p>
+                      <p className="text-sm font-mono font-medium text-accent mt-0.5">&pound;{c?.cross_sell_gap_gbp_m ?? '--'}M</p>
+                      <p className="text-[10px] font-sans text-muted-foreground">Uncaptured revenue opportunity</p>
                     </div>
                     <div>
-                      <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">S&P / Outlook</span>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-sm font-mono font-medium text-foreground">{c?.sp_rating ?? 'NR'}</span>
-                        <span className={`text-xs font-sans ${(c?.rating_outlook ?? '').toLowerCase() === 'negative' ? 'text-red-500' : (c?.rating_outlook ?? '').toLowerCase() === 'positive' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{c?.rating_outlook ?? '--'}</span>
+                      <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Credit Ratings</span>
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                        <span className="text-xs font-sans text-muted-foreground">S&P: <span className="font-mono font-medium text-foreground">{c?.sp_rating ?? 'NR'}</span></span>
+                        <span className="text-xs font-sans text-muted-foreground">Moody&apos;s: <span className="font-mono font-medium text-foreground">{c?.moodys_rating ?? 'NR'}</span></span>
+                        <span className="text-xs font-sans text-muted-foreground">Fitch: <span className="font-mono font-medium text-foreground">{c?.fitch_rating ?? 'NR'}</span></span>
+                        <span className={`text-xs font-sans font-medium ${(c?.rating_outlook ?? '').toLowerCase() === 'negative' ? 'text-red-500' : (c?.rating_outlook ?? '').toLowerCase() === 'positive' ? 'text-emerald-500' : 'text-muted-foreground'}`}>{c?.rating_outlook ?? ''}</span>
                       </div>
                     </div>
                   </div>
@@ -392,15 +422,51 @@ Return ONLY companies from the list above.`,
                     </div>
                   )}
 
-                  {/* Action buttons */}
-                  <div className="flex items-center gap-2">
+                  {/* Agentic Action Buttons */}
+                  <div className="flex items-center gap-2 flex-wrap">
                     <Button variant="outline" size="sm" className="font-sans text-xs border-accent/30 text-accent hover:bg-accent/10" onClick={() => onCompanyClick({ company_name: c?.name, sector: c?.sector, segment: c?.sub_sector })}>
-                      <RiBuilding2Line className="w-3 h-3 mr-1" />View Details
+                      <RiBuilding2Line className="w-3 h-3 mr-1" />View Profile
                     </Button>
-                    <Button variant="ghost" size="sm" className="font-sans text-xs text-muted-foreground" onClick={() => setExpanded(prev => ({ ...prev, [i]: !prev[i] }))}>
+                    <Button variant="outline" size="sm" className={`font-sans text-xs border-blue-300 text-blue-600 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-400 dark:hover:bg-blue-900/20 ${agentResult.loading ? 'opacity-50' : ''}`} disabled={agentResult.loading} onClick={() => runAgentAction(c, 'prepare_report')}>
+                      <RiFileTextLine className="w-3 h-3 mr-1" />Prepare Report
+                    </Button>
+                    <Button variant="outline" size="sm" className={`font-sans text-xs border-violet-300 text-violet-600 hover:bg-violet-50 dark:border-violet-800 dark:text-violet-400 dark:hover:bg-violet-900/20 ${agentResult.loading ? 'opacity-50' : ''}`} disabled={agentResult.loading} onClick={() => runAgentAction(c, 'identify_contacts')}>
+                      <RiContactsLine className="w-3 h-3 mr-1" />Identify Contacts
+                    </Button>
+                    <Button variant="outline" size="sm" className={`font-sans text-xs border-emerald-300 text-emerald-600 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/20 ${agentResult.loading ? 'opacity-50' : ''}`} disabled={agentResult.loading} onClick={() => runAgentAction(c, 'schedule_meeting')}>
+                      <RiCalendarLine className="w-3 h-3 mr-1" />Schedule Meeting
+                    </Button>
+                    <Button variant="outline" size="sm" className={`font-sans text-xs border-amber-300 text-amber-600 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-400 dark:hover:bg-amber-900/20 ${agentResult.loading ? 'opacity-50' : ''}`} disabled={agentResult.loading} onClick={() => runAgentAction(c, 'draft_outreach')}>
+                      <RiMailLine className="w-3 h-3 mr-1" />Draft Outreach
+                    </Button>
+                    <Button variant="ghost" size="sm" className="font-sans text-xs text-muted-foreground ml-auto" onClick={() => setExpanded(prev => ({ ...prev, [i]: !prev[i] }))}>
                       {isExpanded ? <><RiArrowUpSLine className="w-3 h-3 mr-1" />Less</> : <><RiArrowDownSLine className="w-3 h-3 mr-1" />More</>}
                     </Button>
                   </div>
+
+                  {/* Agent Action Result */}
+                  {agentResult.companyName === c.name && (
+                    <div className="mt-3 p-3 rounded-lg border border-accent/20 bg-accent/5">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">
+                          {agentResult.loading ? 'AI Agent Working...' : `AI ${agentResult.type.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}`}
+                        </span>
+                        {!agentResult.loading && (
+                          <button onClick={() => setAgentResult({companyName:'',type:'',loading:false,result:null})} className="text-muted-foreground hover:text-foreground">
+                            <RiCloseLine className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      {agentResult.loading ? (
+                        <div className="flex items-center gap-2">
+                          <RiLoader4Line className="w-4 h-4 animate-spin text-accent" />
+                          <span className="text-xs text-muted-foreground">Generating {agentResult.type.replace('_', ' ')}...</span>
+                        </div>
+                      ) : (
+                        <div className="text-sm text-foreground leading-relaxed whitespace-pre-wrap font-sans">{agentResult.result}</div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Expanded details */}
                   {isExpanded && (

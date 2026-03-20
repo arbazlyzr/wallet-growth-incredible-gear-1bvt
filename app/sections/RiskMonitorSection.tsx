@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { callAIAgent } from '@/lib/aiAgent'
 import parseLLMJson from '@/lib/jsonParser'
-import { RiAlertLine, RiLightbulbLine, RiLoader4Line, RiShieldCheckLine, RiRefreshLine, RiArrowRightLine, RiFilterLine, RiLineChartLine, RiCalendarLine, RiUser3Line, RiShoppingBag2Line } from 'react-icons/ri'
+import { RiAlertLine, RiLightbulbLine, RiLoader4Line, RiShieldCheckLine, RiRefreshLine, RiArrowRightLine, RiFilterLine, RiLineChartLine, RiCalendarLine, RiUser3Line, RiShoppingBag2Line, RiCloseLine } from 'react-icons/ri'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
 
@@ -78,6 +78,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
   const [deepLoading, setDeepLoading] = useState(false)
   const [typeFilter, setTypeFilter] = useState<'all' | 'critical' | 'watch' | 'negative_outlook' | 'high_leverage'>('all')
   const [sevFilter, setSevFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all')
+  const [agentAction, setAgentAction] = useState<{companyName: string; type: string; loading: boolean; result: string | null}>({companyName: '', type: '', loading: false, result: null})
 
   const companies = Array.isArray(portfolioCompanies) ? portfolioCompanies : []
 
@@ -118,6 +119,29 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
     if (!aiRiskMap[name]) aiRiskMap[name] = []
     aiRiskMap[name].push(s)
   })
+
+  const runAction = async (company: any, type: string) => {
+    setAgentAction({ companyName: company?.name ?? '', type, loading: true, result: null })
+    const cRisks = Array.isArray(company?.risks) ? company.risks : []
+    const cProducts = Array.isArray(company?.existing_products_likely) ? company.existing_products_likely : []
+    const prompts: Record<string, string> = {
+      deep_risk: `Provide a deep risk analysis for "${company?.name ?? ''}". Current signal: ${company?.signal_type ?? 'unknown'}. Rating: ${company?.sp_rating ?? 'NR'} (${company?.rating_outlook ?? 'N/A'}). Leverage: ${company?.leverage_ratio ?? 'N/A'}x. Known risks: ${cRisks.join(', ') || 'none listed'}. Provide specific risk mitigation actions and early warning indicators to monitor.`,
+      hedge_strategy: `Suggest hedging and risk mitigation strategies for "${company?.name ?? ''}". They currently have: ${cProducts.join(', ') || 'no products listed'}. Their key risks are: ${cRisks.join(', ') || 'none listed'}. What additional products or strategies should the RM propose?`,
+    }
+    try {
+      const result = await callAIAgent(prompts[type] || '', RISK_AGENT_ID)
+      let text = ''
+      const d = result?.response?.result
+      if (typeof d === 'string') text = d
+      else if (d?.text) text = d.text
+      else if (d?.answer) text = d.answer
+      else if (result?.response?.message) text = result.response.message
+      else text = JSON.stringify(d)
+      setAgentAction(prev => ({ ...prev, loading: false, result: text }))
+    } catch {
+      setAgentAction(prev => ({ ...prev, loading: false, result: 'Error generating analysis. Please try again.' }))
+    }
+  }
 
   const hasAutoLoaded = useRef(false)
 
@@ -278,7 +302,7 @@ Return ONLY companies from the list above.`,
             const aiInsights = aiRiskMap[(c?.name ?? '').toLowerCase()] ?? []
 
             return (
-              <Card key={c?.id ?? c?.name} className={`bg-card border-border border-l-[3px] ${borderColor}`}>
+              <Card key={c?.id ?? c?.name} className={`group bg-card border-border border-l-[3px] ${borderColor}`}>
                 <CardContent className="p-5">
                   {/* Row 1: Company identity + Signal */}
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-3">
@@ -401,6 +425,41 @@ Return ONLY companies from the list above.`,
                       <RiArrowRightLine className="w-3 h-3 mr-1" />Investigate
                     </Button>
                   </div>
+
+                  {/* Agentic Action Buttons */}
+                  <div className="mt-2 pt-2 border-t border-border/50 flex flex-wrap gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                    <button onClick={() => runAction(c, 'deep_risk')} disabled={agentAction.loading && agentAction.companyName === c?.name} className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-sans bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors border border-red-200 dark:border-red-800/50 disabled:opacity-50">
+                      <RiShieldCheckLine className="w-3 h-3" />Deep Risk Analysis
+                    </button>
+                    <button onClick={() => runAction(c, 'hedge_strategy')} disabled={agentAction.loading && agentAction.companyName === c?.name} className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-sans bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:hover:bg-amber-900/30 transition-colors border border-amber-200 dark:border-amber-800/50 disabled:opacity-50">
+                      <RiLightbulbLine className="w-3 h-3" />Hedge Strategy
+                    </button>
+                    <button onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })} className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-sans bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/30 transition-colors border border-blue-200 dark:border-blue-800/50">
+                      <RiArrowRightLine className="w-3 h-3" />View 360
+                    </button>
+                  </div>
+
+                  {/* Agent Action Result */}
+                  {agentAction.companyName === c?.name && (agentAction.loading || agentAction.result) && (
+                    <div className="mt-3 p-3 rounded-lg border border-accent/20 bg-accent/5 animate-in fade-in duration-200">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">
+                          {agentAction.loading ? 'Analyzing...' : agentAction.type === 'deep_risk' ? 'AI Risk Analysis' : 'AI Hedge Strategy'}
+                        </span>
+                        <button onClick={() => setAgentAction({companyName: '', type: '', loading: false, result: null})} className="text-muted-foreground hover:text-foreground transition-colors">
+                          <RiCloseLine className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {agentAction.loading ? (
+                        <div className="flex items-center gap-2">
+                          <RiLoader4Line className="w-4 h-4 animate-spin text-accent" />
+                          <span className="text-xs text-muted-foreground font-sans">AI agent analyzing risk profile...</span>
+                        </div>
+                      ) : (
+                        <div className="text-sm font-sans text-foreground leading-relaxed whitespace-pre-wrap">{agentAction.result}</div>
+                      )}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )

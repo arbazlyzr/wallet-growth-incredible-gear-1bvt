@@ -31,6 +31,11 @@ const WALLET_AGENT_ID = '69b86993e83b9fee4577a7f5'
 const CHAT_AGENT_ID = '69b869c10472dd578e2f929a'
 const WEB_RESEARCH_AGENT_ID = '69b8e4c461719483452b2061'
 
+// ── Single RM Portfolio Configuration ──────────────────────────
+export const RM_NAME = 'Sarah Chen'
+export const RM_TITLE = 'Director, Energy & Natural Resources'
+export const RM_SECTORS = ['Energy', 'Mining', 'Utilities', 'Industrials']
+
 type NavPage = 'dashboard' | 'client360' | 'prospects' | 'risk' | 'plans'
 
 const NAV_ITEMS: { key: NavPage; label: string; icon: React.ReactNode }[] = [
@@ -42,7 +47,7 @@ const NAV_ITEMS: { key: NavPage; label: string; icon: React.ReactNode }[] = [
 ]
 
 const AGENTS = [
-  { id: MANAGER_AGENT_ID, name: 'Dashboard Coordinator', purpose: 'Orchestrates all sub-agents' },
+  { id: MANAGER_AGENT_ID, name: 'Dashboard Coordinator', purpose: `Orchestrates for ${RM_NAME}` },
   { id: PORTFOLIO_AGENT_ID, name: 'Portfolio Analyst', purpose: 'Portfolio analysis & metrics' },
   { id: PROSPECT_AGENT_ID, name: 'Prospect Identifier', purpose: 'New client identification' },
   { id: RISK_AGENT_ID, name: 'Risk & Opportunity', purpose: 'Risk signals & opportunities' },
@@ -100,24 +105,43 @@ export const PORTFOLIO_COMPANIES: PortfolioCompany[] = [
   { id:30, name:'Marks & Spencer Group plc', ticker:'MKS.L', index:'FTSE 100', sector:'Retail', sub_sector:'Food & Fashion Retail', hq_city:'London', company_number:'00214436', website:'https://corporate.marksandspencer.com', employees:80000, annual_revenue_gbp_bn:13, market_cap_gbp_bn:7.1, ebitda_gbp_bn:1.3, net_debt_gbp_bn:2.8, sp_rating:'BB+', moodys_rating:'Ba1', fitch_rating:'BB+', rating_outlook:'Positive', leverage_ratio:2.15, signal:'Recovery Story', signal_type:'watch', key_contacts:[{role:'CEO',name:'Stuart Machin'},{role:'CFO',name:'Jeremy Townsend'}], existing_products_likely:['Revolving Credit Facility','Trade Finance','Supply Chain Finance'], banking_needs:['RCF refinancing at improved terms','Supply chain finance for UK food suppliers','FX hedging for Clothing & Home','International franchise expansion financing'], top_opportunities:[{opportunity:'Rating upgrade RCF repricing',confidence_pct:78,revenue_potential_gbp:'£1.5M',rationale:'Positive Outlook at BB+. IG upgrade would trigger full RCF refinancing.'},{opportunity:'FX hedging programme – Clothing & Home',confidence_pct:72,revenue_potential_gbp:'£500K annually',rationale:'40%+ of C&H from USD/HKD markets'},{opportunity:'International franchise SCF expansion',confidence_pct:65,revenue_potential_gbp:'£400K annually',rationale:'Franchise partners in 57 countries'}], risks:['April 2025 cyber attack impact','Consumer discretionary spend pressure','Recovery dependent on food market share'], wallet_estimate_gbp_m:12, bank_share_est_pct:22, cross_sell_gap_gbp_m:2.8, strategic_importance:'Medium', rm_notes:'Dramatic turnaround under Stuart Machin. Cyber attack in April 2025 disrupted online operations. Rating on Positive Watch — IG upgrade is key catalyst.', products_not_held:['FX Hedging','ESG-Linked Loan','Interest Rate Swap'], upcoming_events:['FY2026 results','H1 2026 trading statement'], annual_review_due:'2026-Q3' },
 ]
 
+// Active clients: companies in RM's sector coverage
+export const ACTIVE_CLIENTS: PortfolioCompany[] = PORTFOLIO_COMPANIES.filter(
+  c => RM_SECTORS.includes(c.sector)
+)
+
+// Prospect clients: companies outside RM's primary sectors
+export const PROSPECT_CLIENTS: PortfolioCompany[] = PORTFOLIO_COMPANIES.filter(
+  c => !RM_SECTORS.includes(c.sector)
+)
+
 // ── Derived lookup maps ──────────────────────────
 const RM_ASSIGNMENTS: Record<string, string> = {}
 const CLIENT_PRODUCTS: Record<string, string[]> = {}
 const TRADE_SIGNALS: Record<string, { sector: string; signal: string }> = {}
 
-// Build lookup maps from portfolio data
-PORTFOLIO_COMPANIES.forEach(c => {
+ACTIVE_CLIENTS.forEach(c => {
+  RM_ASSIGNMENTS[c.name] = RM_NAME
   CLIENT_PRODUCTS[c.name] = c.existing_products_likely
   TRADE_SIGNALS[c.name] = { sector: c.sector, signal: c.signal }
 })
 
-// ── Computed portfolio metrics ──────────────────────────
-const TOTAL_WALLET = PORTFOLIO_COMPANIES.reduce((s, c) => s + c.wallet_estimate_gbp_m, 0)
-const TOTAL_CROSS_SELL_GAP = PORTFOLIO_COMPANIES.reduce((s, c) => s + c.cross_sell_gap_gbp_m, 0)
-const AVG_BANK_SHARE = Math.round(PORTFOLIO_COMPANIES.reduce((s, c) => s + c.bank_share_est_pct, 0) / PORTFOLIO_COMPANIES.length)
+// Also add prospects to lookups for Client360 navigation
+PROSPECT_CLIENTS.forEach(c => {
+  CLIENT_PRODUCTS[c.name] = c.existing_products_likely
+  TRADE_SIGNALS[c.name] = { sector: c.sector, signal: c.signal }
+})
 
-// Sector breakdown
-const SECTOR_MAP = PORTFOLIO_COMPANIES.reduce((m, c) => {
+// ── Computed portfolio metrics (active clients only) ──────────────────────────
+const TOTAL_WALLET = ACTIVE_CLIENTS.reduce((s, c) => s + c.wallet_estimate_gbp_m, 0)
+const TOTAL_CROSS_SELL_GAP = ACTIVE_CLIENTS.reduce((s, c) => s + c.cross_sell_gap_gbp_m, 0)
+const AVG_BANK_SHARE = Math.round(ACTIVE_CLIENTS.reduce((s, c) => s + c.bank_share_est_pct, 0) / ACTIVE_CLIENTS.length)
+
+// Total exposure = sum of (wallet * bank_share/100) for each active client
+const TOTAL_EXPOSURE = Math.round(ACTIVE_CLIENTS.reduce((s, c) => s + (c.wallet_estimate_gbp_m * c.bank_share_est_pct / 100), 0))
+
+// Sector breakdown (active only)
+const SECTOR_MAP = ACTIVE_CLIENTS.reduce((m, c) => {
   if (!m[c.sector]) m[c.sector] = { count: 0, wallet: 0, revenue: 0, market_cap: 0 }
   m[c.sector].count++
   m[c.sector].wallet += c.wallet_estimate_gbp_m
@@ -130,31 +154,31 @@ const SECTOR_DATA = Object.entries(SECTOR_MAP)
   .map(([sector, d]) => ({ sector, ...d, percentage: Math.round((d.wallet / TOTAL_WALLET) * 100) }))
   .sort((a, b) => b.wallet - a.wallet)
 
-// Top opportunities by cross-sell gap
-const TOP_OPPORTUNITIES = [...PORTFOLIO_COMPANIES]
+// Top opportunities by cross-sell gap (active only)
+const TOP_OPPORTUNITIES = [...ACTIVE_CLIENTS]
   .sort((a, b) => b.cross_sell_gap_gbp_m - a.cross_sell_gap_gbp_m)
   .slice(0, 8)
 
-// Risk alerts (companies with critical/watch signals or negative outlook)
-const RISK_COMPANIES = PORTFOLIO_COMPANIES.filter(c =>
+// Risk alerts (active clients with critical/watch signals or negative outlook)
+const RISK_COMPANIES = ACTIVE_CLIENTS.filter(c =>
   c.signal_type === 'critical' || c.signal_type === 'watch' || c.rating_outlook === 'Negative'
 )
 
-// Signal type distribution
-const SIGNAL_TYPES = PORTFOLIO_COMPANIES.reduce((m, c) => {
+// Signal type distribution (active only)
+const SIGNAL_TYPES = ACTIVE_CLIENTS.reduce((m, c) => {
   m[c.signal_type] = (m[c.signal_type] || 0) + 1
   return m
 }, {} as Record<string, number>)
 
-// Rating distribution
-const RATING_DIST = PORTFOLIO_COMPANIES.reduce((m, c) => {
+// Rating distribution (active only)
+const RATING_DIST = ACTIVE_CLIENTS.reduce((m, c) => {
   const r = c.sp_rating || 'NR'
   m[r] = (m[r] || 0) + 1
   return m
 }, {} as Record<string, number>)
 
-// Strategic importance distribution
-const STRATEGIC_DIST = PORTFOLIO_COMPANIES.reduce((m, c) => {
+// Strategic importance distribution (active only)
+const STRATEGIC_DIST = ACTIVE_CLIENTS.reduce((m, c) => {
   m[c.strategic_importance] = (m[c.strategic_importance] || 0) + 1
   return m
 }, {} as Record<string, number>)
@@ -382,7 +406,7 @@ export default function Page() {
     setActiveAgentId(MANAGER_AGENT_ID)
     try {
       const result = await callAIAgent(
-        `You are the Dashboard Insight Coordinator for a commercial banking RM co-pilot. Search the ENTIRE knowledge base for data about our 30 UK FTSE 100/250 portfolio companies.
+        `You are the Dashboard Insight Coordinator for a commercial banking RM co-pilot. Search the ENTIRE knowledge base for data about our Energy & Natural Resources portfolio companies.
 
 KNOWLEDGE BASE FILES:
 1. uk30_portfolio_companies.json: 30 FTSE 100/250 companies with full details — financials (revenue, market cap, EBITDA, net debt), credit ratings (S&P, Moody's, Fitch), key contacts, existing products, banking needs, top opportunities with confidence %, risks, wallet estimates, cross-sell gaps, strategic importance, RM notes
@@ -409,7 +433,7 @@ KEY SIGNALS:
 
 Generate dashboard insights with:
 1. **executive_summary**: 2-3 sentences about portfolio health, total wallet opportunity, key signals
-2. **portfolio_summary**: { total_exposure, active_clients: "30", avg_wallet_utilisation, pipeline_value, risk_alerts_count }
+2. **portfolio_summary**: { total_exposure, active_clients: "${ACTIVE_CLIENTS.length}", avg_wallet_utilisation, pipeline_value, risk_alerts_count }
 3. **top_opportunities**: 6-8 companies with highest cross-sell gap. Include company_name, sector, estimated_wallet, confidence, recommended_action, justification
 4. **risk_alerts**: Companies with critical/watch signals or negative outlook. Each: severity, company, description, source, recommended_action
 5. **prospects**: 4-6 companies with growth potential. Each: company_name, sector, estimated_wallet, rationale, suggested_approach
@@ -556,12 +580,12 @@ Generate dashboard insights with:
           <div className={`border-b border-border flex items-center ${sidebarCollapsed ? 'px-3 py-4 justify-center' : 'p-5 justify-between'}`}>
             {!sidebarCollapsed && (
               <div>
-                <h1 className="font-serif text-base font-medium text-foreground tracking-wide">DeloitteRM</h1>
-                <p className="text-[10px] font-sans text-accent tracking-widest uppercase mt-0.5">Co-Pilot</p>
+                <h1 className="font-serif text-base font-medium text-foreground tracking-wide">RM Co-Pilot</h1>
+                <p className="text-[10px] font-sans text-accent tracking-widest uppercase mt-0.5">{RM_NAME}</p>
               </div>
             )}
             {sidebarCollapsed && (
-              <span className="font-serif text-lg font-bold text-accent">D</span>
+              <span className="font-serif text-lg font-bold text-accent">R</span>
             )}
             {/* Collapse toggle (desktop only) */}
             <button
@@ -650,7 +674,7 @@ Generate dashboard insights with:
               <div>
                 <h2 className="font-serif text-sm font-medium text-foreground">{currentPageLabel}</h2>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-sans text-muted-foreground">30 FTSE Companies | 10 Sectors</span>
+                  <span className="text-xs font-sans text-muted-foreground">{`${ACTIVE_CLIENTS.length} Active | ${PROSPECT_CLIENTS.length} Prospects | ${RM_SECTORS.length} Sectors`}</span>
                   {lastRefresh && <span className="text-xs font-sans text-muted-foreground">| {lastRefresh}</span>}
                 </div>
               </div>
@@ -693,7 +717,7 @@ Generate dashboard insights with:
                   dashboardData={effectiveData}
                   loading={loading}
                   onCompanyClick={handleCompanyClick}
-                  portfolioCompanies={PORTFOLIO_COMPANIES}
+                  portfolioCompanies={ACTIVE_CLIENTS}
                   sectorData={SECTOR_DATA}
                   totalWallet={TOTAL_WALLET}
                   totalCrossSellGap={TOTAL_CROSS_SELL_GAP}
@@ -706,16 +730,19 @@ Generate dashboard insights with:
                 />
               )}
               {activePage === 'client360' && (
-                <Client360Section company={selectedCompany} allData={effectiveData} rmAssignments={RM_ASSIGNMENTS} clientProducts={CLIENT_PRODUCTS} tradeSignals={TRADE_SIGNALS} webResearchAgentId={WEB_RESEARCH_AGENT_ID} portfolioCompanies={PORTFOLIO_COMPANIES} />
+                <Client360Section company={selectedCompany} allData={effectiveData} rmAssignments={RM_ASSIGNMENTS} clientProducts={CLIENT_PRODUCTS} tradeSignals={TRADE_SIGNALS} webResearchAgentId={WEB_RESEARCH_AGENT_ID} portfolioCompanies={PORTFOLIO_COMPANIES} onCompanySelect={(name: string) => {
+  const match = PORTFOLIO_COMPANIES.find(pc => pc.name === name)
+  if (match) setSelectedCompany({ company_name: match.name, name: match.name, sector: match.sector })
+}} />
               )}
               {activePage === 'prospects' && (
-                <ProspectsSection prospectsData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={PORTFOLIO_COMPANIES} />
+                <ProspectsSection prospectsData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={PROSPECT_CLIENTS} activeClients={ACTIVE_CLIENTS} />
               )}
               {activePage === 'risk' && (
-                <RiskMonitorSection riskData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={PORTFOLIO_COMPANIES} />
+                <RiskMonitorSection riskData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={ACTIVE_CLIENTS} />
               )}
               {activePage === 'plans' && (
-                <AccountPlansSection companies={[]} allData={effectiveData} portfolioCompanies={PORTFOLIO_COMPANIES} />
+                <AccountPlansSection companies={[]} allData={effectiveData} portfolioCompanies={ACTIVE_CLIENTS} prospectClients={PROSPECT_CLIENTS} />
               )}
             </div>
 

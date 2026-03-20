@@ -1,18 +1,22 @@
 'use client'
 
-import React from 'react'
+import React, { useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
+import { callAIAgent } from '@/lib/aiAgent'
 import type { PortfolioCompany } from '../page'
 import {
   RiAlertLine, RiBarChartBoxLine, RiBriefcaseLine, RiGroupLine,
   RiPulseLine, RiStarLine, RiArrowRightSLine, RiShieldCheckLine,
   RiLineChartLine, RiStackLine, RiLightbulbLine, RiRadarLine,
   RiFlashlightLine, RiEyeLine, RiErrorWarningLine, RiCheckboxCircleLine,
-  RiPercentLine
+  RiPercentLine, RiCloseLine, RiFileLine, RiFlashlightFill,
+  RiLoader4Line
 } from 'react-icons/ri'
+
+const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
 
 interface DashboardSectionProps {
   dashboardData: any
@@ -28,6 +32,9 @@ interface DashboardSectionProps {
   signalTypes: Record<string, number>
   ratingDist: Record<string, number>
   strategicDist: Record<string, number>
+  activeClients?: PortfolioCompany[]
+  prospectClients?: PortfolioCompany[]
+  totalExposure?: number
 }
 
 // ── Sector color mapping ──────────────────────────
@@ -208,7 +215,31 @@ export default function DashboardSection({
   signalTypes,
   ratingDist,
   strategicDist,
+  activeClients,
+  prospectClients,
+  totalExposure,
 }: DashboardSectionProps) {
+  const [agentAction, setAgentAction] = useState<{
+    companyName: string
+    type: string
+    loading: boolean
+    result: string | null
+  }>({ companyName: '', type: '', loading: false, result: null })
+
+  const handleAgentAction = async (companyName: string, type: string, prompt: string) => {
+    setAgentAction({ companyName, type, loading: true, result: null })
+    try {
+      const result = await callAIAgent(prompt, RISK_AGENT_ID)
+      const text = result?.response?.result?.text
+        || result?.response?.result?.answer
+        || result?.response?.message
+        || (result?.response?.result ? JSON.stringify(result.response.result) : 'No response received.')
+      setAgentAction({ companyName, type, loading: false, result: text })
+    } catch (err) {
+      setAgentAction({ companyName, type, loading: false, result: 'Failed to generate report. Please try again.' })
+    }
+  }
+
   if (loading) return <SkeletonDashboard />
 
   const hasData = Array.isArray(portfolioCompanies) && portfolioCompanies.length > 0
@@ -291,15 +322,15 @@ export default function DashboardSection({
         />
         <KPICard
           title="Active Clients"
-          value="30"
-          subtitle="FTSE 100/250"
+          value={String(Array.isArray(portfolioCompanies) ? portfolioCompanies.length : 0)}
+          subtitle={`${Array.isArray(prospectClients) ? prospectClients.length : 0} prospects in pipeline`}
           icon={<RiGroupLine className="w-5 h-5" />}
           accentColor="text-blue-600 dark:text-blue-400"
         />
         <KPICard
-          title="Avg Bank Share"
-          value={`${avgBankShare ?? 0}%`}
-          subtitle="Wallet penetration"
+          title="Total Exposure"
+          value={`\u00A3${totalExposure ?? Math.round((totalWallet ?? 0) * (avgBankShare ?? 0) / 100)}M`}
+          subtitle={`${avgBankShare ?? 0}% average bank share`}
           icon={<RiPercentLine className="w-5 h-5" />}
           accentColor="text-violet-600 dark:text-violet-400"
         />
@@ -389,39 +420,85 @@ export default function DashboardSection({
                   const topOp = Array.isArray(co?.top_opportunities) ? co.top_opportunities[0] : null
                   const confidence = topOp?.confidence_pct ?? 0
                   return (
-                    <div
-                      key={co?.id ?? i}
-                      className="grid grid-cols-12 gap-2 items-center px-3 py-2.5 rounded-lg hover:bg-secondary/40 cursor-pointer transition-colors group"
-                      onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}
-                    >
-                      <div className="col-span-3">
-                        <span className="text-xs font-sans font-medium text-foreground group-hover:text-accent transition-colors truncate block">{co?.name ?? 'Unknown'}</span>
-                      </div>
-                      <div className="col-span-2">
-                        <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans ${getSignalTypeStyle(co?.signal_type ?? '')}`}>
-                          {co?.sector ?? ''}
-                        </span>
-                      </div>
-                      <div className="col-span-2 text-right">
-                        <span className="text-xs font-mono text-foreground">{`\u00A3${co?.wallet_estimate_gbp_m ?? 0}M`}</span>
-                      </div>
-                      <div className="col-span-2 text-right">
-                        <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400">{`\u00A3${co?.cross_sell_gap_gbp_m ?? 0}M`}</span>
-                      </div>
-                      <div className="col-span-2">
-                        <div className="flex items-center gap-1.5">
-                          <div className="flex-1 h-1.5 bg-secondary/50 rounded-full overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-accent transition-all duration-500"
-                              style={{ width: `${confidence}%` }}
-                            />
+                    <div key={co?.id ?? i} className="group">
+                      <div
+                        className="grid grid-cols-12 gap-2 items-center px-3 py-2.5 rounded-lg hover:bg-secondary/40 cursor-pointer transition-colors"
+                        onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}
+                      >
+                        <div className="col-span-3">
+                          <span className="text-xs font-sans font-medium text-foreground group-hover:text-accent transition-colors truncate block">{co?.name ?? 'Unknown'}</span>
+                        </div>
+                        <div className="col-span-2">
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans ${getSignalTypeStyle(co?.signal_type ?? '')}`}>
+                            {co?.sector ?? ''}
+                          </span>
+                        </div>
+                        <div className="col-span-2 text-right">
+                          <span className="text-xs font-mono text-foreground">{`\u00A3${co?.wallet_estimate_gbp_m ?? 0}M`}</span>
+                        </div>
+                        <div className="col-span-2 text-right">
+                          <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400">{`\u00A3${co?.cross_sell_gap_gbp_m ?? 0}M`}</span>
+                        </div>
+                        <div className="col-span-2">
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex-1 h-1.5 bg-secondary/50 rounded-full overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-accent transition-all duration-500"
+                                style={{ width: `${confidence}%` }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-mono text-muted-foreground w-7 text-right">{confidence}%</span>
                           </div>
-                          <span className="text-[10px] font-mono text-muted-foreground w-7 text-right">{confidence}%</span>
+                        </div>
+                        <div className="col-span-1 text-right">
+                          <RiArrowRightSLine className="w-3.5 h-3.5 text-muted-foreground group-hover:text-accent inline-block transition-colors" />
                         </div>
                       </div>
-                      <div className="col-span-1 text-right">
-                        <RiArrowRightSLine className="w-3.5 h-3.5 text-muted-foreground group-hover:text-accent inline-block transition-colors" />
+                      {/* Hover-revealed action buttons for opportunities */}
+                      <div className="px-3 pb-1 flex flex-wrap gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity max-h-0 group-hover:max-h-10 overflow-hidden">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onCompanyClick({ company_name: co?.name, sector: co?.sector }); }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-accent/10 text-accent hover:bg-accent/20 transition-colors border border-accent/20"
+                        >
+                          <RiEyeLine className="w-3 h-3" />View Company
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleAgentAction(
+                              co?.name ?? 'Unknown',
+                              'prepare_pitch',
+                              `Prepare a cross-sell pitch strategy for ${co?.name ?? 'this company'}. Sector: ${co?.sector ?? ''}. Current wallet: ${co?.wallet_estimate_gbp_m ?? 0}M GBP, cross-sell gap: ${co?.cross_sell_gap_gbp_m ?? 0}M GBP, bank share: ${co?.bank_share_pct ?? 0}%. Top opportunity: ${topOp?.product ?? 'N/A'} with ${confidence}% confidence. Include: key talking points, recommended products, timing, and approach strategy.`
+                            )
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-900/30 transition-colors border border-emerald-200 dark:border-emerald-800"
+                        >
+                          <RiFlashlightFill className="w-3 h-3" />Prepare Pitch
+                        </button>
                       </div>
+                      {/* Inline agent action result for opportunity */}
+                      {agentAction.companyName === (co?.name ?? '') && agentAction.type === 'prepare_pitch' && (
+                        <div className="mx-3 mb-2 p-3 rounded-lg border border-accent/20 bg-accent/5">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">
+                              {agentAction.loading ? 'Generating...' : 'AI Cross-Sell Pitch'}
+                            </span>
+                            <button onClick={(e) => { e.stopPropagation(); setAgentAction({ companyName: '', type: '', loading: false, result: null }); }} className="text-muted-foreground hover:text-foreground transition-colors">
+                              <RiCloseLine className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          {agentAction.loading ? (
+                            <div className="flex items-center gap-2">
+                              <RiLoader4Line className="w-4 h-4 animate-spin text-accent" />
+                              <span className="text-xs text-muted-foreground">AI agent is preparing pitch strategy...</span>
+                            </div>
+                          ) : (
+                            <div className="text-sm text-foreground leading-relaxed">
+                              {renderMarkdown(agentAction.result ?? '')}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -600,12 +677,11 @@ export default function DashboardSection({
                   return (
                     <div
                       key={co?.id ?? i}
-                      className={`p-3 rounded-lg border border-border border-l-4 ${borderColor} bg-secondary/20 hover:bg-secondary/40 cursor-pointer transition-colors`}
-                      onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}
+                      className={`p-3 rounded-lg border border-border border-l-4 ${borderColor} bg-secondary/20 hover:bg-secondary/40 cursor-pointer transition-colors group`}
                     >
-                      <div className="flex items-start justify-between mb-1.5">
+                      <div className="flex items-start justify-between mb-1.5" onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}>
                         <div>
-                          <h4 className="text-xs font-sans font-medium text-foreground hover:text-accent transition-colors">{co?.name ?? 'Unknown'}</h4>
+                          <h4 className="text-xs font-sans font-medium text-foreground group-hover:text-accent transition-colors">{co?.name ?? 'Unknown'}</h4>
                           <span className="text-[10px] font-sans text-muted-foreground">{co?.sector ?? ''} | {co?.sub_sector ?? ''}</span>
                         </div>
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-sans font-medium ${getSignalTypeStyle(co?.signal_type ?? '')}`}>
@@ -625,6 +701,61 @@ export default function DashboardSection({
                           {co.risks.slice(0, 2).map((risk, j) => (
                             <span key={j} className="text-[10px] font-sans text-muted-foreground bg-secondary/50 px-1.5 py-0.5 rounded">{risk}</span>
                           ))}
+                        </div>
+                      )}
+                      {/* Agentic action buttons on hover */}
+                      <div className="mt-2 pt-2 border-t border-border/50 flex flex-wrap gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button onClick={(e) => { e.stopPropagation(); onCompanyClick({ company_name: co?.name, sector: co?.sector }); }} className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-accent/10 text-accent hover:bg-accent/20 transition-colors border border-accent/20">
+                          <RiArrowRightSLine className="w-3 h-3" />View Full Profile
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleAgentAction(
+                              co?.name ?? 'Unknown',
+                              'risk_report',
+                              `Generate a concise risk report for ${co?.name ?? 'this company'}. Focus on: credit rating outlook (currently ${co?.sp_rating ?? 'NR'}, outlook ${co?.rating_outlook ?? 'Stable'}), signal type (${co?.signal_type ?? 'unknown'}), leverage ratio, key risks${Array.isArray(co?.risks) ? ': ' + co.risks.join(', ') : ''}, and recommended actions. Sector: ${co?.sector ?? ''}, Sub-sector: ${co?.sub_sector ?? ''}.`
+                            )
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors border border-red-200 dark:border-red-800"
+                        >
+                          <RiShieldCheckLine className="w-3 h-3" />Risk Report
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleAgentAction(
+                              co?.name ?? 'Unknown',
+                              'suggest_actions',
+                              `What specific actions should the RM take for ${co?.name ?? 'this company'} given their ${co?.signal_type ?? 'unknown'} signal, ${co?.rating_outlook ?? 'Stable'} rating outlook, and these risks: ${Array.isArray(co?.risks) ? co.risks.join(', ') : 'general market risks'}? Current rating: ${co?.sp_rating ?? 'NR'}, sector: ${co?.sector ?? ''}.`
+                            )
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:hover:bg-amber-900/30 transition-colors border border-amber-200 dark:border-amber-800"
+                        >
+                          <RiLightbulbLine className="w-3 h-3" />Suggest Actions
+                        </button>
+                      </div>
+                      {/* Inline agent action result */}
+                      {agentAction.companyName === (co?.name ?? '') && (agentAction.type === 'risk_report' || agentAction.type === 'suggest_actions') && (
+                        <div className="mt-3 p-3 rounded-lg border border-accent/20 bg-accent/5">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">
+                              {agentAction.loading ? 'Generating...' : agentAction.type === 'risk_report' ? 'AI Risk Report' : 'AI Suggested Actions'}
+                            </span>
+                            <button onClick={(e) => { e.stopPropagation(); setAgentAction({ companyName: '', type: '', loading: false, result: null }); }} className="text-muted-foreground hover:text-foreground transition-colors">
+                              <RiCloseLine className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                          {agentAction.loading ? (
+                            <div className="flex items-center gap-2">
+                              <RiLoader4Line className="w-4 h-4 animate-spin text-accent" />
+                              <span className="text-xs text-muted-foreground">AI agent is analyzing...</span>
+                            </div>
+                          ) : (
+                            <div className="text-sm text-foreground leading-relaxed">
+                              {renderMarkdown(agentAction.result ?? '')}
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
