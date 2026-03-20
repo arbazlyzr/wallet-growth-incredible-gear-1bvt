@@ -1134,7 +1134,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
           <RiArrowLeftLine className="w-5 h-5" />
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="font-serif text-base font-medium text-foreground truncate">{companyName}</h2>
+          <h2 className="font-serif text-xl font-semibold text-foreground truncate">{companyName}</h2>
           <div className="flex items-center gap-2 flex-wrap">
             {(company?.sector || portfolioMatch?.sector || companyData?.tradeSignal?.sector) && (
               <Badge variant="outline" className="text-xs font-sans">{company?.sector || portfolioMatch?.sector || companyData?.tradeSignal?.sector}</Badge>
