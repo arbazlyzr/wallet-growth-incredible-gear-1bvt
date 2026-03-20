@@ -461,8 +461,8 @@ Generate dashboard insights with:
     const companyName = selectedCompany?.company_name || selectedCompany?.name
     const contextPrefix = useWebSearch
       ? (companyName && activePage === 'client360'
-        ? `Search the knowledge base first, then search the web for the latest information about "${companyName}" from our FTSE 100/250 portfolio. Knowledge base files: uk30_portfolio_companies.json (full company details, financials, credit ratings, contacts, opportunities, risks, wallet estimates), 05_bank_kpis_performance.json (bank KPIs, RM performance), 06_rm_notes_annotations.txt (RM notes), 07_product_catalogue_policies.txt (product catalog), 09_loan_agreements_contracts.txt (loan agreements), MASTER_synthetic_data.json (comprehensive data). Answer: `
-        : `Search the knowledge base first, then search the web for the latest information. Our 30 FTSE 100/250 portfolio companies across 10 sectors include: BP plc, Shell plc, Centrica plc, BAE Systems plc, Rolls-Royce, Smiths Group, Unilever, Reckitt Benckiser, J Sainsbury's, Burberry, Vodafone, Sage Group, Halma, HSBC, Legal & General, Aviva, 3i Group, AstraZeneca, GSK, Smith+Nephew, Segro, Land Securities, Tritax Big Box REIT, National Grid, Severn Trent, SSE, Rio Tinto, Anglo American, Next, Marks & Spencer. Knowledge base files: uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json. Answer: `)
+        ? `Search the knowledge base first, then search these PRIORITY financial sources for the latest information about "${companyName}" from our FTSE 100/250 portfolio: Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com), FCA (fca.org.uk), UK Finance (ukfinance.org.uk), City A.M. (cityam.com), Associated Press (apnews.com), Factiva. Knowledge base files: uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json. CRITICAL: In your response, EVERY fact must include a specific source citation (e.g. "Source: Financial Times" or "Source: Bloomberg"). In the "sources" array, list each source by FULL NAME (never "web search"). Answer: `
+        : `Search the knowledge base first, then search these PRIORITY financial sources: Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com), FCA (fca.org.uk), UK Finance (ukfinance.org.uk), City A.M. (cityam.com), Associated Press (apnews.com), Factiva. Our 30 FTSE 100/250 portfolio companies across 10 sectors: BP plc, Shell plc, Centrica plc, BAE Systems plc, Rolls-Royce, Smiths Group, Unilever, Reckitt Benckiser, J Sainsbury's, Burberry, Vodafone, Sage Group, Halma, HSBC, Legal & General, Aviva, 3i Group, AstraZeneca, GSK, Smith+Nephew, Segro, Land Securities, Tritax Big Box REIT, National Grid, Severn Trent, SSE, Rio Tinto, Anglo American, Next, Marks & Spencer. Knowledge base files: uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json. CRITICAL: In your response, EVERY fact must include a specific source citation (e.g. "Source: Financial Times" or "Source: Bloomberg"). In the "sources" array, list each source by FULL NAME (never "web search"). Answer: `)
       : (companyName && activePage === 'client360'
         ? `Regarding the company "${companyName}" from our FTSE 100/250 portfolio. Search ALL uploaded files including uk30_portfolio_companies.json (full financials, credit ratings, opportunities, risks, wallet estimates), 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json. ONLY use data from uploaded files. Answer: `
         : 'Search all uploaded knowledge base files (uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json). Our 30 FTSE 100/250 portfolio companies across 10 sectors: BP plc, Shell plc, Centrica plc, BAE Systems, Rolls-Royce, Smiths Group, Unilever, Reckitt Benckiser, J Sainsbury\'s, Burberry, Vodafone, Sage Group, Halma, HSBC, Legal & General, Aviva, 3i Group, AstraZeneca, GSK, Smith+Nephew, Segro, Land Securities, Tritax Big Box, National Grid, Severn Trent, SSE, Rio Tinto, Anglo American, Next, Marks & Spencer. ONLY use data from uploaded files. Answer: ')
@@ -474,11 +474,55 @@ Generate dashboard insights with:
       const result = await callAIAgent(contextPrefix + text, chatAgentId)
       const parsed = parseChatAgentResponse(result)
       const answer = parsed?.answer || ''
-      const sourcesUsed = Array.isArray(parsed?.sources) ? parsed.sources.join(', ') : useWebSearch ? 'KB + Web' : 'Knowledge Base'
+      // Extract specific source names from agent response
+      let sourcesList: string[] = []
+      if (Array.isArray(parsed?.sources) && parsed.sources.length > 0) {
+        sourcesList = parsed.sources.filter((s: string) => s && s.trim())
+      }
+      // Also extract sources from news_items and data_points if available
+      if (Array.isArray(parsed?.news_items)) {
+        parsed.news_items.forEach((n: any) => {
+          if (n?.source && !sourcesList.includes(n.source)) sourcesList.push(n.source)
+        })
+      }
+      if (Array.isArray(parsed?.data_points)) {
+        parsed.data_points.forEach((dp: any) => {
+          if (dp?.source && !sourcesList.includes(dp.source)) sourcesList.push(dp.source)
+        })
+      }
+      // Filter out generic labels, keep only specific source names
+      const KNOWN_SOURCES = ['Financial Times', 'Reuters', 'Bloomberg', 'Wall Street Journal', 'London Stock Exchange', 'FCA', 'UK Finance', 'City A.M.', 'Associated Press', 'Factiva', 'Internal KB']
+      const specificSources = sourcesList.length > 0
+        ? sourcesList.filter(s => {
+            const sl = s.toLowerCase()
+            return KNOWN_SOURCES.some(ks => sl.includes(ks.toLowerCase())) || sl.includes('ft.com') || sl.includes('reuters') || sl.includes('bloomberg') || sl.includes('wsj') || sl.includes('fca') || sl.includes('lse') || sl.includes('internal') || sl.includes('knowledge')
+          })
+        : []
+      // Normalize source names
+      const normalizedSources = specificSources.map(s => {
+        const sl = s.toLowerCase()
+        if (sl.includes('financial times') || sl.includes('ft.com')) return 'Financial Times'
+        if (sl.includes('reuters')) return 'Reuters'
+        if (sl.includes('bloomberg')) return 'Bloomberg'
+        if (sl.includes('wall street') || sl.includes('wsj')) return 'Wall Street Journal'
+        if (sl.includes('london stock') || sl.includes('lse')) return 'London Stock Exchange'
+        if (sl.includes('fca')) return 'FCA'
+        if (sl.includes('uk finance')) return 'UK Finance'
+        if (sl.includes('city a.m') || sl.includes('cityam')) return 'City A.M.'
+        if (sl.includes('associated press') || sl.includes('apnews')) return 'Associated Press'
+        if (sl.includes('factiva')) return 'Factiva'
+        if (sl.includes('internal') || sl.includes('knowledge') || sl.includes('kb')) return 'Internal KB'
+        return s
+      })
+      const uniqueSources = Array.from(new Set(normalizedSources))
+      // If no specific sources found but we used web search, use raw sources or fallback
+      const sourcesUsed = uniqueSources.length > 0
+        ? uniqueSources.join(', ')
+        : (sourcesList.length > 0 ? sourcesList.join(', ') : (useWebSearch ? 'Financial Sources' : 'Knowledge Base'))
       setChatMessages(prev => [...prev, {
         role: 'assistant',
         content: answer || 'No response received.',
-        parsed,
+        parsed: { ...parsed, _resolvedSources: uniqueSources.length > 0 ? uniqueSources : sourcesList },
         source: sourcesUsed
       }])
     } catch {
@@ -780,7 +824,15 @@ Generate dashboard insights with:
                                       <span className="text-muted-foreground">{n?.date ?? ''}</span>
                                     </div>
                                     <p className="text-muted-foreground mt-0.5">{n?.summary ?? ''}</p>
-                                    {n?.source && <span className="text-accent text-xs">{n.source}</span>}
+                                    {n?.source && (
+                                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans font-medium border mt-1 ${
+                                        n.source.toLowerCase().includes('financial times') ? 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800' :
+                                        n.source.toLowerCase().includes('reuters') ? 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800' :
+                                        n.source.toLowerCase().includes('bloomberg') ? 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800' :
+                                        n.source.toLowerCase().includes('wall street') ? 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800' :
+                                        'bg-accent/10 text-accent border-accent/20'
+                                      }`}>{n.source}</span>
+                                    )}
                                   </div>
                                 ))}
                               </div>
@@ -797,7 +849,15 @@ Generate dashboard insights with:
                                     <span className="text-foreground">{dp?.metric ?? ''}</span>
                                     <div className="flex items-center gap-1.5">
                                       <span className="font-mono text-accent">{dp?.value ?? ''}</span>
-                                      {dp?.source && <span className="text-muted-foreground text-xs">({dp.source})</span>}
+                                      {dp?.source && (
+                                        <span className={`inline-flex items-center px-1 py-0 rounded text-[10px] font-sans border ${
+                                          dp.source.toLowerCase().includes('financial times') ? 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800' :
+                                          dp.source.toLowerCase().includes('reuters') ? 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800' :
+                                          dp.source.toLowerCase().includes('bloomberg') ? 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800' :
+                                          dp.source.toLowerCase().includes('internal') || dp.source.toLowerCase().includes('kb') ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' :
+                                          'bg-secondary text-muted-foreground border-border'
+                                        }`}>{dp.source}</span>
+                                      )}
                                     </div>
                                   </div>
                                 ))}
@@ -821,11 +881,39 @@ Generate dashboard insights with:
                               </div>
                             )}
 
-                            {/* Source indicator */}
+                            {/* Source citation badges */}
                             {msg.source && (
-                              <div className="mt-1.5 flex items-center gap-1">
-                                <RiGlobalLine className="w-3 h-3 text-muted-foreground" />
-                                <span className="text-xs font-sans text-muted-foreground">Source: {msg.source}</span>
+                              <div className="mt-2 pt-1.5 border-t border-border/50">
+                                <div className="flex items-center gap-1 mb-1">
+                                  <RiGlobalLine className="w-3 h-3 text-muted-foreground" />
+                                  <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">Sources</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                  {(Array.isArray(msg.parsed?._resolvedSources) && msg.parsed._resolvedSources.length > 0
+                                    ? msg.parsed._resolvedSources
+                                    : msg.source.split(', ')
+                                  ).map((src: string, si: number) => {
+                                    const sl = (src ?? '').toLowerCase()
+                                    const badgeClass =
+                                      sl.includes('financial times') || sl.includes('ft') ? 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800' :
+                                      sl.includes('reuters') ? 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800' :
+                                      sl.includes('bloomberg') ? 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800' :
+                                      sl.includes('wall street') || sl.includes('wsj') ? 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800' :
+                                      sl.includes('london stock') || sl.includes('lse') ? 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800' :
+                                      sl.includes('fca') ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-400 dark:border-indigo-800' :
+                                      sl.includes('uk finance') ? 'bg-teal-100 text-teal-700 border-teal-200 dark:bg-teal-900/30 dark:text-teal-400 dark:border-teal-800' :
+                                      sl.includes('city a.m') ? 'bg-cyan-100 text-cyan-700 border-cyan-200 dark:bg-cyan-900/30 dark:text-cyan-400 dark:border-cyan-800' :
+                                      sl.includes('associated press') || sl.includes('ap') ? 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800' :
+                                      sl.includes('factiva') ? 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' :
+                                      sl.includes('internal') || sl.includes('knowledge') || sl.includes('kb') ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' :
+                                      'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-800'
+                                    return (
+                                      <span key={si} className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans font-medium border ${badgeClass}`}>
+                                        {src}
+                                      </span>
+                                    )
+                                  })}
+                                </div>
                               </div>
                             )}
                           </div>
@@ -845,7 +933,7 @@ Generate dashboard insights with:
                           <div className="bg-secondary/40 rounded-lg p-2.5 flex items-center gap-2">
                             <RiLoader4Line className="w-4 h-4 text-accent animate-spin" />
                             <span className="text-xs font-sans text-muted-foreground">
-                              {useWebSearch ? 'Searching KB + Web...' : 'Searching knowledge base...'}
+                              {useWebSearch ? 'Searching KB + Financial Sources...' : 'Searching knowledge base...'}
                             </span>
                           </div>
                         </div>

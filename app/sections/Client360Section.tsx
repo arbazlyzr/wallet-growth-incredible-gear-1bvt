@@ -230,9 +230,9 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     if (deepDiveData[topic] || deepDiveLoading[topic] || companyName === 'Select a Company') return
     setDeepDiveLoading(prev => ({ ...prev, [topic]: true }))
     const prompts: Record<string, string> = {
-      financials: `Search the knowledge base first for internal financial data, then search the web for the latest financial information about "${companyName}". This company is from our commercial banking portfolio.\n\nINTERNAL KB FILES TO CHECK FIRST:\n- filings.pdf, client_products.pdf, companies.pdf, uk30_portfolio_companies.json\n\nTHEN SEARCH THE WEB FOR latest financial results, revenue, earnings, stock price, credit ratings, and analyst outlook for ${companyName}.\n\nReturn ALL data as structured data_points with metric, value, and source fields.`,
-      ownership: `Look up the company "${companyName}" in the knowledge base.\n\nUPLOADED FILES TO SEARCH:\n- companies.pdf, rm_portfolio.pdf, filings.pdf, uk30_portfolio_companies.json\n\nReturn ALL ownership and governance data as structured data_points.`,
-      news: `Search the knowledge base first for internal filing data, then search the web for the latest external news about "${companyName}".\n\nReturn news_items with title, date, summary, source, and url. Also return data_points and recommendations.`,
+      financials: `Search the knowledge base first for internal financial data, then search these PRIORITY financial sources for the latest financial information about "${companyName}": Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com).\n\nINTERNAL KB FILES TO CHECK FIRST:\n- filings.pdf, client_products.pdf, companies.pdf, uk30_portfolio_companies.json\n\nTHEN SEARCH THE PRIORITY SOURCES FOR latest financial results, revenue, earnings, stock price, credit ratings, and analyst outlook for ${companyName}.\n\nCRITICAL: Return ALL data as structured data_points with metric, value, and source fields. The "source" field MUST be the SPECIFIC source name (e.g. "Financial Times", "Bloomberg", "Internal KB") - NEVER use generic labels like "web search".`,
+      ownership: `Look up the company "${companyName}" in the knowledge base.\n\nUPLOADED FILES TO SEARCH:\n- companies.pdf, rm_portfolio.pdf, filings.pdf, uk30_portfolio_companies.json\n\nReturn ALL ownership and governance data as structured data_points. The "source" field MUST be the specific file name or "Internal KB".`,
+      news: `Search the knowledge base first for internal filing data, then search these PRIORITY financial sources for the latest news about "${companyName}": Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), City A.M. (cityam.com), Associated Press (apnews.com).\n\nReturn news_items with title, date, summary, source, and url. The "source" field MUST be the SPECIFIC publication name (e.g. "Financial Times", "Reuters", "Bloomberg") - NEVER "web search". Also return data_points and recommendations.`,
     }
     try {
       const targetAgentId = (topic === 'news' || topic === 'financials') && webResearchAgentId ? webResearchAgentId : CHAT_AGENT_ID
@@ -253,8 +253,8 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     if (!text.trim()) return
     const contextPrefix = useWebSearch
       ? (companyName !== 'Select a Company'
-        ? `Search the knowledge base first, then search the web for the latest information about "${companyName}" from our portfolio. Answer: `
-        : `Search the knowledge base first, then search the web for the latest information. Answer: `)
+        ? `Search the knowledge base first, then search these PRIORITY financial sources for the latest information about "${companyName}" from our FTSE 100/250 portfolio: Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com), FCA (fca.org.uk), UK Finance (ukfinance.org.uk), City A.M. (cityam.com), Associated Press (apnews.com). CRITICAL: In your response, cite EVERY source by its FULL NAME (e.g. "Financial Times", "Bloomberg"). NEVER use generic labels like "web search". In the "sources" array, list each source by FULL NAME. Answer: `
+        : `Search the knowledge base first, then search these PRIORITY financial sources: Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com), FCA (fca.org.uk), UK Finance (ukfinance.org.uk), City A.M. (cityam.com), Associated Press (apnews.com). CRITICAL: In your response, cite EVERY source by its FULL NAME. NEVER use generic labels like "web search". Answer: `)
       : (companyName !== 'Select a Company'
         ? `Regarding the company "${companyName}" from our portfolio. Search ALL uploaded files. ONLY use data from uploaded files. Answer: `
         : 'Search all uploaded knowledge base files. ONLY use data from uploaded files. Answer: ')
@@ -265,8 +265,36 @@ export default function Client360Section({ company, allData, rmAssignments, clie
       const result = await callAIAgent(contextPrefix + text, chatAgentId)
       const parsed = parseAgentResponse(result)
       const answer = parsed?.answer || extractAnswer(result) || 'No response received.'
-      const sourcesUsed = Array.isArray(parsed?.sources) ? parsed.sources.join(', ') : useWebSearch ? 'KB + Web' : 'Knowledge Base'
-      setMessages(prev => [...prev, { role: 'assistant', content: answer, parsed, source: sourcesUsed }])
+      // Extract and normalize specific source names
+      let sourcesList: string[] = []
+      if (Array.isArray(parsed?.sources) && parsed.sources.length > 0) {
+        sourcesList = parsed.sources.filter((s: string) => s && s.trim())
+      }
+      if (Array.isArray(parsed?.news_items)) {
+        parsed.news_items.forEach((n: any) => { if (n?.source && !sourcesList.includes(n.source)) sourcesList.push(n.source) })
+      }
+      if (Array.isArray(parsed?.data_points)) {
+        parsed.data_points.forEach((dp: any) => { if (dp?.source && !sourcesList.includes(dp.source)) sourcesList.push(dp.source) })
+      }
+      const KNOWN = ['Financial Times', 'Reuters', 'Bloomberg', 'Wall Street Journal', 'London Stock Exchange', 'FCA', 'UK Finance', 'City A.M.', 'Associated Press', 'Factiva', 'Internal KB']
+      const normalized = sourcesList.map(s => {
+        const sl = s.toLowerCase()
+        if (sl.includes('financial times') || sl.includes('ft.com')) return 'Financial Times'
+        if (sl.includes('reuters')) return 'Reuters'
+        if (sl.includes('bloomberg')) return 'Bloomberg'
+        if (sl.includes('wall street') || sl.includes('wsj')) return 'Wall Street Journal'
+        if (sl.includes('london stock') || sl.includes('lse')) return 'London Stock Exchange'
+        if (sl.includes('fca')) return 'FCA'
+        if (sl.includes('uk finance')) return 'UK Finance'
+        if (sl.includes('city a.m') || sl.includes('cityam')) return 'City A.M.'
+        if (sl.includes('associated press') || sl.includes('apnews')) return 'Associated Press'
+        if (sl.includes('factiva')) return 'Factiva'
+        if (sl.includes('internal') || sl.includes('knowledge') || sl.includes('kb')) return 'Internal KB'
+        return s
+      }).filter(s => KNOWN.includes(s) || !['web search', 'web', 'online'].includes(s.toLowerCase()))
+      const unique = Array.from(new Set(normalized))
+      const sourcesUsed = unique.length > 0 ? unique.join(', ') : (sourcesList.length > 0 ? sourcesList.join(', ') : (useWebSearch ? 'Financial Sources' : 'Knowledge Base'))
+      setMessages(prev => [...prev, { role: 'assistant', content: answer, parsed: { ...parsed, _resolvedSources: unique.length > 0 ? unique : sourcesList }, source: sourcesUsed }])
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: 'An error occurred. Please try again.' }])
     }
@@ -650,7 +678,15 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                 <div key={i} className="p-3 rounded-lg border border-red-200 bg-red-50 dark:border-red-900/30 dark:bg-red-900/10">
                   <div className="flex items-center justify-between mb-1">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${(r?.severity ?? '').toLowerCase().includes('high') ? 'bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800' : (r?.severity ?? '').toLowerCase().includes('medium') ? 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' : 'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800'}`}>{r?.severity ?? 'Unknown'}</span>
-                    {r?.source && <span className="text-xs font-sans text-muted-foreground">{r.source}</span>}
+                    {r?.source && (
+                      <span className={`text-[10px] font-sans font-medium px-1.5 py-0.5 rounded border ${
+                        r.source.toLowerCase().includes('financial times') ? 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800' :
+                        r.source.toLowerCase().includes('reuters') ? 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800' :
+                        r.source.toLowerCase().includes('bloomberg') ? 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800' :
+                        r.source.toLowerCase().includes('internal') || r.source.toLowerCase().includes('kb') ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' :
+                        'bg-muted/50 text-muted-foreground border-border'
+                      }`}>{r.source}</span>
+                    )}
                   </div>
                   <p className="text-sm font-sans text-muted-foreground mt-1">{r?.description ?? ''}</p>
                   {r?.recommended_action && <p className="text-xs font-sans text-accent mt-2">{r.recommended_action}</p>}
@@ -764,7 +800,18 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                       <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-mono text-accent font-medium">{dp?.value ?? ''}</span>
-                        {dp?.source && <span className="text-xs font-sans text-muted-foreground px-1.5 py-0.5 rounded bg-muted/50">{dp.source}</span>}
+                        {dp?.source && (
+                          <span className={`text-[10px] font-sans font-medium px-1.5 py-0.5 rounded border ${
+                            dp.source.toLowerCase().includes('financial times') ? 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800' :
+                            dp.source.toLowerCase().includes('reuters') ? 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800' :
+                            dp.source.toLowerCase().includes('bloomberg') ? 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800' :
+                            dp.source.toLowerCase().includes('wall street') || dp.source.toLowerCase().includes('wsj') ? 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800' :
+                            dp.source.toLowerCase().includes('london stock') ? 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800' :
+                            dp.source.toLowerCase().includes('fca') ? 'bg-indigo-100 text-indigo-700 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-400 dark:border-indigo-800' :
+                            dp.source.toLowerCase().includes('internal') || dp.source.toLowerCase().includes('kb') ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' :
+                            'bg-muted/50 text-muted-foreground border-border'
+                          }`}>{dp.source}</span>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -786,7 +833,17 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                       </div>
                       <p className="text-xs font-sans text-muted-foreground">{n?.summary ?? ''}</p>
                       <div className="flex items-center gap-2 mt-1.5">
-                        {n?.source && <span className="text-xs font-sans text-accent">{n.source}</span>}
+                        {n?.source && (
+                          <span className={`inline-flex items-center text-[10px] font-sans font-medium px-1.5 py-0.5 rounded border ${
+                            n.source.toLowerCase().includes('financial times') ? 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800' :
+                            n.source.toLowerCase().includes('reuters') ? 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800' :
+                            n.source.toLowerCase().includes('bloomberg') ? 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800' :
+                            n.source.toLowerCase().includes('wall street') || n.source.toLowerCase().includes('wsj') ? 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800' :
+                            n.source.toLowerCase().includes('city a.m') ? 'bg-cyan-100 text-cyan-700 border-cyan-200 dark:bg-cyan-900/30 dark:text-cyan-400 dark:border-cyan-800' :
+                            n.source.toLowerCase().includes('associated press') ? 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800' :
+                            'bg-accent/10 text-accent border-accent/20'
+                          }`}>{n.source}</span>
+                        )}
                         {n?.url && n.url !== '' && (
                           <a href={n.url} target="_blank" rel="noopener noreferrer" className="text-xs font-sans text-accent hover:underline">Read more</a>
                         )}
