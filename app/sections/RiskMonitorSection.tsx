@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { callAIAgent } from '@/lib/aiAgent'
 import parseLLMJson from '@/lib/jsonParser'
-import { RiAlertLine, RiLightbulbLine, RiLoader4Line, RiShieldCheckLine, RiRefreshLine, RiArrowRightLine, RiFilterLine } from 'react-icons/ri'
+import { RiAlertLine, RiLightbulbLine, RiLoader4Line, RiShieldCheckLine, RiRefreshLine, RiArrowRightLine, RiFilterLine, RiLineChartLine, RiCalendarLine, RiUser3Line, RiShoppingBag2Line } from 'react-icons/ri'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
 
@@ -15,13 +15,40 @@ interface RiskMonitorProps {
   riskData: any
   loading: boolean
   onCompanyClick: (company: any) => void
+  portfolioCompanies: any[]
 }
 
-function SeverityBadge({ severity }: { severity: string }) {
-  const s = (severity ?? '').toLowerCase()
-  if (s.includes('high') || s.includes('critical')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800">{severity}</span>
-  if (s.includes('medium') || s.includes('moderate')) return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800">{severity}</span>
-  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800">{severity}</span>
+// ── Signal type badge ──
+function SignalTypeBadge({ signalType }: { signalType: string }) {
+  const st = (signalType ?? '').toLowerCase()
+  if (st === 'critical') return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800">Critical</span>
+  if (st === 'watch') return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800">Watch</span>
+  if (st === 'opportunity' || st === 'active') return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800">{signalType}</span>
+  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-800">{signalType ?? 'Unknown'}</span>
+}
+
+// ── Rating outlook badge ──
+function OutlookBadge({ outlook }: { outlook: string }) {
+  const o = (outlook ?? '').toLowerCase()
+  if (o === 'negative') return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800">{outlook}</span>
+  if (o === 'positive') return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800">{outlook}</span>
+  if (o === 'stable') return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 border border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800">{outlook}</span>
+  return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-800">{outlook ?? 'N/A'}</span>
+}
+
+// ── Leverage bar ──
+function LeverageIndicator({ ratio }: { ratio: number | null }) {
+  if (ratio == null) return <span className="text-xs font-sans text-muted-foreground">N/A</span>
+  const isHigh = ratio > 3.0
+  const pct = Math.min((ratio / 10) * 100, 100)
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex-1 h-1.5 bg-secondary rounded-full overflow-hidden max-w-[80px]">
+        <div className={`h-full rounded-full ${isHigh ? 'bg-red-500 dark:bg-red-400' : 'bg-emerald-500 dark:bg-emerald-400'}`} style={{ width: `${pct}%` }} />
+      </div>
+      <span className={`text-xs font-mono ${isHigh ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted-foreground'}`}>{ratio.toFixed(1)}x</span>
+    </div>
+  )
 }
 
 function parseAgentResponse(result: any) {
@@ -46,28 +73,50 @@ function parseAgentResponse(result: any) {
   return d
 }
 
-export default function RiskMonitorSection({ riskData, loading, onCompanyClick }: RiskMonitorProps) {
+export default function RiskMonitorSection({ riskData, loading, onCompanyClick, portfolioCompanies }: RiskMonitorProps) {
   const [deepData, setDeepData] = useState<any>(null)
   const [deepLoading, setDeepLoading] = useState(false)
-  const [typeFilter, setTypeFilter] = useState<'all' | 'risk' | 'opportunity'>('all')
+  const [typeFilter, setTypeFilter] = useState<'all' | 'critical' | 'watch' | 'negative_outlook' | 'high_leverage'>('all')
   const [sevFilter, setSevFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all')
 
-  const data = deepData ?? riskData
-  const signals = Array.isArray(data?.signals) ? data.signals : []
-  const risksFromManager = Array.isArray(data?.risk_alerts) ? data.risk_alerts : []
-  const sectorTrends = Array.isArray(data?.sector_trends) ? data.sector_trends : []
-  const riskCount = data?.risk_alerts_count ?? String(signals.filter((s: any) => (s?.type ?? '').toLowerCase() === 'risk').length || risksFromManager.length)
-  const oppCount = data?.opportunities_count ?? String(signals.filter((s: any) => (s?.type ?? '').toLowerCase() === 'opportunity').length)
+  const companies = Array.isArray(portfolioCompanies) ? portfolioCompanies : []
 
-  // Merge manager risk_alerts into signals format if no deep data
-  const allSignals = signals.length > 0 ? signals : risksFromManager.map((r: any) => ({
-    type: 'risk', severity: r?.severity, company: r?.company, description: r?.description, source: r?.source, recommended_action: r?.recommended_action, sector: '', confidence: '', timestamp: '', justification: ''
-  }))
+  // ── Derive risk companies from portfolio data ──
+  const riskCompanies = companies.filter(c => {
+    const st = (c?.signal_type ?? '').toLowerCase()
+    const outlook = (c?.rating_outlook ?? '').toLowerCase()
+    const leverage = c?.leverage_ratio ?? 0
+    return st === 'critical' || st === 'watch' || outlook === 'negative' || leverage > 3.0
+  })
 
-  const filtered = allSignals.filter((s: any) => {
-    const matchesType = typeFilter === 'all' || (s?.type ?? '').toLowerCase() === typeFilter
-    const matchesSev = sevFilter === 'all' || (s?.severity ?? '').toLowerCase().includes(sevFilter)
-    return matchesType && matchesSev
+  // ── Summary counts ──
+  const criticalCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical').length
+  const watchCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'watch').length
+  const negativeOutlookCount = companies.filter(c => (c?.rating_outlook ?? '').toLowerCase() === 'negative').length
+  const highLeverageCompanies = companies.filter(c => (c?.leverage_ratio ?? 0) > 3.0)
+  const walletAtRisk = riskCompanies.reduce((sum, c) => sum + (c?.wallet_estimate_gbp_m ?? 0), 0)
+
+  // ── Apply filters ──
+  const filtered = riskCompanies.filter(c => {
+    if (typeFilter === 'critical') return (c?.signal_type ?? '').toLowerCase() === 'critical'
+    if (typeFilter === 'watch') return (c?.signal_type ?? '').toLowerCase() === 'watch'
+    if (typeFilter === 'negative_outlook') return (c?.rating_outlook ?? '').toLowerCase() === 'negative'
+    if (typeFilter === 'high_leverage') return (c?.leverage_ratio ?? 0) > 3.0
+    return true
+  })
+
+  // ── AI-enriched risk data (merge on top) ──
+  const aiSignals = Array.isArray(deepData?.signals) ? deepData.signals : []
+  const aiAlerts = Array.isArray(deepData?.risk_alerts) ? deepData.risk_alerts : []
+  const sectorTrends = Array.isArray(deepData?.sector_trends) ? deepData.sector_trends : []
+
+  // Build AI risk map keyed by company name for merging
+  const aiRiskMap: Record<string, any[]> = {}
+  ;[...aiSignals, ...aiAlerts].forEach((s: any) => {
+    const name = (s?.company ?? '').toLowerCase()
+    if (!name) return
+    if (!aiRiskMap[name]) aiRiskMap[name] = []
+    aiRiskMap[name].push(s)
   })
 
   const hasAutoLoaded = useRef(false)
@@ -85,13 +134,8 @@ UPLOADED DATA FILES:
 4. rm_portfolio.pdf: rm_name, company_number, company_name
 5. client_products.pdf: company_number, company_name, product (Cash Management/FX Hedging/Trade Finance/Working Capital Loan)
 
-KNOWN RISKS:
-- GLENCORE LIMITED: status "dissolved" (2007-12-17), has DS01 dissolution filing, 1 product (Trade Finance), RM: David Walsh
-- MARKS AND SPENCER P.L.C.: status "converted-closed" (NF001553), has 3 products, RM: Sarah Chen
-- VODAFONE LIMITED: insolvency filing (CAP-SS) on 2025-04-28
-
 PORTFOLIO COMPANIES:
-BP P.L.C., SHELL PLC, TROTT CP LIMITED, BARCLAYS PLC, LLOYDS BANKING GROUP PLC, UNILEVER PLC, TESCO PLC, SAINSBURY BRIDGECO HOLDCO LIMITED, MARKS AND SPENCER P.L.C., VODAFONE LIMITED, BT GROUP PLC, ASTRAZENECA PLC, GSK PLC, DIAGEO PLC, ROLLS-ROYCE PLC, BAE SYSTEMS PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, GLENCORE LIMITED, DELIVEROO LIMITED, WISE PLC, FLUTTER ENTERTAINMENT UK LIMITED, COMPASS GROUP PLC, NATIONAL GRID PLC, SSE PLC, PRUDENTIAL PUBLIC LIMITED COMPANY, AVIVA PLC, RELX PLC, EXPERIAN LIMITED
+BP P.L.C., SHELL PLC, CENTRICA PLC, BAE SYSTEMS PLC, ROLLS-ROYCE HOLDINGS PLC, SMITHS GROUP PLC, UNILEVER PLC, RECKITT BENCKISER GROUP PLC, J SAINSBURY'S PLC, BURBERRY GROUP PLC, VODAFONE GROUP PLC, SAGE GROUP PLC, HALMA PLC, HSBC HOLDINGS PLC, LEGAL & GENERAL GROUP PLC, AVIVA PLC, 3I GROUP PLC, ASTRAZENECA PLC, GSK PLC, SMITH+NEPHEW PLC, SEGRO PLC, LAND SECURITIES GROUP PLC, TRITAX BIG BOX REIT PLC, NATIONAL GRID PLC, SEVERN TRENT PLC, SSE PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, NEXT PLC, MARKS & SPENCER GROUP PLC
 
 For each signal provide: type (risk/opportunity), severity, company (EXACT name), sector, description, source (which PDF file), confidence, justification, recommended_action, timestamp.
 
@@ -106,13 +150,14 @@ Return ONLY companies from the list above.`,
     setDeepLoading(false)
   }
 
-  // Auto-load risk data from the sub-agent if no manager data available
+  // Auto-load risk data from the sub-agent if no data available
   useEffect(() => {
-    if (!hasAutoLoaded.current && !loading && allSignals.length === 0 && !deepLoading) {
+    if (!hasAutoLoaded.current && !loading && riskCompanies.length > 0 && !deepLoading) {
       hasAutoLoaded.current = true
-      handleDeepAnalysis()
+      // Only auto-trigger if we want AI enrichment
+      // handleDeepAnalysis()
     }
-  }, [loading, allSignals.length, deepLoading])
+  }, [loading, riskCompanies.length, deepLoading])
 
   if (loading) return (
     <div className="space-y-4">
@@ -126,85 +171,233 @@ Return ONLY companies from the list above.`,
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-serif text-base font-medium">Risk & Opportunity Monitor</h2>
-          <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Analyzing knowledge base for risk signals...' : 'Real-time signals across your portfolio'}</p>
+          <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Analyzing knowledge base for risk signals...' : 'Portfolio risk signals, credit outlook, and leverage monitoring'}</p>
         </div>
         <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10">
           {deepLoading ? <><RiLoader4Line className="w-4 h-4 mr-2 animate-spin" />Analyzing...</> : <><RiRefreshLine className="w-4 h-4 mr-2" />Deep Analysis</>}
         </Button>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* ── Risk Summary Section ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         <Card className="bg-card border-border">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-lg bg-red-100 dark:bg-red-900/20 flex items-center justify-center"><RiAlertLine className="w-6 h-6 text-red-600 dark:text-red-400" /></div>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-900/20 flex items-center justify-center flex-shrink-0">
+              <RiAlertLine className="w-5 h-5 text-red-600 dark:text-red-400" />
+            </div>
             <div>
-              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Risk Alerts</span>
-              <p className="font-serif text-lg font-medium text-foreground">{riskCount}</p>
+              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Critical</span>
+              <p className="font-serif text-lg font-medium text-foreground">{criticalCount}</p>
             </div>
           </CardContent>
         </Card>
         <Card className="bg-card border-border">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-lg bg-emerald-100 dark:bg-emerald-900/20 flex items-center justify-center"><RiLightbulbLine className="w-6 h-6 text-emerald-600 dark:text-emerald-400" /></div>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center flex-shrink-0">
+              <RiShieldCheckLine className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            </div>
             <div>
-              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Opportunities</span>
-              <p className="font-serif text-lg font-medium text-foreground">{oppCount}</p>
+              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Watch</span>
+              <p className="font-serif text-lg font-medium text-foreground">{watchCount}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-card border-border">
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-900/20 flex items-center justify-center flex-shrink-0">
+              <RiLineChartLine className="w-5 h-5 text-red-600 dark:text-red-400" />
+            </div>
+            <div>
+              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Neg. Outlook</span>
+              <p className="font-serif text-lg font-medium text-foreground">{negativeOutlookCount}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-card border-border">
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center flex-shrink-0">
+              <RiLineChartLine className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div>
+              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Leverage &gt;3x</span>
+              <p className="font-serif text-lg font-medium text-foreground">{highLeverageCompanies.length}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-card border-border sm:col-span-3 lg:col-span-1">
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-rose-100 dark:bg-rose-900/20 flex items-center justify-center flex-shrink-0">
+              <RiShoppingBag2Line className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+            </div>
+            <div>
+              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Wallet at Risk</span>
+              <p className="font-serif text-lg font-medium text-foreground">{walletAtRisk}M</p>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Filters */}
+      {/* ── Filters ── */}
       <Card className="bg-card border-border">
         <CardContent className="p-4">
           <div className="flex flex-wrap items-center gap-2">
             <RiFilterLine className="w-4 h-4 text-muted-foreground" />
-            <span className="text-xs font-sans text-muted-foreground mr-2">Type:</span>
-            {(['all', 'risk', 'opportunity'] as const).map(t => (
-              <Button key={t} variant={typeFilter === t ? 'default' : 'outline'} size="sm" onClick={() => setTypeFilter(t)} className="font-sans text-xs capitalize">{t}</Button>
-            ))}
-            <span className="text-xs font-sans text-muted-foreground ml-4 mr-2">Severity:</span>
-            {(['all', 'high', 'medium', 'low'] as const).map(s => (
-              <Button key={s} variant={sevFilter === s ? 'default' : 'outline'} size="sm" onClick={() => setSevFilter(s)} className="font-sans text-xs capitalize">{s}</Button>
+            <span className="text-xs font-sans text-muted-foreground mr-2">Filter:</span>
+            {([
+              { key: 'all', label: 'All Risks' },
+              { key: 'critical', label: 'Critical' },
+              { key: 'watch', label: 'Watch' },
+              { key: 'negative_outlook', label: 'Neg. Outlook' },
+              { key: 'high_leverage', label: 'High Leverage' },
+            ] as const).map(t => (
+              <Button key={t.key} variant={typeFilter === t.key ? 'default' : 'outline'} size="sm" onClick={() => setTypeFilter(t.key)} className="font-sans text-xs">{t.label}</Button>
             ))}
           </div>
         </CardContent>
       </Card>
 
-      {/* Signals Feed */}
+      {/* ── Risk Company Cards ── */}
       <div>
         {filtered.length === 0 && (
           <div className="text-center py-12">
             <RiShieldCheckLine className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground font-sans">{deepLoading ? 'Analyzing knowledge base for risk signals and opportunities...' : 'No signals match current filters. Adjust filters or run Deep Analysis.'}</p>
+            <p className="text-sm text-muted-foreground font-sans">{deepLoading ? 'Analyzing knowledge base for risk signals...' : 'No companies match current filters.'}</p>
           </div>
         )}
-        <div className="space-y-3 pr-2">
-          {filtered.map((s: any, i: number) => {
-            const isRisk = (s?.type ?? '').toLowerCase() === 'risk'
+        <div className="space-y-4 pr-2">
+          {filtered.map((c: any) => {
+            const st = (c?.signal_type ?? '').toLowerCase()
+            const isCritical = st === 'critical'
+            const isWatch = st === 'watch'
+            const isNegOutlook = (c?.rating_outlook ?? '').toLowerCase() === 'negative'
+            const isHighLev = (c?.leverage_ratio ?? 0) > 3.0
+            const borderColor = isCritical ? 'border-l-red-500 dark:border-l-red-700' : isNegOutlook ? 'border-l-red-400 dark:border-l-red-800' : isWatch ? 'border-l-amber-400 dark:border-l-amber-700' : 'border-l-amber-300 dark:border-l-amber-800'
+            const risks = Array.isArray(c?.risks) ? c.risks : []
+            const contacts = Array.isArray(c?.key_contacts) ? c.key_contacts : []
+            const products = Array.isArray(c?.existing_products_likely) ? c.existing_products_likely : []
+            const aiInsights = aiRiskMap[(c?.name ?? '').toLowerCase()] ?? []
+
             return (
-              <Card key={i} className={`bg-card border-border ${isRisk ? 'border-l-2 border-l-red-400 dark:border-l-red-800' : 'border-l-2 border-l-emerald-400 dark:border-l-emerald-800'}`}>
+              <Card key={c?.id ?? c?.name} className={`bg-card border-border border-l-[3px] ${borderColor}`}>
                 <CardContent className="p-5">
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      {isRisk ? <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400" /> : <RiLightbulbLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-                      <Badge variant="outline" className={`text-xs font-sans ${isRisk ? 'text-red-600 border-red-300 dark:text-red-400 dark:border-red-800' : 'text-emerald-600 border-emerald-300 dark:text-emerald-400 dark:border-emerald-800'}`}>{s?.type ?? 'Signal'}</Badge>
-                      <SeverityBadge severity={s?.severity ?? 'Unknown'} />
+                  {/* Row 1: Company identity + Signal */}
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-3">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-serif font-medium text-sm text-foreground">{c?.name ?? 'Unknown Company'}</h3>
+                        {c?.ticker && <span className="text-xs font-mono text-muted-foreground">{c.ticker}</span>}
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant="outline" className="text-xs font-sans">{c?.sector ?? ''}</Badge>
+                        {c?.sub_sector && <span className="text-xs font-sans text-muted-foreground">{c.sub_sector}</span>}
+                      </div>
                     </div>
-                    {s?.timestamp && <span className="text-xs font-sans text-muted-foreground">{s.timestamp}</span>}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {c?.signal && <Badge variant="outline" className="text-xs font-sans">{c.signal}</Badge>}
+                      <SignalTypeBadge signalType={c?.signal_type ?? ''} />
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <h3 className="font-serif font-medium text-sm text-foreground">{s?.company ?? 'Unknown Company'}</h3>
-                    {s?.sector && <Badge variant="outline" className="text-xs font-sans">{s.sector}</Badge>}
+
+                  {/* Row 2: Credit Ratings + Outlook + Leverage */}
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-3 p-3 rounded-lg bg-secondary/30 border border-border">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-sans text-muted-foreground">S&P:</span>
+                      <span className="text-xs font-sans font-medium text-foreground">{c?.sp_rating ?? 'NR'}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-sans text-muted-foreground">Moody&apos;s:</span>
+                      <span className="text-xs font-sans font-medium text-foreground">{c?.moodys_rating ?? 'NR'}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-sans text-muted-foreground">Fitch:</span>
+                      <span className="text-xs font-sans font-medium text-foreground">{c?.fitch_rating ?? 'NR'}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-sans text-muted-foreground">Outlook:</span>
+                      <OutlookBadge outlook={c?.rating_outlook ?? ''} />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-sans text-muted-foreground">Leverage:</span>
+                      <LeverageIndicator ratio={c?.leverage_ratio ?? null} />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-sans text-muted-foreground">Wallet:</span>
+                      <span className="text-xs font-mono font-medium text-foreground">{c?.wallet_estimate_gbp_m ?? 0}M</span>
+                    </div>
                   </div>
-                  <p className="text-sm font-sans text-muted-foreground">{s?.description ?? ''}</p>
-                  {s?.justification && <p className="text-xs font-sans text-muted-foreground mt-1 italic">{s.justification}</p>}
-                  {s?.source && <p className="text-xs font-sans text-muted-foreground mt-1">Source: {s.source}</p>}
-                  {s?.confidence && <Badge variant="outline" className="text-xs font-sans mt-2">Confidence: {s.confidence}</Badge>}
-                  <div className="flex items-center justify-between mt-3">
-                    {s?.recommended_action && <p className="text-xs font-sans text-accent flex-1">{s.recommended_action}</p>}
-                    <Button variant="ghost" size="sm" className="font-sans text-xs text-accent ml-2" onClick={() => onCompanyClick({ company_name: s?.company, sector: s?.sector })}>
+
+                  {/* Row 3: Risks list */}
+                  {risks.length > 0 && (
+                    <div className="mb-3">
+                      <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Risks</span>
+                      <div className="mt-1 space-y-1">
+                        {risks.map((r: string, j: number) => (
+                          <div key={j} className="flex items-start gap-2">
+                            <RiAlertLine className="w-3.5 h-3.5 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
+                            <span className="text-xs font-sans text-muted-foreground">{r}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Row 4: AI-enriched insights (if available) */}
+                  {aiInsights.length > 0 && (
+                    <div className="mb-3 p-2.5 rounded-lg bg-accent/5 border border-accent/20">
+                      <span className="text-xs font-sans text-accent uppercase tracking-wide">AI Analysis</span>
+                      <div className="mt-1 space-y-1.5">
+                        {aiInsights.map((ai: any, j: number) => (
+                          <div key={j} className="text-xs font-sans">
+                            <p className="text-foreground">{ai?.description ?? ''}</p>
+                            {ai?.recommended_action && <p className="text-accent mt-0.5">{ai.recommended_action}</p>}
+                            {ai?.source && <span className="text-muted-foreground">Source: {ai.source}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Row 5: Products at risk + Contacts + Review date */}
+                  <div className="flex flex-col sm:flex-row gap-4 text-xs font-sans">
+                    {products.length > 0 && (
+                      <div className="flex-1 min-w-0">
+                        <span className="text-muted-foreground uppercase tracking-wide flex items-center gap-1 mb-1">
+                          <RiShoppingBag2Line className="w-3 h-3" />Products at Risk
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {products.slice(0, 4).map((p: string, j: number) => (
+                            <span key={j} className="inline-flex px-1.5 py-0.5 rounded bg-secondary/50 text-muted-foreground border border-border">{p}</span>
+                          ))}
+                          {products.length > 4 && <span className="inline-flex px-1.5 py-0.5 rounded bg-secondary/50 text-muted-foreground border border-border">+{products.length - 4}</span>}
+                        </div>
+                      </div>
+                    )}
+                    {contacts.length > 0 && (
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground uppercase tracking-wide flex items-center gap-1 mb-1">
+                          <RiUser3Line className="w-3 h-3" />Key Contacts
+                        </span>
+                        <div className="space-y-0.5">
+                          {contacts.slice(0, 2).map((ct: any, j: number) => (
+                            <p key={j} className="text-foreground">{ct?.name ?? ''} <span className="text-muted-foreground">({ct?.role ?? ''})</span></p>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {c?.annual_review_due && (
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground uppercase tracking-wide flex items-center gap-1 mb-1">
+                          <RiCalendarLine className="w-3 h-3" />Annual Review
+                        </span>
+                        <p className="text-foreground">{c.annual_review_due}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Footer: RM notes + Investigate */}
+                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
+                    {c?.rm_notes && <p className="text-xs font-sans text-muted-foreground italic flex-1 mr-2 line-clamp-2">{c.rm_notes}</p>}
+                    <Button variant="ghost" size="sm" className="font-sans text-xs text-accent flex-shrink-0" onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}>
                       <RiArrowRightLine className="w-3 h-3 mr-1" />Investigate
                     </Button>
                   </div>
@@ -215,7 +408,7 @@ Return ONLY companies from the list above.`,
         </div>
       </div>
 
-      {/* Sector Trends */}
+      {/* ── Sector Trends (from AI analysis) ── */}
       {sectorTrends.length > 0 && (
         <Card className="bg-card border-border">
           <CardHeader className="pb-3">
@@ -230,6 +423,37 @@ Return ONLY companies from the list above.`,
                     <Badge variant="outline" className="text-xs font-sans">{st?.trend ?? ''}</Badge>
                   </div>
                   <p className="text-xs font-sans text-muted-foreground">{st?.details ?? st?.impact ?? ''}</p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ── High Leverage Watch List ── */}
+      {highLeverageCompanies.length > 0 && typeFilter === 'all' && (
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-3">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiLineChartLine className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              High Leverage Watch List (&gt;3.0x)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-6 pb-6">
+            <div className="space-y-2">
+              {highLeverageCompanies.map((c: any) => (
+                <div key={c?.id ?? c?.name} className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-secondary/20">
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-sans font-medium text-foreground">{c?.name ?? ''}</span>
+                    <Badge variant="outline" className="text-xs font-sans">{c?.sector ?? ''}</Badge>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <LeverageIndicator ratio={c?.leverage_ratio ?? null} />
+                    <span className="text-xs font-sans text-muted-foreground">{c?.sp_rating ?? 'NR'}</span>
+                    <Button variant="ghost" size="sm" className="font-sans text-xs text-accent" onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}>
+                      <RiArrowRightLine className="w-3 h-3" />
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
