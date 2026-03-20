@@ -220,6 +220,27 @@ Return ONLY companies from the list above.`,
         </Button>
       </div>
 
+      {/* AI Sector Gaps (from deep analysis) - shown first */}
+      {sectorGaps.length > 0 && (
+        <div>
+          <h3 className="font-serif text-sm font-medium mb-3 text-foreground">AI-Identified Sector Gaps</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {sectorGaps.map((sg: any, i: number) => (
+              <Card key={i} className="bg-card border-border">
+                <CardContent className="p-4">
+                  <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Sector Gap</span>
+                  <h4 className="font-serif font-medium text-sm text-foreground mt-1">{sg?.sector ?? 'Unknown'}</h4>
+                  <div className="flex items-center justify-between mt-2 text-xs font-sans">
+                    <span className="text-muted-foreground">{sg?.uncovered_count ?? '0'} uncovered</span>
+                    <span className="text-accent font-mono">{sg?.total_estimated_opportunity ?? '--'}</span>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Summary Stats Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card className="bg-card border-border">
@@ -256,27 +277,6 @@ Return ONLY companies from the list above.`,
           </CardContent>
         </Card>
       </div>
-
-      {/* AI Sector Gaps (from deep analysis) */}
-      {sectorGaps.length > 0 && (
-        <div>
-          <h3 className="font-serif text-sm font-medium mb-3 text-foreground">AI-Identified Sector Gaps</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {sectorGaps.map((sg: any, i: number) => (
-              <Card key={i} className="bg-card border-border">
-                <CardContent className="p-4">
-                  <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Sector Gap</span>
-                  <h4 className="font-serif font-medium text-sm text-foreground mt-1">{sg?.sector ?? 'Unknown'}</h4>
-                  <div className="flex items-center justify-between mt-2 text-xs font-sans">
-                    <span className="text-muted-foreground">{sg?.uncovered_count ?? '0'} uncovered</span>
-                    <span className="text-accent font-mono">{sg?.total_estimated_opportunity ?? '--'}</span>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Filters */}
       <Card className="bg-card border-border">
@@ -351,6 +351,20 @@ Return ONLY companies from the list above.`,
                     </div>
                   </div>
 
+                  {/* AI Insight (from deep analysis) - shown first */}
+                  {aiInsight && (
+                    <div className="mb-3 p-3 rounded-lg bg-accent/5 border border-accent/20">
+                      <div className="flex items-center gap-1.5 mb-1.5">
+                        <RiBarChartBoxLine className="w-3.5 h-3.5 text-accent" />
+                        <span className="text-xs font-sans text-accent uppercase tracking-wide">AI Deep Analysis</span>
+                        {aiInsight?.confidence && <ConfidenceBadge level={aiInsight.confidence} />}
+                      </div>
+                      {aiInsight?.rationale && <p className="text-sm font-sans text-foreground">{aiInsight.rationale}</p>}
+                      {aiInsight?.suggested_approach && <p className="text-xs font-sans text-accent mt-1.5">Approach: {aiInsight.suggested_approach}</p>}
+                      {aiInsight?.estimated_wallet && <p className="text-xs font-sans text-muted-foreground mt-1">AI Wallet Est: {aiInsight.estimated_wallet}</p>}
+                    </div>
+                  )}
+
                   {/* Row 2: Signal label + Wallet + Cross-sell gap */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
                     <div>
@@ -411,20 +425,6 @@ Return ONLY companies from the list above.`,
                       <div className="mt-2">
                         <ConfidenceBar pct={topOpp?.confidence_pct ?? 0} />
                       </div>
-                    </div>
-                  )}
-
-                  {/* AI Insight (merged from deep analysis) */}
-                  {aiInsight && (
-                    <div className="mb-3 p-3 rounded-lg bg-accent/5 border border-accent/20">
-                      <div className="flex items-center gap-1.5 mb-1.5">
-                        <RiBarChartBoxLine className="w-3.5 h-3.5 text-accent" />
-                        <span className="text-xs font-sans text-accent uppercase tracking-wide">AI Deep Analysis</span>
-                        {aiInsight?.confidence && <ConfidenceBadge level={aiInsight.confidence} />}
-                      </div>
-                      {aiInsight?.rationale && <p className="text-sm font-sans text-foreground">{aiInsight.rationale}</p>}
-                      {aiInsight?.suggested_approach && <p className="text-xs font-sans text-accent mt-1.5">Approach: {aiInsight.suggested_approach}</p>}
-                      {aiInsight?.estimated_wallet && <p className="text-xs font-sans text-muted-foreground mt-1">AI Wallet Est: {aiInsight.estimated_wallet}</p>}
                     </div>
                   )}
 

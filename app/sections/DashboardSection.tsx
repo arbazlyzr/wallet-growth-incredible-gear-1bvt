@@ -309,6 +309,92 @@ export default function DashboardSection({
         </Card>
       )}
 
+      {/* ═══ AI-Generated Insights (shown first) ═══ */}
+      {(aiTopOps.length > 0 || aiRisks.length > 0 || aiProspects.length > 0) && (
+        <Card className="bg-card border-border border-l-4 border-l-accent">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiLightbulbLine className="w-4 h-4 text-accent" />
+              AI-Generated Insights
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 pb-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {/* AI Top Opportunities */}
+              {aiTopOps.length > 0 && (
+                <div>
+                  <h4 className="text-[10px] font-sans text-accent uppercase tracking-wider font-medium mb-2">AI-Identified Opportunities</h4>
+                  <div className="space-y-2">
+                    {aiTopOps.slice(0, 4).map((op: any, i: number) => (
+                      <div
+                        key={i}
+                        className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:bg-secondary/40 cursor-pointer transition-colors"
+                        onClick={() => onCompanyClick({ company_name: op?.company_name, sector: op?.sector })}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-sans font-medium text-foreground">{op?.company_name ?? 'Unknown'}</span>
+                          <span className="text-[10px] font-mono text-accent">{op?.estimated_wallet ?? ''}</span>
+                        </div>
+                        <p className="text-xs font-sans text-muted-foreground">{op?.recommended_action ?? op?.justification ?? ''}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* AI Risk Alerts */}
+              {aiRisks.length > 0 && (
+                <div>
+                  <h4 className="text-[10px] font-sans text-red-600 dark:text-red-400 uppercase tracking-wider font-medium mb-2">AI Risk Alerts</h4>
+                  <div className="space-y-2">
+                    {aiRisks.slice(0, 3).map((risk: any, i: number) => (
+                      <div
+                        key={i}
+                        className="p-2.5 rounded-lg bg-red-50/50 dark:bg-red-900/10 border border-red-200/50 dark:border-red-900/30 hover:bg-red-50 dark:hover:bg-red-900/20 cursor-pointer transition-colors"
+                        onClick={() => onCompanyClick({ company_name: risk?.company, sector: '' })}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-sans font-medium text-foreground">{risk?.company ?? 'Unknown'}</span>
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans ${getSignalTypeStyle(risk?.severity ?? '')}`}>
+                            {risk?.severity ?? ''}
+                          </span>
+                        </div>
+                        <p className="text-xs font-sans text-muted-foreground">{risk?.description ?? ''}</p>
+                        {risk?.recommended_action && (
+                          <p className="text-xs font-sans text-accent mt-1">{risk.recommended_action}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* AI Prospects */}
+              {aiProspects.length > 0 && (
+                <div>
+                  <h4 className="text-[10px] font-sans text-blue-600 dark:text-blue-400 uppercase tracking-wider font-medium mb-2">Growth Prospects</h4>
+                  <div className="space-y-2">
+                    {aiProspects.slice(0, 3).map((p: any, i: number) => (
+                      <div
+                        key={i}
+                        className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:bg-secondary/40 cursor-pointer transition-colors"
+                        onClick={() => onCompanyClick({ company_name: p?.company_name, sector: p?.sector })}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-xs font-sans font-medium text-foreground">{p?.company_name ?? 'Unknown'}</span>
+                          <span className="text-[10px] font-mono text-accent">{p?.estimated_wallet ?? ''}</span>
+                        </div>
+                        <p className="text-xs font-sans text-muted-foreground">{p?.rationale ?? p?.suggested_approach ?? ''}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* ═══ KPI Summary Row ═══ */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
         <KPICard
@@ -628,8 +714,8 @@ export default function DashboardSection({
         </Card>
       </div>
 
-      {/* ═══ Risk Monitor + AI Insights ═══ */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      {/* ═══ Risk Monitor ═══ */}
+      <div className="grid grid-cols-1 gap-6">
 
         {/* ── Risk Monitor Preview ── */}
         <Card className="bg-card border-border">
@@ -726,100 +812,6 @@ export default function DashboardSection({
           </CardContent>
         </Card>
 
-        {/* ── AI Insights Panel ── */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiLightbulbLine className="w-4 h-4 text-accent" />
-              AI-Generated Insights
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <ScrollArea className="h-[280px]">
-              <div className="space-y-4 pr-2">
-                {/* AI Top Opportunities */}
-                {aiTopOps.length > 0 && (
-                  <div>
-                    <h4 className="text-[10px] font-sans text-accent uppercase tracking-wider font-medium mb-2">AI-Identified Opportunities</h4>
-                    <div className="space-y-2">
-                      {aiTopOps.slice(0, 4).map((op: any, i: number) => (
-                        <div
-                          key={i}
-                          className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:bg-secondary/40 cursor-pointer transition-colors"
-                          onClick={() => onCompanyClick({ company_name: op?.company_name, sector: op?.sector })}
-                        >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-sans font-medium text-foreground">{op?.company_name ?? 'Unknown'}</span>
-                            <span className="text-[10px] font-mono text-accent">{op?.estimated_wallet ?? ''}</span>
-                          </div>
-                          <p className="text-xs font-sans text-muted-foreground">{op?.recommended_action ?? op?.justification ?? ''}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* AI Risk Alerts */}
-                {aiRisks.length > 0 && (
-                  <div>
-                    <h4 className="text-[10px] font-sans text-red-600 dark:text-red-400 uppercase tracking-wider font-medium mb-2">AI Risk Alerts</h4>
-                    <div className="space-y-2">
-                      {aiRisks.slice(0, 3).map((risk: any, i: number) => (
-                        <div
-                          key={i}
-                          className="p-2.5 rounded-lg bg-red-50/50 dark:bg-red-900/10 border border-red-200/50 dark:border-red-900/30 hover:bg-red-50 dark:hover:bg-red-900/20 cursor-pointer transition-colors"
-                          onClick={() => onCompanyClick({ company_name: risk?.company, sector: '' })}
-                        >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-sans font-medium text-foreground">{risk?.company ?? 'Unknown'}</span>
-                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans ${getSignalTypeStyle(risk?.severity ?? '')}`}>
-                              {risk?.severity ?? ''}
-                            </span>
-                          </div>
-                          <p className="text-xs font-sans text-muted-foreground">{risk?.description ?? ''}</p>
-                          {risk?.recommended_action && (
-                            <p className="text-xs font-sans text-accent mt-1">{risk.recommended_action}</p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* AI Prospects */}
-                {aiProspects.length > 0 && (
-                  <div>
-                    <h4 className="text-[10px] font-sans text-blue-600 dark:text-blue-400 uppercase tracking-wider font-medium mb-2">Growth Prospects</h4>
-                    <div className="space-y-2">
-                      {aiProspects.slice(0, 3).map((p: any, i: number) => (
-                        <div
-                          key={i}
-                          className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:bg-secondary/40 cursor-pointer transition-colors"
-                          onClick={() => onCompanyClick({ company_name: p?.company_name, sector: p?.sector })}
-                        >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-sans font-medium text-foreground">{p?.company_name ?? 'Unknown'}</span>
-                            <span className="text-[10px] font-mono text-accent">{p?.estimated_wallet ?? ''}</span>
-                          </div>
-                          <p className="text-xs font-sans text-muted-foreground">{p?.rationale ?? p?.suggested_approach ?? ''}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Fallback if no AI data */}
-                {aiTopOps.length === 0 && aiRisks.length === 0 && aiProspects.length === 0 && !execSummary && (
-                  <div className="text-center py-6">
-                    <RiLightbulbLine className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
-                    <p className="text-sm font-sans text-muted-foreground mb-1">AI insights loading...</p>
-                    <p className="text-xs font-sans text-muted-foreground">Click &quot;Analyze&quot; to generate AI-powered portfolio insights from the knowledge base.</p>
-                  </div>
-                )}
-              </div>
-            </ScrollArea>
-          </CardContent>
-        </Card>
       </div>
 
       {/* Agent Result Modal */}

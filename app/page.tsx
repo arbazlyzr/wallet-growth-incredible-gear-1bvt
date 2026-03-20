@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useCallback, useEffect, useRef } from 'react'
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
@@ -389,11 +389,19 @@ export default function Page() {
   const [chatMessages, setChatMessages] = useState<ChatMsg[]>([])
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
-  const [useWebSearch, setUseWebSearch] = useState(false)
+  const [useWebSearch, setUseWebSearch] = useState(true)
   const chatScrollRef = useRef<HTMLDivElement>(null)
 
   const effectiveData = dashboardData
   const hasAutoLoaded = useRef(false)
+
+  // Time-based greeting for RM
+  const greeting = useMemo(() => {
+    const hour = new Date().getHours()
+    if (hour < 12) return `Good morning, ${RM_NAME}`
+    if (hour < 17) return `Good afternoon, ${RM_NAME}`
+    return `Good evening, ${RM_NAME}`
+  }, [])
 
   // Auto-scroll chat
   useEffect(() => {
@@ -676,7 +684,7 @@ Generate dashboard insights with:
               <div>
                 <h2 className="font-serif text-sm font-medium text-foreground">{currentPageLabel}</h2>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-sans text-muted-foreground">{`${ACTIVE_CLIENTS.length} Active | ${PROSPECT_CLIENTS.length} Prospects | ${RM_SECTORS.length} Sectors`}</span>
+                  <span className="text-xs font-sans text-muted-foreground">{greeting}</span>
                   {lastRefresh && <span className="text-xs font-sans text-muted-foreground">| {lastRefresh}</span>}
                 </div>
               </div>

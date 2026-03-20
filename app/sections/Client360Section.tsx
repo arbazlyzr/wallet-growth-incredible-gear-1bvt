@@ -157,7 +157,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
   const [input, setInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
   const [activeTab, setActiveTab] = useState<string>('overview')
-  const [useWebSearch, setUseWebSearch] = useState(false)
+  const [useWebSearch, setUseWebSearch] = useState(true)
   const scrollRef = useRef<HTMLDivElement>(null)
   const prevCompanyRef = useRef<string>('')
 
@@ -402,6 +402,90 @@ export default function Client360Section({ company, allData, rmAssignments, clie
           </div>
         </div>
 
+        {/* ── AI Deep Dive: Overview (shown first) ── */}
+        {(() => {
+          const overviewDeep = deepDiveData['overview']
+          const overviewLoading = deepDiveLoading['overview']
+          return (
+            <>
+              {overviewLoading && (
+                <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
+                  <div className="flex items-center gap-3 text-accent">
+                    <RiLoader4Line className="w-5 h-5 animate-spin" />
+                    <div>
+                      <p className="text-sm font-sans font-medium">AI Agent searching KB for company overview...</p>
+                      <p className="text-xs font-sans text-muted-foreground mt-0.5">Extracting comprehensive overview for {companyName}</p>
+                    </div>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    <div className="animate-pulse bg-muted rounded-lg h-4 w-full" />
+                    <div className="animate-pulse bg-muted rounded-lg h-4 w-3/4" />
+                    <div className="animate-pulse bg-muted rounded-lg h-4 w-5/6" />
+                  </div>
+                </div>
+              )}
+              {overviewDeep && (
+                <>
+                  {overviewDeep.answer && (
+                    <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
+                      <div className="flex items-start gap-2 mb-2">
+                        <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">AI Deep Dive - Overview</span>
+                      </div>
+                      <div className="text-sm font-sans text-foreground leading-relaxed">
+                        {renderMarkdown(overviewDeep.answer)}
+                      </div>
+                    </div>
+                  )}
+                  {Array.isArray(overviewDeep.data_points) && overviewDeep.data_points.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <RiFileListLine className="w-3.5 h-3.5" /> AI Data Points ({overviewDeep.data_points.length})
+                      </h4>
+                      <div className="space-y-1.5">
+                        {overviewDeep.data_points.map((dp: any, i: number) => (
+                          <div key={i} className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-secondary/20">
+                            <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-mono text-accent font-medium">{dp?.value ?? ''}</span>
+                              {dp?.source && <span className="text-[10px] font-sans text-muted-foreground px-1.5 py-0.5 rounded bg-secondary border border-border">{dp.source}</span>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {Array.isArray(overviewDeep.recommendations) && overviewDeep.recommendations.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">AI Recommendations</h4>
+                      <div className="space-y-2">
+                        {overviewDeep.recommendations.map((rec: any, i: number) => (
+                          <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20">
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-sans font-medium text-foreground">{rec?.action ?? ''}</span>
+                              {rec?.priority && (
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${(rec.priority ?? '').toLowerCase() === 'high' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' : (rec.priority ?? '').toLowerCase() === 'medium' ? 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' : 'bg-secondary text-muted-foreground border border-border'}`}>{rec.priority}</span>
+                              )}
+                            </div>
+                            {rec?.rationale && <p className="text-xs font-sans text-muted-foreground mt-1">{rec.rationale}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+              {!overviewDeep && !overviewLoading && companyName !== 'Select a Company' && (
+                <div className="text-center pt-2">
+                  <Button onClick={() => loadDeepDive('overview')} variant="outline" className="font-sans text-sm border-accent text-accent">
+                    <RiRefreshLine className="w-4 h-4 mr-2" />Search Knowledge Base for Overview
+                  </Button>
+                </div>
+              )}
+            </>
+          )
+        })()}
+
         {/* Financial Metrics Grid */}
         {pc && (
           <div>
@@ -588,90 +672,6 @@ export default function Client360Section({ company, allData, rmAssignments, clie
           </div>
         )}
 
-        {/* ── AI Deep Dive: Overview ── */}
-        {(() => {
-          const overviewDeep = deepDiveData['overview']
-          const overviewLoading = deepDiveLoading['overview']
-          return (
-            <>
-              {overviewLoading && (
-                <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
-                  <div className="flex items-center gap-3 text-accent">
-                    <RiLoader4Line className="w-5 h-5 animate-spin" />
-                    <div>
-                      <p className="text-sm font-sans font-medium">AI Agent searching KB for company overview...</p>
-                      <p className="text-xs font-sans text-muted-foreground mt-0.5">Extracting comprehensive overview for {companyName}</p>
-                    </div>
-                  </div>
-                  <div className="mt-3 space-y-2">
-                    <div className="animate-pulse bg-muted rounded-lg h-4 w-full" />
-                    <div className="animate-pulse bg-muted rounded-lg h-4 w-3/4" />
-                    <div className="animate-pulse bg-muted rounded-lg h-4 w-5/6" />
-                  </div>
-                </div>
-              )}
-              {overviewDeep && (
-                <>
-                  {overviewDeep.answer && (
-                    <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
-                      <div className="flex items-start gap-2 mb-2">
-                        <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">AI Deep Dive - Overview</span>
-                      </div>
-                      <div className="text-sm font-sans text-foreground leading-relaxed">
-                        {renderMarkdown(overviewDeep.answer)}
-                      </div>
-                    </div>
-                  )}
-                  {Array.isArray(overviewDeep.data_points) && overviewDeep.data_points.length > 0 && (
-                    <div>
-                      <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                        <RiFileListLine className="w-3.5 h-3.5" /> AI Data Points ({overviewDeep.data_points.length})
-                      </h4>
-                      <div className="space-y-1.5">
-                        {overviewDeep.data_points.map((dp: any, i: number) => (
-                          <div key={i} className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-secondary/20">
-                            <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-mono text-accent font-medium">{dp?.value ?? ''}</span>
-                              {dp?.source && <span className="text-[10px] font-sans text-muted-foreground px-1.5 py-0.5 rounded bg-secondary border border-border">{dp.source}</span>}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {Array.isArray(overviewDeep.recommendations) && overviewDeep.recommendations.length > 0 && (
-                    <div>
-                      <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">AI Recommendations</h4>
-                      <div className="space-y-2">
-                        {overviewDeep.recommendations.map((rec: any, i: number) => (
-                          <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20">
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm font-sans font-medium text-foreground">{rec?.action ?? ''}</span>
-                              {rec?.priority && (
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${(rec.priority ?? '').toLowerCase() === 'high' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' : (rec.priority ?? '').toLowerCase() === 'medium' ? 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' : 'bg-secondary text-muted-foreground border border-border'}`}>{rec.priority}</span>
-                              )}
-                            </div>
-                            {rec?.rationale && <p className="text-xs font-sans text-muted-foreground mt-1">{rec.rationale}</p>}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-              {!overviewDeep && !overviewLoading && companyName !== 'Select a Company' && (
-                <div className="text-center pt-2">
-                  <Button onClick={() => loadDeepDive('overview')} variant="outline" className="font-sans text-sm border-accent text-accent">
-                    <RiRefreshLine className="w-4 h-4 mr-2" />Search Knowledge Base for Overview
-                  </Button>
-                </div>
-              )}
-            </>
-          )
-        })()}
-
         {/* No data fallback */}
         {!companyData.hasData && !pc && !deepDiveData['overview'] && (
           <div className="p-4 rounded-lg border border-border bg-secondary/20 text-center">
@@ -699,6 +699,90 @@ export default function Client360Section({ company, allData, rmAssignments, clie
 
     return (
       <div className="p-5 space-y-5">
+        {/* ── AI Deep Dive: Opportunities (shown first) ── */}
+        {(() => {
+          const oppsDeep = deepDiveData['opportunities']
+          const oppsLoading = deepDiveLoading['opportunities']
+          return (
+            <>
+              {oppsLoading && (
+                <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
+                  <div className="flex items-center gap-3 text-accent">
+                    <RiLoader4Line className="w-5 h-5 animate-spin" />
+                    <div>
+                      <p className="text-sm font-sans font-medium">AI Agent analyzing cross-sell opportunities...</p>
+                      <p className="text-xs font-sans text-muted-foreground mt-0.5">Searching KB for product gaps and revenue potential for {companyName}</p>
+                    </div>
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    <div className="animate-pulse bg-muted rounded-lg h-4 w-full" />
+                    <div className="animate-pulse bg-muted rounded-lg h-4 w-3/4" />
+                    <div className="animate-pulse bg-muted rounded-lg h-4 w-5/6" />
+                  </div>
+                </div>
+              )}
+              {oppsDeep && (
+                <>
+                  {oppsDeep.answer && (
+                    <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
+                      <div className="flex items-start gap-2 mb-2">
+                        <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">AI Deep Dive - Opportunities</span>
+                      </div>
+                      <div className="text-sm font-sans text-foreground leading-relaxed">
+                        {renderMarkdown(oppsDeep.answer)}
+                      </div>
+                    </div>
+                  )}
+                  {Array.isArray(oppsDeep.data_points) && oppsDeep.data_points.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
+                        <RiFileListLine className="w-3.5 h-3.5" /> AI Opportunity Metrics ({oppsDeep.data_points.length})
+                      </h4>
+                      <div className="space-y-1.5">
+                        {oppsDeep.data_points.map((dp: any, i: number) => (
+                          <div key={i} className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-secondary/20">
+                            <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-mono text-accent font-medium">{dp?.value ?? ''}</span>
+                              {dp?.source && <span className="text-[10px] font-sans text-muted-foreground px-1.5 py-0.5 rounded bg-secondary border border-border">{dp.source}</span>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {Array.isArray(oppsDeep.recommendations) && oppsDeep.recommendations.length > 0 && (
+                    <div>
+                      <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">AI Recommended Actions</h4>
+                      <div className="space-y-2">
+                        {oppsDeep.recommendations.map((rec: any, i: number) => (
+                          <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20">
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-sans font-medium text-foreground">{rec?.action ?? ''}</span>
+                              {rec?.priority && (
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${(rec.priority ?? '').toLowerCase() === 'high' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' : (rec.priority ?? '').toLowerCase() === 'medium' ? 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' : 'bg-secondary text-muted-foreground border border-border'}`}>{rec.priority}</span>
+                              )}
+                            </div>
+                            {rec?.rationale && <p className="text-xs font-sans text-muted-foreground mt-1">{rec.rationale}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+              {!oppsDeep && !oppsLoading && companyName !== 'Select a Company' && (
+                <div className="text-center pt-2">
+                  <Button onClick={() => loadDeepDive('opportunities')} variant="outline" className="font-sans text-sm border-accent text-accent">
+                    <RiRefreshLine className="w-4 h-4 mr-2" />Search Knowledge Base for Opportunities
+                  </Button>
+                </div>
+              )}
+            </>
+          )
+        })()}
+
         {/* Top Opportunities with confidence bars */}
         {pc && Array.isArray(pc.top_opportunities) && pc.top_opportunities.length > 0 && (
           <div>
@@ -828,90 +912,6 @@ export default function Client360Section({ company, allData, rmAssignments, clie
           </div>
         )}
 
-        {/* ── AI Deep Dive: Opportunities ── */}
-        {(() => {
-          const oppsDeep = deepDiveData['opportunities']
-          const oppsLoading = deepDiveLoading['opportunities']
-          return (
-            <>
-              {oppsLoading && (
-                <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
-                  <div className="flex items-center gap-3 text-accent">
-                    <RiLoader4Line className="w-5 h-5 animate-spin" />
-                    <div>
-                      <p className="text-sm font-sans font-medium">AI Agent analyzing cross-sell opportunities...</p>
-                      <p className="text-xs font-sans text-muted-foreground mt-0.5">Searching KB for product gaps and revenue potential for {companyName}</p>
-                    </div>
-                  </div>
-                  <div className="mt-3 space-y-2">
-                    <div className="animate-pulse bg-muted rounded-lg h-4 w-full" />
-                    <div className="animate-pulse bg-muted rounded-lg h-4 w-3/4" />
-                    <div className="animate-pulse bg-muted rounded-lg h-4 w-5/6" />
-                  </div>
-                </div>
-              )}
-              {oppsDeep && (
-                <>
-                  {oppsDeep.answer && (
-                    <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
-                      <div className="flex items-start gap-2 mb-2">
-                        <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">AI Deep Dive - Opportunities</span>
-                      </div>
-                      <div className="text-sm font-sans text-foreground leading-relaxed">
-                        {renderMarkdown(oppsDeep.answer)}
-                      </div>
-                    </div>
-                  )}
-                  {Array.isArray(oppsDeep.data_points) && oppsDeep.data_points.length > 0 && (
-                    <div>
-                      <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                        <RiFileListLine className="w-3.5 h-3.5" /> AI Opportunity Metrics ({oppsDeep.data_points.length})
-                      </h4>
-                      <div className="space-y-1.5">
-                        {oppsDeep.data_points.map((dp: any, i: number) => (
-                          <div key={i} className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-secondary/20">
-                            <span className="text-sm font-sans text-foreground">{dp?.metric ?? ''}</span>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-mono text-accent font-medium">{dp?.value ?? ''}</span>
-                              {dp?.source && <span className="text-[10px] font-sans text-muted-foreground px-1.5 py-0.5 rounded bg-secondary border border-border">{dp.source}</span>}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {Array.isArray(oppsDeep.recommendations) && oppsDeep.recommendations.length > 0 && (
-                    <div>
-                      <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2">AI Recommended Actions</h4>
-                      <div className="space-y-2">
-                        {oppsDeep.recommendations.map((rec: any, i: number) => (
-                          <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20">
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm font-sans font-medium text-foreground">{rec?.action ?? ''}</span>
-                              {rec?.priority && (
-                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${(rec.priority ?? '').toLowerCase() === 'high' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' : (rec.priority ?? '').toLowerCase() === 'medium' ? 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' : 'bg-secondary text-muted-foreground border border-border'}`}>{rec.priority}</span>
-                              )}
-                            </div>
-                            {rec?.rationale && <p className="text-xs font-sans text-muted-foreground mt-1">{rec.rationale}</p>}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-              {!oppsDeep && !oppsLoading && companyName !== 'Select a Company' && (
-                <div className="text-center pt-2">
-                  <Button onClick={() => loadDeepDive('opportunities')} variant="outline" className="font-sans text-sm border-accent text-accent">
-                    <RiRefreshLine className="w-4 h-4 mr-2" />Search Knowledge Base for Opportunities
-                  </Button>
-                </div>
-              )}
-            </>
-          )
-        })()}
-
         {/* Fallback if no portfolio match and no AI data */}
         {!pc && (!companyData || (companyData.opportunities.length === 0 && companyData.risks.length === 0)) && !deepDiveData['opportunities'] && (
           <div className="p-4 rounded-lg border border-border bg-secondary/20 text-center">
@@ -929,51 +929,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
 
     return (
       <div className="p-5 space-y-4">
-        {/* Context from portfolio data */}
-        {tab === 'financials' && portfolioMatch && (
-          <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
-            <div className="flex items-start gap-2 mb-2">
-              <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-              <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Portfolio Financial Data</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { label: 'Revenue', value: fmtNum(portfolioMatch.annual_revenue_gbp_bn, 'B') },
-                { label: 'Market Cap', value: fmtNum(portfolioMatch.market_cap_gbp_bn, 'B') },
-                { label: 'EBITDA', value: fmtNum(portfolioMatch.ebitda_gbp_bn, 'B') },
-                { label: 'Net Debt', value: fmtNum(portfolioMatch.net_debt_gbp_bn, 'B') },
-                { label: 'S&P Rating', value: portfolioMatch.sp_rating || 'NR' },
-                { label: 'Leverage', value: portfolioMatch.leverage_ratio != null ? `${portfolioMatch.leverage_ratio}x` : 'N/A' },
-              ].map((item, i) => (
-                <div key={i} className="flex items-center justify-between text-sm font-sans">
-                  <span className="text-muted-foreground">{item.label}</span>
-                  <span className="font-mono text-foreground">{item.value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {tab === 'news' && companyData?.risks && companyData.risks.length > 0 && (
-          <div className="p-4 rounded-lg border border-red-200 bg-red-50 dark:border-red-900/20 dark:bg-red-900/5">
-            <div className="flex items-start gap-2 mb-2">
-              <RiShieldCheckLine className="w-4 h-4 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
-              <span className="text-xs font-sans text-red-600 dark:text-red-400 uppercase tracking-wide font-medium">Risk Signals from Dashboard</span>
-            </div>
-            <div className="space-y-1.5">
-              {companyData.risks.map((r: any, i: number) => (
-                <div key={i} className="text-sm font-sans">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-red-600 dark:text-red-400 font-medium">{r?.severity ?? ''}</span>
-                    <span className="text-muted-foreground">{r?.description ?? ''}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Deep dive agent data */}
+        {/* Deep dive agent data (AI first) */}
         {isLoading && (
           <div className="space-y-4">
             <div className="flex items-center gap-3 text-accent">
@@ -1099,6 +1055,51 @@ export default function Client360Section({ company, allData, rmAssignments, clie
             </Button>
           </div>
         )}
+
+        {/* Context from portfolio data (shown after AI insights) */}
+        {tab === 'financials' && portfolioMatch && (
+          <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
+            <div className="flex items-start gap-2 mb-2">
+              <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+              <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Portfolio Financial Data</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: 'Revenue', value: fmtNum(portfolioMatch.annual_revenue_gbp_bn, 'B') },
+                { label: 'Market Cap', value: fmtNum(portfolioMatch.market_cap_gbp_bn, 'B') },
+                { label: 'EBITDA', value: fmtNum(portfolioMatch.ebitda_gbp_bn, 'B') },
+                { label: 'Net Debt', value: fmtNum(portfolioMatch.net_debt_gbp_bn, 'B') },
+                { label: 'S&P Rating', value: portfolioMatch.sp_rating || 'NR' },
+                { label: 'Leverage', value: portfolioMatch.leverage_ratio != null ? `${portfolioMatch.leverage_ratio}x` : 'N/A' },
+              ].map((item, i) => (
+                <div key={i} className="flex items-center justify-between text-sm font-sans">
+                  <span className="text-muted-foreground">{item.label}</span>
+                  <span className="font-mono text-foreground">{item.value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'news' && companyData?.risks && companyData.risks.length > 0 && (
+          <div className="p-4 rounded-lg border border-red-200 bg-red-50 dark:border-red-900/20 dark:bg-red-900/5">
+            <div className="flex items-start gap-2 mb-2">
+              <RiShieldCheckLine className="w-4 h-4 text-red-600 dark:text-red-400 mt-0.5 flex-shrink-0" />
+              <span className="text-xs font-sans text-red-600 dark:text-red-400 uppercase tracking-wide font-medium">Risk Signals from Dashboard</span>
+            </div>
+            <div className="space-y-1.5">
+              {companyData.risks.map((r: any, i: number) => (
+                <div key={i} className="text-sm font-sans">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-red-600 dark:text-red-400 font-medium">{r?.severity ?? ''}</span>
+                    <span className="text-muted-foreground">{r?.description ?? ''}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
       </div>
     )
   }

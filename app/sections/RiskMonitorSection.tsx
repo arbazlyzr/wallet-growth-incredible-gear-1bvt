@@ -286,6 +286,31 @@ Return ONLY companies from the list above.`,
         </CardContent>
       </Card>
 
+      {/* ── Sector Trends (from AI analysis) - shown first ── */}
+      {sectorTrends.length > 0 && (
+        <Card className="bg-card border-border border-l-4 border-l-accent">
+          <CardHeader className="pb-3">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiLightbulbLine className="w-4 h-4 text-accent" />
+              AI Sector Trends
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-6 pb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {sectorTrends.map((st: any, i: number) => (
+                <div key={i} className="p-3 rounded-lg border border-border bg-secondary/30">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-sans font-medium text-foreground">{st?.sector ?? 'Unknown'}</span>
+                    <Badge variant="outline" className="text-xs font-sans">{st?.trend ?? ''}</Badge>
+                  </div>
+                  <p className="text-xs font-sans text-muted-foreground">{st?.details ?? st?.impact ?? ''}</p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* ── Risk Company Cards ── */}
       <div>
         {filtered.length === 0 && (
@@ -356,22 +381,7 @@ Return ONLY companies from the list above.`,
                     </div>
                   </div>
 
-                  {/* Row 3: Risks list */}
-                  {risks.length > 0 && (
-                    <div className="mb-3">
-                      <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Risks</span>
-                      <div className="mt-1 space-y-1">
-                        {risks.map((r: string, j: number) => (
-                          <div key={j} className="flex items-start gap-2">
-                            <RiAlertLine className="w-3.5 h-3.5 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
-                            <span className="text-xs font-sans text-muted-foreground">{r}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Row 4: AI-enriched insights (if available) */}
+                  {/* AI-enriched insights (shown first) */}
                   {aiInsights.length > 0 && (
                     <div className="mb-3 p-2.5 rounded-lg bg-accent/5 border border-accent/20">
                       <span className="text-xs font-sans text-accent uppercase tracking-wide">AI Analysis</span>
@@ -387,7 +397,22 @@ Return ONLY companies from the list above.`,
                     </div>
                   )}
 
-                  {/* Row 5: Products at risk + Contacts + Review date */}
+                  {/* Risks list */}
+                  {risks.length > 0 && (
+                    <div className="mb-3">
+                      <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Risks</span>
+                      <div className="mt-1 space-y-1">
+                        {risks.map((r: string, j: number) => (
+                          <div key={j} className="flex items-start gap-2">
+                            <RiAlertLine className="w-3.5 h-3.5 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
+                            <span className="text-xs font-sans text-muted-foreground">{r}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Products at risk + Contacts + Review date */}
                   <div className="flex flex-col sm:flex-row gap-4 text-xs font-sans">
                     {products.length > 0 && (
                       <div className="flex-1 min-w-0">
@@ -452,28 +477,6 @@ Return ONLY companies from the list above.`,
           })}
         </div>
       </div>
-
-      {/* ── Sector Trends (from AI analysis) ── */}
-      {sectorTrends.length > 0 && (
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="font-serif text-sm font-medium">Sector Trends</CardTitle>
-          </CardHeader>
-          <CardContent className="px-6 pb-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {sectorTrends.map((st: any, i: number) => (
-                <div key={i} className="p-3 rounded-lg border border-border bg-secondary/30">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-sans font-medium text-foreground">{st?.sector ?? 'Unknown'}</span>
-                    <Badge variant="outline" className="text-xs font-sans">{st?.trend ?? ''}</Badge>
-                  </div>
-                  <p className="text-xs font-sans text-muted-foreground">{st?.details ?? st?.impact ?? ''}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* ── High Leverage Watch List ── */}
       {highLeverageCompanies.length > 0 && typeFilter === 'all' && (
