@@ -103,6 +103,130 @@ function getStrategicColor(level: string): string {
   return 'bg-amber-500 dark:bg-amber-600'
 }
 
+// ── Hex colors for SVG pie chart (Tailwind classes don't work in SVG fill) ──
+function getSectorHexColor(sector: string): string {
+  const colors: Record<string, string> = {
+    'Energy': '#f59e0b',
+    'Consumer': '#3b82f6',
+    'Technology': '#8b5cf6',
+    'Financial Services': '#10b981',
+    'Healthcare': '#f43f5e',
+    'Industrials': '#f97316',
+    'Mining': '#78716c',
+    'Real Estate': '#14b8a6',
+    'Utilities': '#06b6d4',
+    'Retail': '#ec4899',
+  }
+  return colors[sector] || '#6366f1'
+}
+
+// ── SVG Pie Chart Component ──
+function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; count: number; wallet: number; percentage: number }[]; totalWalletValue: number }) {
+  const [hoveredIndex, setHoveredIndex] = React.useState<number | null>(null)
+  const cx = 100
+  const cy = 100
+  const outerRadius = 90
+  const innerRadius = 55 // donut chart
+
+  if (data.length === 0) return <p className="text-sm text-muted-foreground font-sans">No sector data available.</p>
+
+  // Calculate total for arc computation
+  const total = data.reduce((sum, s) => sum + s.wallet, 0)
+  if (total === 0) return <p className="text-sm text-muted-foreground font-sans">No wallet data available.</p>
+
+  // Build arcs
+  let cumulativeAngle = -90 // start from top
+  const arcs = data.map((s, i) => {
+    const sliceAngle = (s.wallet / total) * 360
+    const startAngle = cumulativeAngle
+    const endAngle = cumulativeAngle + sliceAngle
+    cumulativeAngle = endAngle
+
+    // Convert angles to radians
+    const startRad = (startAngle * Math.PI) / 180
+    const endRad = (endAngle * Math.PI) / 180
+
+    // Calculate arc points
+    const x1Outer = cx + outerRadius * Math.cos(startRad)
+    const y1Outer = cy + outerRadius * Math.sin(startRad)
+    const x2Outer = cx + outerRadius * Math.cos(endRad)
+    const y2Outer = cy + outerRadius * Math.sin(endRad)
+    const x1Inner = cx + innerRadius * Math.cos(endRad)
+    const y1Inner = cy + innerRadius * Math.sin(endRad)
+    const x2Inner = cx + innerRadius * Math.cos(startRad)
+    const y2Inner = cy + innerRadius * Math.sin(startRad)
+
+    const largeArc = sliceAngle > 180 ? 1 : 0
+
+    const pathD = [
+      `M ${x1Outer} ${y1Outer}`,
+      `A ${outerRadius} ${outerRadius} 0 ${largeArc} 1 ${x2Outer} ${y2Outer}`,
+      `L ${x1Inner} ${y1Inner}`,
+      `A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${x2Inner} ${y2Inner}`,
+      'Z'
+    ].join(' ')
+
+    // Label position (midpoint of arc, at middle radius)
+    const midAngle = (startAngle + endAngle) / 2
+    const midRad = (midAngle * Math.PI) / 180
+    const labelRadius = outerRadius + 14
+    const labelX = cx + labelRadius * Math.cos(midRad)
+    const labelY = cy + labelRadius * Math.sin(midRad)
+
+    return { pathD, color: getSectorHexColor(s.sector), sector: s.sector, percentage: s.percentage, wallet: s.wallet, count: s.count, labelX, labelY, midAngle, index: i }
+  })
+
+  return (
+    <div className="flex flex-col items-center gap-4">
+      {/* SVG Pie Chart */}
+      <div className="relative">
+        <svg viewBox="0 0 200 200" width="220" height="220" className="drop-shadow-sm">
+          {arcs.map((arc) => (
+            <path
+              key={arc.index}
+              d={arc.pathD}
+              fill={arc.color}
+              stroke="var(--card)"
+              strokeWidth="1.5"
+              className="transition-all duration-200 cursor-pointer"
+              opacity={hoveredIndex === null || hoveredIndex === arc.index ? 1 : 0.4}
+              onMouseEnter={() => setHoveredIndex(arc.index)}
+              onMouseLeave={() => setHoveredIndex(null)}
+            />
+          ))}
+          {/* Center label */}
+          <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground font-serif text-[13px] font-semibold">{`\u00A3${totalWalletValue}M`}</text>
+          <text x={cx} y={cy + 10} textAnchor="middle" className="fill-muted-foreground font-sans text-[8px]">Total Wallet</text>
+        </svg>
+      </div>
+
+      {/* Legend Grid */}
+      <div className="w-full grid grid-cols-2 gap-x-4 gap-y-2">
+        {data.map((s, i) => (
+          <div
+            key={i}
+            className={`flex items-center gap-2 py-1 px-1.5 rounded-md cursor-pointer transition-all duration-150 ${hoveredIndex === i ? 'bg-secondary/60' : 'hover:bg-secondary/30'}`}
+            onMouseEnter={() => setHoveredIndex(i)}
+            onMouseLeave={() => setHoveredIndex(null)}
+          >
+            <div
+              className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
+              style={{ backgroundColor: getSectorHexColor(s.sector) }}
+            />
+            <div className="min-w-0 flex-1 flex items-center justify-between gap-1">
+              <span className="text-xs font-sans text-foreground truncate">{s.sector}</span>
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <span className="text-[10px] font-mono text-muted-foreground">{s.count}</span>
+                <span className={`text-[10px] font-mono font-medium ${getSectorTextColor(s.sector)}`}>{s.percentage}%</span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // ── Markdown renderer for AI insights ──────────────────────────
 function formatInline(text: string): React.ReactNode {
   const parts = text.split(/\*\*(.*?)\*\*/g)
@@ -264,9 +388,6 @@ export default function DashboardSection({
   const sortedStrategic = strategicOrder.filter(s => (safeStrategicDist[s] ?? 0) > 0)
   const maxStrategicCount = Math.max(...sortedStrategic.map(s => safeStrategicDist[s] ?? 0), 1)
   const totalStrategic = sortedStrategic.reduce((sum, s) => sum + (safeStrategicDist[s] ?? 0), 0)
-
-  // Sector max wallet
-  const maxSectorWallet = safeSectorData.length > 0 ? Math.max(...safeSectorData.map(s => s.wallet)) : 1
 
   // AI dashboard data
   const execSummary = dashboardData?.executive_summary ?? ''
@@ -436,7 +557,7 @@ export default function DashboardSection({
       {/* ═══ Two Column Layout: Sector + Opportunities ═══ */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
 
-        {/* ── Sector Distribution ── */}
+        {/* ── Sector Distribution (Pie Chart) ── */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-2">
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
@@ -446,37 +567,7 @@ export default function DashboardSection({
             </CardTitle>
           </CardHeader>
           <CardContent className="px-5 pb-5">
-            {safeSectorData.length === 0 && (
-              <p className="text-sm text-muted-foreground font-sans">No sector data available.</p>
-            )}
-            <div className="space-y-3">
-              {safeSectorData.map((s, i) => (
-                <div key={i}>
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-2.5 h-2.5 rounded-sm ${getSectorColor(s.sector)}`} />
-                      <span className="text-xs font-sans text-foreground font-medium">{s.sector}</span>
-                      <span className="text-xs font-sans text-muted-foreground">({s.count})</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-xs font-mono text-muted-foreground">{`\u00A3${s.wallet}M`}</span>
-                      <span className={`text-xs font-mono font-medium ${getSectorTextColor(s.sector)}`}>{s.percentage}%</span>
-                    </div>
-                  </div>
-                  <div className="h-2 bg-secondary/50 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-700 ease-out ${getSectorColor(s.sector)}`}
-                      style={{ width: `${Math.round((s.wallet / maxSectorWallet) * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-            {/* Sector summary */}
-            <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
-              <span className="text-xs font-sans text-muted-foreground">Total Wallet</span>
-              <span className="text-sm font-mono font-semibold text-foreground">{`\u00A3${totalWallet ?? 0}M`}</span>
-            </div>
+            <SectorPieChart data={safeSectorData} totalWalletValue={totalWallet ?? 0} />
           </CardContent>
         </Card>
 
