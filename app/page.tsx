@@ -473,6 +473,8 @@ Generate dashboard insights with:
     setActivePage(page)
     setSidebarMobileOpen(false)
     setSidebarCollapsed(true)
+    // When navigating to client360 via sidebar, show portfolio cards view
+    if (page === 'client360') setSelectedCompany(null)
   }, [])
 
   // ── Chat send handler ──────────────────────────
@@ -733,7 +735,7 @@ Generate dashboard insights with:
                 <Client360Section company={selectedCompany} allData={effectiveData} rmAssignments={RM_ASSIGNMENTS} clientProducts={CLIENT_PRODUCTS} tradeSignals={TRADE_SIGNALS} webResearchAgentId={WEB_RESEARCH_AGENT_ID} portfolioCompanies={PORTFOLIO_COMPANIES} onCompanySelect={(name: string) => {
   const match = PORTFOLIO_COMPANIES.find(pc => pc.name === name)
   if (match) setSelectedCompany({ company_name: match.name, name: match.name, sector: match.sector })
-}} />
+}} onBackToPortfolio={() => setSelectedCompany(null)} />
               )}
               {activePage === 'prospects' && (
                 <ProspectsSection prospectsData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={PROSPECT_CLIENTS} activeClients={ACTIVE_CLIENTS} />

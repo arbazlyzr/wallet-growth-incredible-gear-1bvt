@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { callAIAgent } from '@/lib/aiAgent'
 import parseLLMJson from '@/lib/jsonParser'
 import {
@@ -17,8 +16,10 @@ import {
   RiArrowRightSLine, RiFileListLine, RiPulseLine, RiRefreshLine,
   RiBarChartBoxLine, RiShieldCheckLine, RiStarLine, RiGlobalLine,
   RiMoneyDollarCircleLine, RiCalendarEventLine, RiContactsLine,
-  RiLightbulbLine, RiAlertLine, RiPercentLine, RiCloseLine
+  RiLightbulbLine, RiAlertLine, RiPercentLine, RiCloseLine,
+  RiArrowLeftLine, RiGridLine
 } from 'react-icons/ri'
+import PortfolioCardsView from './PortfolioCardsView'
 
 const CHAT_AGENT_ID = '69b869c10472dd578e2f929a'
 
@@ -31,6 +32,7 @@ interface Client360Props {
   webResearchAgentId?: string
   portfolioCompanies?: any[]
   onCompanySelect?: (name: string) => void
+  onBackToPortfolio?: () => void
 }
 
 interface ChatMsg {
@@ -150,7 +152,7 @@ function ratingColor(outlook?: string): string {
   }
 }
 
-export default function Client360Section({ company, allData, rmAssignments, clientProducts, tradeSignals, webResearchAgentId, portfolioCompanies, onCompanySelect }: Client360Props) {
+export default function Client360Section({ company, allData, rmAssignments, clientProducts, tradeSignals, webResearchAgentId, portfolioCompanies, onCompanySelect, onBackToPortfolio }: Client360Props) {
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [input, setInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
@@ -361,7 +363,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
       return (
         <div className="p-6 text-center">
           <RiBuilding2Line className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground font-sans">Select a company from the Dashboard or dropdown to view its 360 profile.</p>
+          <p className="text-sm text-muted-foreground font-sans">Select a company from the Portfolio view to see its 360 profile.</p>
         </div>
       )
     }
@@ -690,7 +692,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
       return (
         <div className="p-6 text-center">
           <RiLightbulbLine className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground font-sans">Select a company to view opportunities.</p>
+          <p className="text-sm text-muted-foreground font-sans">Select a company from the Portfolio view to see opportunities.</p>
         </div>
       )
     }
@@ -1101,30 +1103,35 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     )
   }
 
-  // ── Company Selector (all 30 from portfolioCompanies) ──
+  // ── Company names for prev/next navigation ──
   const allCompanyNames = useMemo(() => {
     if (!Array.isArray(portfolioCompanies)) return []
     return portfolioCompanies.map((pc: any) => pc?.name ?? '').filter(Boolean).sort()
   }, [portfolioCompanies])
 
-  const handleCompanySelect = (name: string) => {
-    if (!Array.isArray(portfolioCompanies)) return
-    const match = portfolioCompanies.find((pc: any) => pc?.name === name)
-    // We don't have setSelectedCompany here; we simulate a company selection
-    // by setting the company prop externally, but we need to work within our constraints.
-    // The parent component handles selection, but the dropdown can still navigate to the right company.
-    // We'll emit an event via the company prop by modifying internal state if needed.
-    // Since company prop is controlled externally, we'll note: the parent should handle this.
-    // For now, we handle internally by updating our local understanding.
+  // ── Portfolio Cards View (when no company selected) ──
+  if (companyName === 'Select a Company') {
+    return (
+      <PortfolioCardsView
+        portfolioCompanies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []}
+        onCompanySelect={(name: string) => { if (onCompanySelect) onCompanySelect(name) }}
+      />
+    )
   }
 
+  // ── Company Detail View (when company selected) ──
   return (
     <div className="flex flex-col h-full">
-      {/* Company Header - compact with dropdown */}
+      {/* Company Header with back button + prev/next navigation */}
       <div className="flex items-center gap-3 mb-4">
-        <div className="w-9 h-9 rounded-lg bg-accent/15 flex items-center justify-center flex-shrink-0">
-          <RiBuilding2Line className="w-5 h-5 text-accent" />
-        </div>
+        {/* Back to Portfolio button */}
+        <button
+          onClick={() => { if (onBackToPortfolio) onBackToPortfolio() }}
+          className="w-9 h-9 rounded-lg bg-secondary/50 border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors flex-shrink-0"
+          title="Back to Portfolio"
+        >
+          <RiArrowLeftLine className="w-5 h-5" />
+        </button>
         <div className="min-w-0 flex-1">
           <h2 className="font-serif text-base font-medium text-foreground truncate">{companyName}</h2>
           <div className="flex items-center gap-2 flex-wrap">
@@ -1137,9 +1144,9 @@ export default function Client360Section({ company, allData, rmAssignments, clie
           </div>
         </div>
 
-        {/* Company Navigation */}
+        {/* Prev / Next Company Navigation */}
         {allCompanyNames.length > 0 && (
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-1.5 flex-shrink-0">
             <button
               onClick={() => {
                 const idx = allCompanyNames.indexOf(companyName)
@@ -1151,20 +1158,9 @@ export default function Client360Section({ company, allData, rmAssignments, clie
             >
               <RiArrowRightSLine className="w-4 h-4 rotate-180" />
             </button>
-            <div className="w-48">
-            <Select value={companyName !== 'Select a Company' ? companyName : ''} onValueChange={(name) => { if (onCompanySelect) onCompanySelect(name) }}>
-              <SelectTrigger className="text-xs font-sans bg-secondary/30 border-border h-8">
-                <SelectValue placeholder="Select Company" />
-              </SelectTrigger>
-              <SelectContent>
-                {allCompanyNames.map((name: string) => (
-                  <SelectItem key={name} value={name} className="text-xs font-sans">
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            </div>
+            <span className="text-[10px] font-sans text-muted-foreground px-1">
+              {allCompanyNames.indexOf(companyName) + 1}/{allCompanyNames.length}
+            </span>
             <button
               onClick={() => {
                 const idx = allCompanyNames.indexOf(companyName)
@@ -1175,6 +1171,13 @@ export default function Client360Section({ company, allData, rmAssignments, clie
               title="Next company"
             >
               <RiArrowRightSLine className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => { if (onBackToPortfolio) onBackToPortfolio() }}
+              className="w-7 h-7 rounded-md border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors ml-1"
+              title="Back to all companies"
+            >
+              <RiGridLine className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
