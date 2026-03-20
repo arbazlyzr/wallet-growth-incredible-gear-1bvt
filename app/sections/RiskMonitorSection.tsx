@@ -131,17 +131,13 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
     }
     try {
       const result = await callAIAgent(prompts[type] || '', RISK_AGENT_ID)
+      // Always pass the full result to the modal — it handles all parsing/rendering
       const rawResult = result?.response?.result
       let text: string
       if (typeof rawResult === 'string') {
         text = rawResult
       } else if (rawResult && typeof rawResult === 'object') {
-        const hasStructuredFields = rawResult.risks || rawResult.mitigation || rawResult.early_warning || rawResult.hedging_strategies || rawResult.recommendations || rawResult.actions || rawResult.warning_indicators
-        if (hasStructuredFields) {
-          text = JSON.stringify(rawResult)
-        } else {
-          text = rawResult?.text ?? rawResult?.answer ?? result?.response?.message ?? JSON.stringify(rawResult)
-        }
+        text = JSON.stringify(rawResult)
       } else {
         text = result?.response?.message ?? 'No response received.'
       }

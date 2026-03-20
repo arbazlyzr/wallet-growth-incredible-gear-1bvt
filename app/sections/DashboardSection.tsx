@@ -226,19 +226,13 @@ export default function DashboardSection({
     setModalState({ open: true, companyName, actionType: type, loading: true, result: null })
     try {
       const result = await callAIAgent(prompt, RISK_AGENT_ID)
-      // Pass the full result object as JSON string so the modal can parse structured fields
+      // Always pass the full result to the modal — it handles all parsing/rendering
       const rawResult = result?.response?.result
       let text: string
       if (typeof rawResult === 'string') {
         text = rawResult
       } else if (rawResult && typeof rawResult === 'object') {
-        // Try text/answer first, but if JSON has structured fields, pass full JSON
-        const hasStructuredFields = rawResult.talking_points || rawResult.recommended_products || rawResult.approach_strategy || rawResult.risks || rawResult.mitigation || rawResult.recommendations || rawResult.opportunities || rawResult.strategy || rawResult.contacts || rawResult.agenda || rawResult.questions || rawResult.follow_up || rawResult.action_items || rawResult.hedging_strategies || rawResult.early_warning
-        if (hasStructuredFields) {
-          text = JSON.stringify(rawResult)
-        } else {
-          text = rawResult?.text ?? rawResult?.answer ?? result?.response?.message ?? JSON.stringify(rawResult)
-        }
+        text = JSON.stringify(rawResult)
       } else {
         text = result?.response?.message ?? 'No response received.'
       }

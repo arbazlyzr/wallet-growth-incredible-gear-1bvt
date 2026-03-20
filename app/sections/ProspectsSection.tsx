@@ -183,17 +183,13 @@ Return ONLY companies from the list above.`,
     }
     try {
       const result = await callAIAgent(prompts[actionType] || '', PROSPECT_AGENT_ID)
+      // Always pass the full result to the modal — it handles all parsing/rendering
       const rawResult = result?.response?.result
       let text: string
       if (typeof rawResult === 'string') {
         text = rawResult
       } else if (rawResult && typeof rawResult === 'object') {
-        const hasStructuredFields = rawResult.talking_points || rawResult.recommended_products || rawResult.approach_strategy || rawResult.risks || rawResult.recommendations || rawResult.contacts || rawResult.agenda || rawResult.questions || rawResult.follow_up || rawResult.action_items || rawResult.subject || rawResult.body || rawResult.email_body
-        if (hasStructuredFields) {
-          text = JSON.stringify(rawResult)
-        } else {
-          text = rawResult?.text ?? rawResult?.answer ?? result?.response?.message ?? JSON.stringify(rawResult)
-        }
+        text = JSON.stringify(rawResult)
       } else {
         text = result?.response?.message ?? 'No response received.'
       }

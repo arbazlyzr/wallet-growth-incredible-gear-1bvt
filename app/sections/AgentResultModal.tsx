@@ -80,7 +80,7 @@ const ACTION_CONFIG: Record<string, { title: string; icon: React.ReactNode; acce
   },
 }
 
-// ── Markdown renderer ──
+// ── Markdown inline formatting ──
 function formatInline(text: string): React.ReactNode {
   const parts = text.split(/\*\*(.*?)\*\*/g)
   if (parts.length === 1) return text
@@ -91,6 +91,7 @@ function formatInline(text: string): React.ReactNode {
   )
 }
 
+// ── Render markdown text ──
 function renderMarkdown(text: string): React.ReactNode {
   if (!text) return null
   return (
@@ -125,9 +126,314 @@ function renderMarkdown(text: string): React.ReactNode {
   )
 }
 
-// ── Try to parse structured JSON from agent response ──
-function tryParseStructured(raw: string): { isStructured: boolean; data: any } {
-  if (!raw) return { isStructured: false, data: null }
+// ── Format a key name for display ──
+function formatKey(key: string): string {
+  return key
+    .replace(/_/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/\b\w/g, l => l.toUpperCase())
+}
+
+// ── Check if a string looks like it has markdown content ──
+function hasMarkdownContent(text: string): boolean {
+  return /[#*\-]\s|^\d+\.\s|\*\*.*\*\*/m.test(text) || text.includes('\n')
+}
+
+// ── Universal recursive renderer ──
+// This renders ANY value (string, number, boolean, array, object) as clean UI
+// It never outputs raw JSON — everything is formatted as readable elements
+
+function renderValue(value: any, depth: number = 0): React.ReactNode {
+  if (value == null || value === '') return null
+
+  // Primitives
+  if (typeof value === 'boolean') {
+    return <span className="text-sm font-sans text-foreground">{value ? 'Yes' : 'No'}</span>
+  }
+  if (typeof value === 'number') {
+    return <span className="text-sm font-mono text-foreground">{value}</span>
+  }
+  if (typeof value === 'string') {
+    // If the string is long and has markdown formatting, render as markdown
+    if (value.length > 80 || hasMarkdownContent(value)) {
+      return renderMarkdown(value)
+    }
+    return <span className="text-sm font-sans text-foreground">{formatInline(value)}</span>
+  }
+
+  // Arrays
+  if (Array.isArray(value)) {
+    if (value.length === 0) return null
+
+    // Array of strings — render as bullet list
+    if (value.every(item => typeof item === 'string')) {
+      return (
+        <div className="space-y-1.5">
+          {value.map((item, i) => (
+            <div key={i} className="flex items-start gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0 mt-1.5" />
+              <span className="text-sm font-sans text-muted-foreground leading-relaxed">{formatInline(item)}</span>
+            </div>
+          ))}
+        </div>
+      )
+    }
+
+    // Array of objects — render as cards
+    if (value.every(item => typeof item === 'object' && item !== null && !Array.isArray(item))) {
+      return (
+        <div className="space-y-2">
+          {value.map((item, i) => (
+            <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20">
+              {renderObjectFields(item, depth + 1)}
+            </div>
+          ))}
+        </div>
+      )
+    }
+
+    // Mixed array — render each item
+    return (
+      <div className="space-y-1.5">
+        {value.map((item, i) => (
+          <div key={i} className="flex items-start gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0 mt-1.5" />
+            <div className="flex-1">{renderValue(item, depth + 1)}</div>
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  // Objects — render as key-value section
+  if (typeof value === 'object') {
+    return (
+      <div className="p-3 rounded-lg border border-border bg-secondary/20">
+        {renderObjectFields(value, depth + 1)}
+      </div>
+    )
+  }
+
+  return <span className="text-sm font-sans text-foreground">{String(value)}</span>
+}
+
+// ── Render all fields of an object as labeled key-value pairs ──
+function renderObjectFields(obj: any, depth: number = 0): React.ReactNode {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null
+
+  const entries = Object.entries(obj).filter(([_, v]) => v != null && v !== '')
+
+  return (
+    <div className="space-y-2">
+      {entries.map(([key, value]) => {
+        const label = formatKey(key)
+
+        // Simple primitive — render inline
+        if (typeof value === 'string' && value.length < 120 && !hasMarkdownContent(value)) {
+          return (
+            <div key={key} className="flex items-start gap-2">
+              <span className="text-xs font-sans text-muted-foreground min-w-[110px] flex-shrink-0 pt-0.5">{label}:</span>
+              <span className="text-sm font-sans text-foreground flex-1">{formatInline(value)}</span>
+            </div>
+          )
+        }
+        if (typeof value === 'number' || typeof value === 'boolean') {
+          return (
+            <div key={key} className="flex items-start gap-2">
+              <span className="text-xs font-sans text-muted-foreground min-w-[110px] flex-shrink-0 pt-0.5">{label}:</span>
+              <span className="text-sm font-mono text-foreground">{typeof value === 'boolean' ? (value ? 'Yes' : 'No') : value}</span>
+            </div>
+          )
+        }
+
+        // Complex value — render as a sub-section
+        return (
+          <div key={key}>
+            <span className="text-xs font-sans text-muted-foreground">{label}:</span>
+            <div className={depth < 2 ? 'mt-1 ml-3' : 'mt-1'}>{renderValue(value, depth)}</div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// ── Icon lookup for common field types ──
+function getFieldIcon(key: string): React.ReactNode {
+  const k = key.toLowerCase()
+  if (k.includes('risk') || k.includes('warning') || k.includes('alert')) return <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400 flex-shrink-0" />
+  if (k.includes('recommendation') || k.includes('suggest') || k.includes('action') || k.includes('approach') || k.includes('strategy')) return <RiLightbulbLine className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+  if (k.includes('contact') || k.includes('role') || k.includes('team') || k.includes('director')) return <RiContactsLine className="w-4 h-4 text-violet-600 dark:text-violet-400 flex-shrink-0" />
+  if (k.includes('opportunity') || k.includes('product') || k.includes('cross') || k.includes('pitch') || k.includes('revenue') || k.includes('wallet')) return <RiLineChartLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+  if (k.includes('meeting') || k.includes('agenda') || k.includes('schedule') || k.includes('timing') || k.includes('calendar') || k.includes('date')) return <RiCalendarLine className="w-4 h-4 text-accent flex-shrink-0" />
+  if (k.includes('email') || k.includes('outreach') || k.includes('subject') || k.includes('body') || k.includes('draft') || k.includes('mail')) return <RiMailLine className="w-4 h-4 text-accent flex-shrink-0" />
+  if (k.includes('mitigation') || k.includes('hedge') || k.includes('shield') || k.includes('protect') || k.includes('compliance')) return <RiShieldCheckLine className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+  if (k.includes('talking') || k.includes('point') || k.includes('highlight') || k.includes('key_finding') || k.includes('follow') || k.includes('next_step') || k.includes('checklist')) return <RiCheckDoubleLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+  if (k.includes('summary') || k.includes('overview') || k.includes('executive') || k.includes('analysis') || k.includes('conclusion') || k.includes('insight')) return <RiSparklingLine className="w-4 h-4 text-accent flex-shrink-0" />
+  if (k.includes('report') || k.includes('document') || k.includes('detail') || k.includes('finding') || k.includes('note')) return <RiFileTextLine className="w-4 h-4 text-accent flex-shrink-0" />
+  return <RiArrowRightSLine className="w-4 h-4 text-accent flex-shrink-0" />
+}
+
+// ── Determine if a field should be rendered as a "hero" section (summary at top) ──
+const SUMMARY_KEYS = new Set([
+  'executive_summary', 'summary', 'overview', 'answer', 'analysis',
+  'company_overview', 'conclusion', 'key_findings', 'introduction',
+])
+
+// ── Determine if a field should be rendered as a highlight block (email subject etc.) ──
+const HIGHLIGHT_KEYS = new Set([
+  'subject', 'subject_line', 'subjectLine',
+])
+
+// ── Main structured data renderer ──
+// This handles ANY JSON object by iterating all top-level keys
+// and rendering each as a clean, labeled section with appropriate UI
+
+function renderStructuredContent(data: any): React.ReactNode {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+
+  const entries = Object.entries(data).filter(([_, v]) => v != null && v !== '')
+  if (entries.length === 0) return null
+
+  const sections: React.ReactNode[] = []
+
+  // First pass: extract summary fields and render at top
+  entries.forEach(([key, value]) => {
+    if (!SUMMARY_KEYS.has(key)) return
+    if (typeof value !== 'string' || !value.trim()) return
+    sections.push(
+      <div key={`summary-${key}`} className="mb-5 p-4 rounded-lg bg-accent/5 border border-accent/20">
+        <div className="flex items-start gap-3">
+          <div className="w-8 h-8 rounded-lg bg-accent/15 flex items-center justify-center flex-shrink-0 mt-0.5">
+            <RiSparklingLine className="w-4 h-4 text-accent" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <h3 className="font-serif text-xs font-medium text-accent uppercase tracking-wider mb-1.5">{formatKey(key)}</h3>
+            {renderMarkdown(value)}
+          </div>
+        </div>
+      </div>
+    )
+  })
+
+  // Second pass: highlight fields (subject line etc.)
+  entries.forEach(([key, value]) => {
+    if (!HIGHLIGHT_KEYS.has(key)) return
+    if (typeof value !== 'string' || !value.trim()) return
+    sections.push(
+      <div key={`highlight-${key}`} className="mb-4 p-3 rounded-lg bg-secondary/30 border border-border">
+        <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">{formatKey(key)}</span>
+        <p className="text-sm font-sans font-medium text-foreground mt-1">{value}</p>
+      </div>
+    )
+  })
+
+  // Third pass: all remaining fields
+  const renderedKeys = new Set([...SUMMARY_KEYS, ...HIGHLIGHT_KEYS])
+  entries.forEach(([key, value]) => {
+    if (renderedKeys.has(key)) return
+    // Skip internal/meta fields
+    if (key === 'text' || key === 'message' || key === 'confidence' || key === 'sources' || key === 'response') return
+
+    const label = formatKey(key)
+    const icon = getFieldIcon(key)
+
+    // String values
+    if (typeof value === 'string') {
+      if (!value.trim()) return
+
+      // Long strings or strings with markdown — render as full section
+      if (value.length > 120 || hasMarkdownContent(value)) {
+        // Special handling for email body fields
+        const isEmailBody = key.toLowerCase().includes('body') || key.toLowerCase().includes('email')
+        sections.push(
+          <div key={key} className="mb-5">
+            <div className="flex items-center gap-2 mb-2">
+              {icon}
+              <h4 className="font-serif text-sm font-medium text-foreground">{label}</h4>
+            </div>
+            <div className={`pl-6 ${isEmailBody ? 'p-3 rounded-lg bg-secondary/10 border border-border whitespace-pre-wrap' : ''}`}>
+              {renderMarkdown(value)}
+            </div>
+          </div>
+        )
+      } else {
+        // Short strings — render as simple key-value
+        sections.push(
+          <div key={key} className="mb-3 flex items-start gap-2 pl-6">
+            <span className="text-xs font-sans text-muted-foreground min-w-[130px] flex-shrink-0 pt-0.5">{label}:</span>
+            <span className="text-sm font-sans text-foreground">{formatInline(value)}</span>
+          </div>
+        )
+      }
+      return
+    }
+
+    // Number / Boolean
+    if (typeof value === 'number' || typeof value === 'boolean') {
+      sections.push(
+        <div key={key} className="mb-3 flex items-start gap-2 pl-6">
+          <span className="text-xs font-sans text-muted-foreground min-w-[130px] flex-shrink-0 pt-0.5">{label}:</span>
+          <span className="text-sm font-mono text-foreground">{typeof value === 'boolean' ? (value ? 'Yes' : 'No') : value}</span>
+        </div>
+      )
+      return
+    }
+
+    // Arrays
+    if (Array.isArray(value) && value.length > 0) {
+      sections.push(
+        <div key={key} className="mb-5">
+          <div className="flex items-center gap-2 mb-2">
+            {icon}
+            <h4 className="font-serif text-sm font-medium text-foreground">{label}</h4>
+            <span className="text-xs font-mono text-muted-foreground">({value.length})</span>
+          </div>
+          <div className="pl-6">
+            {renderValue(value, 0)}
+          </div>
+        </div>
+      )
+      return
+    }
+
+    // Nested objects
+    if (typeof value === 'object' && !Array.isArray(value)) {
+      sections.push(
+        <div key={key} className="mb-5">
+          <div className="flex items-center gap-2 mb-2">
+            {icon}
+            <h4 className="font-serif text-sm font-medium text-foreground">{label}</h4>
+          </div>
+          <div className="pl-6">
+            {renderValue(value, 0)}
+          </div>
+        </div>
+      )
+      return
+    }
+  })
+
+  // Handle text/message as fallback content at the end
+  const textFallback = data.text ?? data.message
+  if (typeof textFallback === 'string' && textFallback.trim()) {
+    // Only render if we haven't rendered a summary already
+    const hasSummary = entries.some(([key]) => SUMMARY_KEYS.has(key) && typeof data[key] === 'string')
+    if (!hasSummary) {
+      sections.push(
+        <div key="text-fallback" className="mb-4">
+          {renderMarkdown(textFallback)}
+        </div>
+      )
+    }
+  }
+
+  return sections.length > 0 ? <>{sections}</> : null
+}
+
+// ── Try to extract meaningful data from agent response string ──
+function extractData(raw: string): { parsed: any; isJson: boolean } {
+  if (!raw) return { parsed: null, isJson: false }
 
   // Try direct JSON parse
   let parsed: any = null
@@ -137,389 +443,34 @@ function tryParseStructured(raw: string): { isStructured: boolean; data: any } {
     parsed = parseLLMJson(raw)
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { isStructured: false, data: null }
-  }
-
-  // Check if it has any recognizable structured fields
-  const structuredKeys = [
-    'talking_points', 'talkingPoints', 'talking_point',
-    'recommended_products', 'recommendedProducts', 'products',
-    'approach_strategy', 'approachStrategy', 'strategy',
-    'timing', 'timing_recommendations',
-    'key_talking_points', 'keyTalkingPoints',
-    'risks', 'risk_factors', 'riskFactors',
-    'recommendations', 'actions', 'action_items', 'actionItems',
-    'mitigation', 'mitigation_actions', 'mitigationActions',
-    'early_warning', 'earlyWarning', 'early_warning_indicators',
-    'contacts', 'key_contacts', 'keyContacts', 'roles',
-    'agenda', 'meeting_agenda', 'meetingAgenda',
-    'questions', 'follow_up', 'followUp',
-    'subject', 'subject_line', 'subjectLine',
-    'body', 'email_body', 'emailBody',
-    'overview', 'summary', 'executive_summary',
-    'opportunities', 'cross_sell', 'crossSell',
-    'data_points', 'dataPoints', 'metrics',
-    'hedging_strategies', 'hedgingStrategies',
-    'answer', 'response', 'analysis',
-  ]
-
-  const hasStructured = structuredKeys.some(k => parsed[k] !== undefined)
-  if (!hasStructured && !parsed.text && !parsed.answer && !parsed.message) {
-    // If it's a simple object with just a few string values, treat as key-value
-    const entries = Object.entries(parsed)
-    if (entries.length > 0 && entries.every(([_, v]) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')) {
-      return { isStructured: true, data: parsed }
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    // Unwrap nested result/response patterns from agent SDK
+    if (parsed.result && typeof parsed.result === 'object' && !Array.isArray(parsed.result)) {
+      parsed = parsed.result
     }
-    return { isStructured: false, data: null }
-  }
-
-  return { isStructured: true, data: parsed }
-}
-
-// ── Render a structured JSON response as formatted UI ──
-function renderStructuredData(data: any): React.ReactNode {
-  if (!data || typeof data !== 'object') return null
-
-  const sections: React.ReactNode[] = []
-  let sectionIdx = 0
-
-  // Helper: render a string value as markdown
-  const renderStringField = (label: string, value: string, icon?: React.ReactNode) => {
-    sections.push(
-      <div key={`str-${sectionIdx++}`} className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          {icon ?? <RiArrowRightSLine className="w-4 h-4 text-accent flex-shrink-0" />}
-          <h4 className="font-serif text-sm font-medium text-foreground">{label}</h4>
-        </div>
-        <div className="pl-6">
-          {renderMarkdown(value)}
-        </div>
-      </div>
-    )
-  }
-
-  // Helper: render an array of strings as bullet list
-  const renderStringList = (label: string, items: string[], icon?: React.ReactNode) => {
-    sections.push(
-      <div key={`list-${sectionIdx++}`} className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          {icon ?? <RiArrowRightSLine className="w-4 h-4 text-accent flex-shrink-0" />}
-          <h4 className="font-serif text-sm font-medium text-foreground">{label}</h4>
-        </div>
-        <div className="pl-6 space-y-1.5">
-          {items.map((item, i) => (
-            <div key={i} className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0 mt-1.5" />
-              <span className="text-sm font-sans text-muted-foreground leading-relaxed">{formatInline(item)}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
-  // Helper: render an array of objects as cards
-  const renderObjectList = (label: string, items: any[], icon?: React.ReactNode) => {
-    sections.push(
-      <div key={`objlist-${sectionIdx++}`} className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          {icon ?? <RiArrowRightSLine className="w-4 h-4 text-accent flex-shrink-0" />}
-          <h4 className="font-serif text-sm font-medium text-foreground">{label}</h4>
-        </div>
-        <div className="pl-6 space-y-2">
-          {items.map((item, i) => {
-            if (typeof item === 'string') {
-              return (
-                <div key={i} className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0 mt-1.5" />
-                  <span className="text-sm font-sans text-muted-foreground">{formatInline(item)}</span>
-                </div>
-              )
-            }
-            return (
-              <div key={i} className="p-3 rounded-lg border border-border bg-secondary/20">
-                {Object.entries(item).map(([k, v]) => {
-                  if (v == null || v === '') return null
-                  const displayKey = k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-                  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-                    return (
-                      <div key={k} className="flex items-start gap-2 mb-1 last:mb-0">
-                        <span className="text-xs font-sans text-muted-foreground min-w-[100px] flex-shrink-0">{displayKey}:</span>
-                        <span className="text-sm font-sans text-foreground">{formatInline(String(v))}</span>
-                      </div>
-                    )
-                  }
-                  if (Array.isArray(v)) {
-                    return (
-                      <div key={k} className="mb-1 last:mb-0">
-                        <span className="text-xs font-sans text-muted-foreground">{displayKey}:</span>
-                        <div className="ml-4 mt-0.5 space-y-0.5">
-                          {(v as any[]).map((subItem, j) => (
-                            <div key={j} className="flex items-start gap-1.5">
-                              <span className="w-1 h-1 rounded-full bg-muted-foreground flex-shrink-0 mt-1.5" />
-                              <span className="text-xs font-sans text-muted-foreground">{typeof subItem === 'string' ? subItem : JSON.stringify(subItem)}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  }
-                  return null
-                })}
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    )
-  }
-
-  // ── Process known fields in priority order ──
-
-  // Summary / Overview / Answer
-  const summaryField = data.executive_summary ?? data.summary ?? data.overview ?? data.answer ?? data.analysis ?? data.response
-  if (typeof summaryField === 'string' && summaryField.trim()) {
-    renderStringField('Summary', summaryField, <RiSparklingLine className="w-4 h-4 text-accent flex-shrink-0" />)
-  }
-
-  // Subject line (for email drafts)
-  const subjectField = data.subject ?? data.subject_line ?? data.subjectLine
-  if (typeof subjectField === 'string' && subjectField.trim()) {
-    sections.push(
-      <div key={`subject-${sectionIdx++}`} className="mb-4 p-3 rounded-lg bg-secondary/30 border border-border">
-        <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Subject Line</span>
-        <p className="text-sm font-sans font-medium text-foreground mt-1">{subjectField}</p>
-      </div>
-    )
-  }
-
-  // Email body
-  const bodyField = data.body ?? data.email_body ?? data.emailBody ?? data.email
-  if (typeof bodyField === 'string' && bodyField.trim()) {
-    sections.push(
-      <div key={`body-${sectionIdx++}`} className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          <RiMailLine className="w-4 h-4 text-accent flex-shrink-0" />
-          <h4 className="font-serif text-sm font-medium text-foreground">Email Body</h4>
-        </div>
-        <div className="pl-6 p-3 rounded-lg bg-secondary/10 border border-border font-sans text-sm text-foreground whitespace-pre-wrap leading-relaxed">
-          {formatInline(bodyField)}
-        </div>
-      </div>
-    )
-  }
-
-  // Talking points
-  const talkingPoints = data.talking_points ?? data.talkingPoints ?? data.key_talking_points ?? data.keyTalkingPoints
-  if (Array.isArray(talkingPoints) && talkingPoints.length > 0) {
-    if (typeof talkingPoints[0] === 'string') {
-      renderStringList('Key Talking Points', talkingPoints, <RiCheckDoubleLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />)
-    } else {
-      renderObjectList('Key Talking Points', talkingPoints, <RiCheckDoubleLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />)
+    if (parsed.response?.result && typeof parsed.response.result === 'object') {
+      parsed = parsed.response.result
     }
-  }
 
-  // Recommended products
-  const products = data.recommended_products ?? data.recommendedProducts ?? data.products ?? data.cross_sell ?? data.crossSell
-  if (Array.isArray(products) && products.length > 0) {
-    if (typeof products[0] === 'string') {
-      renderStringList('Recommended Products', products, <RiLineChartLine className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />)
-    } else {
-      renderObjectList('Recommended Products', products, <RiLineChartLine className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />)
+    // If the parsed object only has a 'text' field with markdown, treat as plain text
+    const keys = Object.keys(parsed).filter(k => parsed[k] != null && parsed[k] !== '')
+    if (keys.length === 1 && (keys[0] === 'text' || keys[0] === 'message') && typeof parsed[keys[0]] === 'string') {
+      return { parsed: null, isJson: false }
     }
-  }
 
-  // Opportunities
-  const opportunities = data.opportunities ?? data.top_opportunities
-  if (Array.isArray(opportunities) && opportunities.length > 0) {
-    renderObjectList('Opportunities', opportunities, <RiLightbulbLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />)
-  }
-
-  // Approach / Strategy
-  const strategy = data.approach_strategy ?? data.approachStrategy ?? data.strategy ?? data.approach ?? data.suggested_approach
-  if (typeof strategy === 'string' && strategy.trim()) {
-    renderStringField('Approach Strategy', strategy, <RiLightbulbLine className="w-4 h-4 text-accent flex-shrink-0" />)
-  } else if (Array.isArray(strategy)) {
-    renderObjectList('Approach Strategy', strategy, <RiLightbulbLine className="w-4 h-4 text-accent flex-shrink-0" />)
-  }
-
-  // Timing
-  const timing = data.timing ?? data.timing_recommendations ?? data.timingRecommendations
-  if (typeof timing === 'string' && timing.trim()) {
-    renderStringField('Timing', timing, <RiCalendarLine className="w-4 h-4 text-accent flex-shrink-0" />)
-  } else if (Array.isArray(timing)) {
-    renderObjectList('Timing Recommendations', timing, <RiCalendarLine className="w-4 h-4 text-accent flex-shrink-0" />)
-  }
-
-  // Meeting agenda
-  const agenda = data.agenda ?? data.meeting_agenda ?? data.meetingAgenda
-  if (Array.isArray(agenda) && agenda.length > 0) {
-    if (typeof agenda[0] === 'string') {
-      renderStringList('Meeting Agenda', agenda, <RiCalendarLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />)
-    } else {
-      renderObjectList('Meeting Agenda', agenda, <RiCalendarLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />)
-    }
-  }
-
-  // Questions
-  const questions = data.questions ?? data.questions_to_ask ?? data.questionsToAsk
-  if (Array.isArray(questions) && questions.length > 0) {
-    if (typeof questions[0] === 'string') {
-      renderStringList('Questions to Ask', questions)
-    } else {
-      renderObjectList('Questions to Ask', questions)
-    }
-  }
-
-  // Follow-up / Action Items
-  const followUp = data.follow_up ?? data.followUp ?? data.action_items ?? data.actionItems ?? data.follow_up_actions
-  if (Array.isArray(followUp) && followUp.length > 0) {
-    if (typeof followUp[0] === 'string') {
-      renderStringList('Follow-Up Actions', followUp, <RiCheckDoubleLine className="w-4 h-4 text-accent flex-shrink-0" />)
-    } else {
-      renderObjectList('Follow-Up Actions', followUp, <RiCheckDoubleLine className="w-4 h-4 text-accent flex-shrink-0" />)
-    }
-  }
-
-  // Contacts
-  const contacts = data.contacts ?? data.key_contacts ?? data.keyContacts ?? data.roles ?? data.suggested_contacts
-  if (Array.isArray(contacts) && contacts.length > 0) {
-    renderObjectList('Key Contacts', contacts, <RiContactsLine className="w-4 h-4 text-violet-600 dark:text-violet-400 flex-shrink-0" />)
-  }
-
-  // Risks
-  const risks = data.risks ?? data.risk_factors ?? data.riskFactors
-  if (Array.isArray(risks) && risks.length > 0) {
-    if (typeof risks[0] === 'string') {
-      renderStringList('Risk Factors', risks, <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400 flex-shrink-0" />)
-    } else {
-      renderObjectList('Risk Factors', risks, <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400 flex-shrink-0" />)
-    }
-  }
-
-  // Mitigation
-  const mitigation = data.mitigation ?? data.mitigation_actions ?? data.mitigationActions ?? data.hedging_strategies ?? data.hedgingStrategies
-  if (Array.isArray(mitigation) && mitigation.length > 0) {
-    if (typeof mitigation[0] === 'string') {
-      renderStringList('Mitigation Strategies', mitigation, <RiShieldCheckLine className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />)
-    } else {
-      renderObjectList('Mitigation Strategies', mitigation, <RiShieldCheckLine className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />)
-    }
-  }
-
-  // Early warning
-  const earlyWarning = data.early_warning ?? data.earlyWarning ?? data.early_warning_indicators ?? data.warning_indicators
-  if (Array.isArray(earlyWarning) && earlyWarning.length > 0) {
-    if (typeof earlyWarning[0] === 'string') {
-      renderStringList('Early Warning Indicators', earlyWarning, <RiAlertLine className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />)
-    } else {
-      renderObjectList('Early Warning Indicators', earlyWarning, <RiAlertLine className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" />)
-    }
-  }
-
-  // Recommendations / Actions
-  const recommendations = data.recommendations ?? data.actions ?? data.suggested_actions ?? data.recommended_actions
-  if (Array.isArray(recommendations) && recommendations.length > 0) {
-    if (typeof recommendations[0] === 'string') {
-      renderStringList('Recommendations', recommendations, <RiLightbulbLine className="w-4 h-4 text-accent flex-shrink-0" />)
-    } else {
-      renderObjectList('Recommendations', recommendations, <RiLightbulbLine className="w-4 h-4 text-accent flex-shrink-0" />)
-    }
-  }
-
-  // Data points / metrics
-  const dataPoints = data.data_points ?? data.dataPoints ?? data.metrics ?? data.key_metrics
-  if (Array.isArray(dataPoints) && dataPoints.length > 0) {
-    sections.push(
-      <div key={`dp-${sectionIdx++}`} className="mb-4">
-        <div className="flex items-center gap-2 mb-2">
-          <RiLineChartLine className="w-4 h-4 text-accent flex-shrink-0" />
-          <h4 className="font-serif text-sm font-medium text-foreground">Key Metrics</h4>
-        </div>
-        <div className="pl-6 space-y-1.5">
-          {dataPoints.map((dp: any, i: number) => (
-            <div key={i} className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-secondary/20">
-              <span className="text-sm font-sans text-foreground">{dp?.metric ?? dp?.name ?? dp?.label ?? Object.keys(dp)[0] ?? ''}</span>
-              <span className="text-sm font-mono text-accent font-medium">{dp?.value ?? dp?.amount ?? Object.values(dp)[1] ?? ''}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
-  // ── Catch any remaining top-level fields not yet rendered ──
-  const renderedKeys = new Set([
-    'executive_summary', 'summary', 'overview', 'answer', 'analysis', 'response',
-    'subject', 'subject_line', 'subjectLine',
-    'body', 'email_body', 'emailBody', 'email',
-    'talking_points', 'talkingPoints', 'key_talking_points', 'keyTalkingPoints',
-    'recommended_products', 'recommendedProducts', 'products', 'cross_sell', 'crossSell',
-    'opportunities', 'top_opportunities',
-    'approach_strategy', 'approachStrategy', 'strategy', 'approach', 'suggested_approach',
-    'timing', 'timing_recommendations', 'timingRecommendations',
-    'agenda', 'meeting_agenda', 'meetingAgenda',
-    'questions', 'questions_to_ask', 'questionsToAsk',
-    'follow_up', 'followUp', 'action_items', 'actionItems', 'follow_up_actions',
-    'contacts', 'key_contacts', 'keyContacts', 'roles', 'suggested_contacts',
-    'risks', 'risk_factors', 'riskFactors',
-    'mitigation', 'mitigation_actions', 'mitigationActions', 'hedging_strategies', 'hedgingStrategies',
-    'early_warning', 'earlyWarning', 'early_warning_indicators', 'warning_indicators',
-    'recommendations', 'actions', 'suggested_actions', 'recommended_actions',
-    'data_points', 'dataPoints', 'metrics', 'key_metrics',
-    'text', 'message', 'confidence', 'sources',
-  ])
-
-  Object.entries(data).forEach(([key, value]) => {
-    if (renderedKeys.has(key) || value == null || value === '') return
-    const displayKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-
-    if (typeof value === 'string') {
-      renderStringField(displayKey, value)
-    } else if (Array.isArray(value) && value.length > 0) {
-      if (typeof value[0] === 'string') {
-        renderStringList(displayKey, value)
-      } else if (typeof value[0] === 'object') {
-        renderObjectList(displayKey, value)
-      }
-    } else if (typeof value === 'object' && !Array.isArray(value)) {
-      // Nested object — render as key-value pairs
-      const entries = Object.entries(value as Record<string, any>)
-      if (entries.length > 0) {
-        sections.push(
-          <div key={`nested-${sectionIdx++}`} className="mb-4">
-            <div className="flex items-center gap-2 mb-2">
-              <RiArrowRightSLine className="w-4 h-4 text-accent flex-shrink-0" />
-              <h4 className="font-serif text-sm font-medium text-foreground">{displayKey}</h4>
-            </div>
-            <div className="pl-6 p-3 rounded-lg border border-border bg-secondary/20 space-y-1.5">
-              {entries.map(([k, v]) => {
-                if (v == null || v === '') return null
-                const subKey = k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-                return (
-                  <div key={k} className="flex items-start gap-2">
-                    <span className="text-xs font-sans text-muted-foreground min-w-[100px] flex-shrink-0">{subKey}:</span>
-                    <span className="text-sm font-sans text-foreground">{typeof v === 'string' ? formatInline(v) : JSON.stringify(v)}</span>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )
+    // If it has a text field that looks like the full response (very long), and no other meaningful fields
+    if (keys.length <= 2 && parsed.text && typeof parsed.text === 'string' && parsed.text.length > 200) {
+      // Check if there are any other meaningful (non-text, non-message) fields
+      const otherKeys = keys.filter(k => k !== 'text' && k !== 'message')
+      if (otherKeys.length === 0) {
+        return { parsed: null, isJson: false }
       }
     }
-  })
 
-  // If we have a text/message field as fallback, render it too
-  if (data.text && typeof data.text === 'string' && !summaryField) {
-    renderStringField('Details', data.text)
-  }
-  if (data.message && typeof data.message === 'string' && !summaryField && !data.text) {
-    renderStringField('Details', data.message)
+    return { parsed, isJson: true }
   }
 
-  return sections.length > 0 ? <>{sections}</> : null
+  return { parsed: null, isJson: false }
 }
 
 // ── Copy to clipboard helper ──
@@ -559,7 +510,7 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
     accentColor: 'text-accent',
   }
 
-  // Parse result for structured rendering
+  // Determine content to render
   let renderedContent: React.ReactNode = null
 
   if (state.loading) {
@@ -573,13 +524,30 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
       </div>
     )
   } else if (state.result) {
-    const { isStructured, data } = tryParseStructured(state.result)
-    if (isStructured && data) {
-      const structuredContent = renderStructuredData(data)
-      renderedContent = structuredContent ?? renderMarkdown(state.result)
+    const { parsed, isJson } = extractData(state.result)
+
+    if (isJson && parsed) {
+      // Structured JSON — render with universal renderer
+      const structured = renderStructuredContent(parsed)
+      renderedContent = structured ?? renderMarkdown(state.result)
     } else {
-      // Plain text / markdown
-      renderedContent = renderMarkdown(state.result)
+      // Plain text / markdown — check if the raw string itself is the text from a text-only response
+      const plainText = parsed === null && !isJson
+        ? state.result
+        : state.result
+
+      // Try to extract text from a text-only JSON response
+      let displayText = plainText
+      try {
+        const quick = JSON.parse(plainText)
+        if (quick && typeof quick === 'object') {
+          displayText = quick.text ?? quick.message ?? quick.answer ?? plainText
+        }
+      } catch {
+        // Not JSON, use as-is
+      }
+
+      renderedContent = renderMarkdown(displayText)
     }
   }
 
