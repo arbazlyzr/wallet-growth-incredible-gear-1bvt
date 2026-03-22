@@ -14,7 +14,7 @@ import {
   RiRefreshLine, RiLoader4Line, RiMenuLine, RiCloseLine, RiPulseLine,
   RiRobotLine, RiSendPlaneLine, RiChatSmile2Line, RiArrowRightSLine,
   RiGlobalLine, RiArrowLeftSLine, RiArrowRightLine,
-  RiSunLine, RiMoonLine
+  RiSunLine, RiMoonLine, RiNewspaperLine
 } from 'react-icons/ri'
 
 import DashboardSection from './sections/DashboardSection'
@@ -22,6 +22,7 @@ import Client360Section from './sections/Client360Section'
 import ProspectsSection from './sections/ProspectsSection'
 import RiskMonitorSection from './sections/RiskMonitorSection'
 import AccountPlansSection from './sections/AccountPlansSection'
+import NewsSection from './sections/NewsSection'
 
 const MANAGER_AGENT_ID = '69b869aea4bc5b5556d8e19b'
 const PORTFOLIO_AGENT_ID = '69b8695e07a69b5a224179e0'
@@ -36,7 +37,7 @@ export const RM_NAME = 'Sarah Chen'
 export const RM_TITLE = 'Director, Energy & Natural Resources'
 export const RM_SECTORS = ['Energy', 'Mining', 'Utilities', 'Industrials']
 
-type NavPage = 'dashboard' | 'client360' | 'prospects' | 'risk' | 'plans'
+type NavPage = 'dashboard' | 'client360' | 'prospects' | 'risk' | 'plans' | 'news'
 
 const NAV_ITEMS: { key: NavPage; label: string; icon: React.ReactNode }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: <RiDashboardLine className="w-5 h-5" /> },
@@ -44,6 +45,7 @@ const NAV_ITEMS: { key: NavPage; label: string; icon: React.ReactNode }[] = [
   { key: 'prospects', label: 'Prospects', icon: <RiSearchEyeLine className="w-5 h-5" /> },
   { key: 'risk', label: 'Risk Monitor', icon: <RiShieldCheckLine className="w-5 h-5" /> },
   { key: 'plans', label: 'Account Plans', icon: <RiFileTextLine className="w-5 h-5" /> },
+  { key: 'news', label: 'News', icon: <RiNewspaperLine className="w-5 h-5" /> },
 ]
 
 const AGENTS = [
@@ -336,6 +338,14 @@ function getSuggestedQuestions(page: NavPage, companyName?: string): string[] {
       'What are the trade signals for Telecom sector companies?',
       'Which companies have insolvency or dissolution filings?',
       'List all high-severity risks in the portfolio'
+    ]
+  }
+  if (page === 'news') {
+    return [
+      'What are the latest FCA regulatory announcements affecting our portfolio?',
+      'Summarise recent Bank of England interest rate commentary',
+      'What corporate actions or filings have our FTSE 100 clients made recently?',
+      'What are the latest sector trends for Energy and Mining in the UK?',
     ]
   }
   if (page === 'plans') {
@@ -756,6 +766,9 @@ Generate dashboard insights with:
               )}
               {activePage === 'plans' && (
                 <AccountPlansSection companies={[]} allData={effectiveData} portfolioCompanies={ACTIVE_CLIENTS} prospectClients={PROSPECT_CLIENTS} />
+              )}
+              {activePage === 'news' && (
+                <NewsSection portfolioCompanies={PORTFOLIO_COMPANIES} onCompanyClick={handleCompanyClick} />
               )}
             </div>
 
