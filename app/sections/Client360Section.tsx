@@ -565,7 +565,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                   <span className="font-mono text-foreground font-medium">{pc.bank_share_est_pct != null ? `${pc.bank_share_est_pct}%` : 'N/A'}</span>
                 </div>
                 <div className="flex items-center justify-between text-sm font-sans">
-                  <span className="text-muted-foreground">Cross-Sell Gap</span>
+                  <span className="text-muted-foreground">Wallet Growth Gap</span>
                   <span className="font-mono text-emerald-600 dark:text-emerald-400 font-medium">{fmtNum(pc.cross_sell_gap_gbp_m, 'M')}</span>
                 </div>
                 {/* Bank share bar */}
@@ -596,7 +596,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
           </div>
         )}
 
-        {/* Products: Existing + Cross-Sell */}
+        {/* Products: Existing + Opportunities */}
         {pc && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Existing Products */}
@@ -616,11 +616,11 @@ export default function Client360Section({ company, allData, rmAssignments, clie
               </div>
             )}
 
-            {/* Products Not Held = Cross-Sell Opportunities */}
+            {/* Products Not Held = Growth Opportunities */}
             {Array.isArray(pc.products_not_held) && pc.products_not_held.length > 0 && (
               <div>
                 <h4 className="text-xs font-sans text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1.5">
-                  <RiStarLine className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> Cross-Sell Opportunities ({pc.products_not_held.length})
+                  <RiStarLine className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> Growth Opportunities ({pc.products_not_held.length})
                 </h4>
                 <div className="space-y-1">
                   {pc.products_not_held.map((prod: string, i: number) => (
@@ -710,7 +710,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                   <div className="flex items-center gap-3 text-accent">
                     <RiLoader4Line className="w-5 h-5 animate-spin" />
                     <div>
-                      <p className="text-sm font-sans font-medium">AI Agent analyzing cross-sell opportunities...</p>
+                      <p className="text-sm font-sans font-medium">AI Agent analyzing growth opportunities...</p>
                       <p className="text-xs font-sans text-muted-foreground mt-0.5">Searching KB for product gaps and revenue potential for {companyName}</p>
                     </div>
                   </div>

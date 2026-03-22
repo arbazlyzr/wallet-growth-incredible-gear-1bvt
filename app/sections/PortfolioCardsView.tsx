@@ -111,7 +111,7 @@ export default function PortfolioCardsView({ portfolioCompanies, onCompanySelect
                 <RiStarLine className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               </div>
               <div>
-                <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Cross-Sell Gap</span>
+                <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Wallet Growth Gap</span>
                 <p className="font-serif text-base font-semibold text-accent">{totalCrossSell.toFixed(1)}M</p>
               </div>
             </div>
@@ -192,7 +192,7 @@ export default function PortfolioCardsView({ portfolioCompanies, onCompanySelect
       {/* Results count */}
       <div className="flex items-center justify-between">
         <p className="text-xs font-sans text-muted-foreground">{filtered.length} of {companies.length} companies</p>
-        <p className="text-xs font-sans text-muted-foreground">Sorted by cross-sell opportunity</p>
+        <p className="text-xs font-sans text-muted-foreground">Sorted by wallet growth opportunity</p>
       </div>
 
       {/* Company Cards Grid */}
@@ -277,7 +277,7 @@ export default function PortfolioCardsView({ portfolioCompanies, onCompanySelect
                     {gapProducts.length > 0 && (
                       <div className="flex items-center gap-1.5">
                         <RiStarLine className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-                        <span className="text-amber-700 dark:text-amber-400 font-medium">{gapProducts.length} cross-sell targets</span>
+                        <span className="text-amber-700 dark:text-amber-400 font-medium">{gapProducts.length} opportunity targets</span>
                       </div>
                     )}
                   </div>

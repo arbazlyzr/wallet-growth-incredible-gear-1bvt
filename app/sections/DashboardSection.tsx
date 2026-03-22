@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -11,10 +11,12 @@ import type { PortfolioCompany } from '../page'
 import {
   RiAlertLine, RiBarChartBoxLine, RiBriefcaseLine, RiGroupLine,
   RiPulseLine, RiStarLine, RiArrowRightSLine, RiShieldCheckLine,
-  RiLineChartLine, RiStackLine, RiLightbulbLine, RiRadarLine,
-  RiFlashlightLine, RiEyeLine, RiErrorWarningLine, RiCheckboxCircleLine,
-  RiPercentLine, RiCloseLine, RiFileLine, RiFlashlightFill,
-  RiLoader4Line
+  RiLineChartLine, RiStackLine, RiLightbulbLine,
+  RiFlashlightLine, RiEyeLine, RiPercentLine,
+  RiFlashlightFill, RiLoader4Line, RiNewspaperLine,
+  RiMailSendLine, RiFileTextLine, RiHeartPulseLine,
+  RiCheckboxCircleLine, RiErrorWarningLine,
+  RiArrowUpLine, RiArrowDownLine
 } from 'react-icons/ri'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
@@ -71,23 +73,6 @@ function getSectorTextColor(sector: string): string {
   return colors[sector] || 'text-accent'
 }
 
-function getRatingColor(rating: string): string {
-  if (rating.startsWith('AA')) return 'bg-emerald-500 dark:bg-emerald-600'
-  if (rating === 'A+' || rating === 'A') return 'bg-emerald-400 dark:bg-emerald-500'
-  if (rating === 'A-') return 'bg-blue-500 dark:bg-blue-600'
-  if (rating.startsWith('BBB')) return 'bg-amber-500 dark:bg-amber-600'
-  if (rating.startsWith('BB')) return 'bg-red-500 dark:bg-red-600'
-  return 'bg-stone-400 dark:bg-stone-500'
-}
-
-function getRatingBadgeClasses(rating: string): string {
-  if (rating.startsWith('AA') || rating === 'A+' || rating === 'A') return 'bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800'
-  if (rating === 'A-') return 'bg-blue-100 text-blue-700 border border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800'
-  if (rating.startsWith('BBB')) return 'bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800'
-  if (rating.startsWith('BB')) return 'bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800'
-  return 'bg-stone-100 text-stone-700 border border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800'
-}
-
 function getSignalTypeStyle(type: string): string {
   const t = (type ?? '').toLowerCase()
   if (t === 'critical') return 'bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800'
@@ -97,13 +82,7 @@ function getSignalTypeStyle(type: string): string {
   return 'bg-stone-100 text-stone-700 border border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800'
 }
 
-function getStrategicColor(level: string): string {
-  if (level === 'Very High') return 'bg-emerald-500 dark:bg-emerald-600'
-  if (level === 'High') return 'bg-blue-500 dark:bg-blue-600'
-  return 'bg-amber-500 dark:bg-amber-600'
-}
-
-// ── Hex colors for SVG pie chart (Tailwind classes don't work in SVG fill) ──
+// ── Hex colors for SVG pie chart ──
 function getSectorHexColor(sector: string): string {
   const colors: Record<string, string> = {
     'Energy': '#f59e0b',
@@ -126,27 +105,23 @@ function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; co
   const cx = 100
   const cy = 100
   const outerRadius = 90
-  const innerRadius = 55 // donut chart
+  const innerRadius = 55
 
   if (data.length === 0) return <p className="text-sm text-muted-foreground font-sans">No sector data available.</p>
 
-  // Calculate total for arc computation
   const total = data.reduce((sum, s) => sum + s.wallet, 0)
   if (total === 0) return <p className="text-sm text-muted-foreground font-sans">No wallet data available.</p>
 
-  // Build arcs
-  let cumulativeAngle = -90 // start from top
+  let cumulativeAngle = -90
   const arcs = data.map((s, i) => {
     const sliceAngle = (s.wallet / total) * 360
     const startAngle = cumulativeAngle
     const endAngle = cumulativeAngle + sliceAngle
     cumulativeAngle = endAngle
 
-    // Convert angles to radians
     const startRad = (startAngle * Math.PI) / 180
     const endRad = (endAngle * Math.PI) / 180
 
-    // Calculate arc points
     const x1Outer = cx + outerRadius * Math.cos(startRad)
     const y1Outer = cy + outerRadius * Math.sin(startRad)
     const x2Outer = cx + outerRadius * Math.cos(endRad)
@@ -166,19 +141,11 @@ function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; co
       'Z'
     ].join(' ')
 
-    // Label position (midpoint of arc, at middle radius)
-    const midAngle = (startAngle + endAngle) / 2
-    const midRad = (midAngle * Math.PI) / 180
-    const labelRadius = outerRadius + 14
-    const labelX = cx + labelRadius * Math.cos(midRad)
-    const labelY = cy + labelRadius * Math.sin(midRad)
-
-    return { pathD, color: getSectorHexColor(s.sector), sector: s.sector, percentage: s.percentage, wallet: s.wallet, count: s.count, labelX, labelY, midAngle, index: i }
+    return { pathD, color: getSectorHexColor(s.sector), sector: s.sector, percentage: s.percentage, wallet: s.wallet, count: s.count, index: i }
   })
 
   return (
     <div className="flex flex-col items-center gap-4">
-      {/* SVG Pie Chart */}
       <div className="relative">
         <svg viewBox="0 0 200 200" width="220" height="220" className="drop-shadow-sm">
           {arcs.map((arc) => (
@@ -194,13 +161,11 @@ function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; co
               onMouseLeave={() => setHoveredIndex(null)}
             />
           ))}
-          {/* Center label */}
           <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground font-serif text-[13px] font-semibold">{`\u00A3${totalWalletValue}M`}</text>
           <text x={cx} y={cy + 10} textAnchor="middle" className="fill-muted-foreground font-sans text-[8px]">Total Wallet</text>
         </svg>
       </div>
 
-      {/* Legend Grid */}
       <div className="w-full grid grid-cols-2 gap-x-4 gap-y-2">
         {data.map((s, i) => (
           <div
@@ -255,6 +220,16 @@ function renderMarkdown(text: string) {
 function SkeletonDashboard() {
   return (
     <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-3">
+        <Card className="bg-card border-border">
+          <CardContent className="p-4">
+            <Skeleton className="h-3 w-24 mb-3" />
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full mb-2" />
+            ))}
+          </CardContent>
+        </Card>
+      </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
         {Array.from({ length: 5 }).map((_, i) => (
           <Card key={i} className="bg-card border-border">
@@ -267,32 +242,13 @@ function SkeletonDashboard() {
         ))}
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <Card className="bg-card border-border">
-          <CardContent className="p-6">
-            <Skeleton className="h-5 w-40 mb-4" />
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="mb-3">
-                <Skeleton className="h-3 w-24 mb-1.5" />
-                <Skeleton className="h-5 w-full" />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="p-6">
-            <Skeleton className="h-5 w-40 mb-4" />
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-16 w-full mb-3" />
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {Array.from({ length: 3 }).map((_, i) => (
+        {Array.from({ length: 2 }).map((_, i) => (
           <Card key={i} className="bg-card border-border">
-            <CardContent className="p-5">
-              <Skeleton className="h-5 w-32 mb-3" />
-              <Skeleton className="h-24 w-full" />
+            <CardContent className="p-6">
+              <Skeleton className="h-5 w-40 mb-4" />
+              {Array.from({ length: 4 }).map((_, j) => (
+                <Skeleton key={j} className="h-16 w-full mb-3" />
+              ))}
             </CardContent>
           </Card>
         ))}
@@ -301,166 +257,92 @@ function SkeletonDashboard() {
   )
 }
 
-// ── Risk / Opportunity Matrix (SVG Scatter Plot) ──────────────────────────
-function RiskOpportunityMatrix({ companies, onCompanyClick }: { companies: PortfolioCompany[]; onCompanyClick: (c: any) => void }) {
-  const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null)
+// ── Portfolio Health Score Ring ──────────────────────────
+function PortfolioHealthScore({ companies, riskCompanies }: { companies: PortfolioCompany[]; riskCompanies: PortfolioCompany[] }) {
+  if (!Array.isArray(companies) || companies.length === 0) {
+    return <p className="text-sm text-muted-foreground font-sans">No portfolio data available.</p>
+  }
 
-  // Derive likelihood (Y) and impact (X) from company data
-  // Likelihood: based on signal_type + rating_outlook + leverage
-  // Impact: based on wallet size + cross-sell gap + strategic importance
-  const nodes = React.useMemo(() => {
-    return companies.map((co, i) => {
-      // Likelihood score (0-100): higher = more likely to face risk or opportunity
-      let likelihood = 50
-      const st = (co?.signal_type ?? '').toLowerCase()
-      if (st === 'critical') likelihood += 30
-      else if (st === 'watch') likelihood += 15
-      else if (st === 'opportunity') likelihood -= 10
-      else if (st === 'active') likelihood -= 5
-      const outlook = (co?.rating_outlook ?? '').toLowerCase()
-      if (outlook === 'negative') likelihood += 15
-      else if (outlook === 'positive') likelihood -= 10
-      const leverage = co?.leverage_ratio ?? 0.5
-      if (leverage > 1.5) likelihood += 10
-      else if (leverage > 1) likelihood += 5
-      else if (leverage < 0.3) likelihood -= 5
-      likelihood = Math.max(5, Math.min(95, likelihood))
+  // Compute health score (0-100) based on multiple factors
+  const total = companies.length
+  const criticalCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical').length
+  const watchCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'watch').length
+  const negOutlookCount = companies.filter(c => (c?.rating_outlook ?? '').toLowerCase() === 'negative').length
+  const highLeverageCount = companies.filter(c => (c?.leverage_ratio ?? 0) > 3.0).length
+  const opportunityCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'opportunity').length
+  const activeCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'active').length
 
-      // Impact score (0-100): higher = larger financial impact
-      let impact = 30
-      const wallet = co?.wallet_estimate_gbp_m ?? 0
-      if (wallet >= 40) impact += 25
-      else if (wallet >= 20) impact += 15
-      else if (wallet >= 10) impact += 8
-      const gap = co?.cross_sell_gap_gbp_m ?? 0
-      if (gap >= 5) impact += 20
-      else if (gap >= 3) impact += 12
-      else if (gap >= 1) impact += 5
-      const strategic = (co?.strategic_importance ?? '').toLowerCase()
-      if (strategic.includes('very high')) impact += 15
-      else if (strategic.includes('high')) impact += 8
-      else if (strategic.includes('medium')) impact += 3
-      impact = Math.max(5, Math.min(95, impact))
+  // Deductions: critical (-15 each), watch (-8 each), neg outlook (-10 each), high leverage (-5 each)
+  // Bonuses: opportunity (+3 each), active (+2 each)
+  let score = 85 // baseline
+  score -= criticalCount * 15
+  score -= watchCount * 8
+  score -= negOutlookCount * 10
+  score -= highLeverageCount * 5
+  score += opportunityCount * 3
+  score += activeCount * 2
+  score = Math.max(0, Math.min(100, score))
 
-      // Color based on signal type
-      const colorMap: Record<string, string> = {
-        critical: '#ef4444',
-        watch: '#f59e0b',
-        opportunity: '#10b981',
-        active: '#3b82f6',
-      }
-      const color = colorMap[st] || '#6366f1'
+  // Determine color and label
+  let color = '#10b981' // green
+  let label = 'Healthy'
+  let bgRing = '#dcfce7'
+  if (score < 50) { color = '#ef4444'; label = 'At Risk'; bgRing = '#fecaca' }
+  else if (score < 70) { color = '#f59e0b'; label = 'Moderate'; bgRing = '#fef3c7' }
+  else if (score < 85) { color = '#3b82f6'; label = 'Good'; bgRing = '#dbeafe' }
 
-      // Label: first letter of company
-      const label = (co?.name ?? 'X').charAt(0).toUpperCase()
+  // SVG ring
+  const r = 60
+  const cx = 80
+  const cy = 80
+  const circumference = 2 * Math.PI * r
+  const offset = circumference - (score / 100) * circumference
 
-      return { likelihood, impact, color, label, name: co?.name ?? 'Unknown', sector: co?.sector ?? '', signalType: st, index: i }
-    })
-  }, [companies])
-
-  // SVG dimensions
-  const svgW = 400
-  const svgH = 300
-  const padL = 40
-  const padR = 20
-  const padT = 20
-  const padB = 36
-  const plotW = svgW - padL - padR
-  const plotH = svgH - padT - padB
-
-  // Axis labels
-  const xLabels = ['Low', 'Medium', 'High', 'Critical']
-  const yLabels = ['Low', 'Medium', 'High', 'Very High']
+  // Health breakdown items
+  const breakdownItems = [
+    { label: 'Critical Signals', count: criticalCount, bad: true },
+    { label: 'Watch Signals', count: watchCount, bad: true },
+    { label: 'Negative Outlook', count: negOutlookCount, bad: true },
+    { label: 'High Leverage (>3x)', count: highLeverageCount, bad: true },
+    { label: 'Opportunities', count: opportunityCount, bad: false },
+    { label: 'Active/Stable', count: activeCount, bad: false },
+  ].filter(item => item.count > 0)
 
   return (
-    <div className="flex flex-col gap-3">
-      <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full" style={{ maxHeight: '340px' }}>
-        <defs>
-          {/* Gradient background for risk zones */}
-          <linearGradient id="riskGradientX" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#dcfce7" stopOpacity="0.4" />
-            <stop offset="50%" stopColor="#fef9c3" stopOpacity="0.4" />
-            <stop offset="100%" stopColor="#fecaca" stopOpacity="0.5" />
-          </linearGradient>
-          <linearGradient id="riskGradientY" x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%" stopColor="transparent" stopOpacity="0" />
-            <stop offset="100%" stopColor="#fecaca" stopOpacity="0.3" />
-          </linearGradient>
-        </defs>
-
-        {/* Background gradient */}
-        <rect x={padL} y={padT} width={plotW} height={plotH} fill="url(#riskGradientX)" rx="4" />
-        <rect x={padL} y={padT} width={plotW} height={plotH} fill="url(#riskGradientY)" rx="4" />
-
-        {/* Grid lines */}
-        {[0.25, 0.5, 0.75].map((frac, i) => (
-          <React.Fragment key={`grid-${i}`}>
-            <line x1={padL + plotW * frac} y1={padT} x2={padL + plotW * frac} y2={padT + plotH} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="3,3" />
-            <line x1={padL} y1={padT + plotH * frac} x2={padL + plotW} y2={padT + plotH * frac} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="3,3" />
-          </React.Fragment>
-        ))}
-
-        {/* Axes */}
-        <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="var(--border)" strokeWidth="1" />
-        <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="var(--border)" strokeWidth="1" />
-
-        {/* X-axis labels (Impact) */}
-        {xLabels.map((lbl, i) => (
-          <text key={`x-${i}`} x={padL + (plotW / (xLabels.length)) * (i + 0.5)} y={svgH - 6} textAnchor="middle" className="fill-muted-foreground font-sans text-[8px]">{lbl}</text>
-        ))}
-        <text x={padL + plotW / 2} y={svgH - 18} textAnchor="middle" className="fill-muted-foreground font-sans text-[7px] uppercase tracking-wider">Impact</text>
-
-        {/* Y-axis labels (Likelihood) */}
-        {yLabels.map((lbl, i) => (
-          <text key={`y-${i}`} x={padL - 6} y={padT + plotH - (plotH / yLabels.length) * (i + 0.5) + 3} textAnchor="end" className="fill-muted-foreground font-sans text-[8px]">{lbl}</text>
-        ))}
-        <text x={12} y={padT + plotH / 2} textAnchor="middle" className="fill-muted-foreground font-sans text-[7px] uppercase tracking-wider" transform={`rotate(-90, 12, ${padT + plotH / 2})`}>Likelihood</text>
-
-        {/* Plot company nodes */}
-        {nodes.map((node) => {
-          const cx = padL + (node.impact / 100) * plotW
-          const cy = padT + plotH - (node.likelihood / 100) * plotH
-          const isHovered = hoveredIdx === node.index
-          const r = isHovered ? 16 : 13
-
-          return (
-            <g
-              key={node.index}
-              className="cursor-pointer transition-all duration-200"
-              onMouseEnter={() => setHoveredIdx(node.index)}
-              onMouseLeave={() => setHoveredIdx(null)}
-              onClick={() => onCompanyClick({ company_name: node.name, sector: node.sector })}
-              opacity={hoveredIdx === null || isHovered ? 1 : 0.45}
-            >
-              {/* Shadow */}
-              <circle cx={cx + 1} cy={cy + 1} r={r} fill="rgba(0,0,0,0.12)" />
-              {/* Main circle */}
-              <circle cx={cx} cy={cy} r={r} fill={node.color} stroke="var(--card)" strokeWidth="2" />
-              {/* Label */}
-              <text x={cx} y={cy + 4} textAnchor="middle" className="font-sans font-bold text-[10px]" fill="white">{node.label}</text>
-              {/* Tooltip on hover */}
-              {isHovered && (
-                <>
-                  <rect x={cx - 55} y={cy - r - 28} width="110" height="22" rx="4" fill="var(--popover)" stroke="var(--border)" strokeWidth="0.5" />
-                  <text x={cx} y={cy - r - 14} textAnchor="middle" className="font-sans text-[9px] font-medium" fill="var(--popover-foreground)">{node.name}</text>
-                </>
-              )}
-            </g>
-          )
-        })}
+    <div className="flex flex-col items-center gap-4">
+      <svg viewBox="0 0 160 160" width="180" height="180">
+        {/* Background ring */}
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--secondary)" strokeWidth="12" />
+        {/* Progress ring */}
+        <circle
+          cx={cx} cy={cy} r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="12"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          transform={`rotate(-90 ${cx} ${cy})`}
+          className="transition-all duration-1000 ease-out"
+        />
+        {/* Score text */}
+        <text x={cx} y={cy - 4} textAnchor="middle" className="fill-foreground font-serif text-[28px] font-bold">{score}</text>
+        <text x={cx} y={cy + 14} textAnchor="middle" className="fill-muted-foreground font-sans text-[10px] uppercase tracking-wider">{label}</text>
       </svg>
 
-      {/* Legend */}
-      <div className="flex items-center justify-center gap-4 flex-wrap">
-        {[
-          { label: 'Critical', color: '#ef4444' },
-          { label: 'Watch', color: '#f59e0b' },
-          { label: 'Opportunity', color: '#10b981' },
-          { label: 'Active', color: '#3b82f6' },
-        ].map((item) => (
-          <div key={item.label} className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: item.color }} />
-            <span className="text-[10px] font-sans text-muted-foreground">{item.label}</span>
+      {/* Breakdown */}
+      <div className="w-full space-y-1.5">
+        {breakdownItems.map((item, i) => (
+          <div key={i} className="flex items-center justify-between text-xs font-sans">
+            <div className="flex items-center gap-1.5">
+              {item.bad ? (
+                <RiArrowDownLine className="w-3 h-3 text-red-500 dark:text-red-400" />
+              ) : (
+                <RiArrowUpLine className="w-3 h-3 text-emerald-500 dark:text-emerald-400" />
+              )}
+              <span className="text-muted-foreground">{item.label}</span>
+            </div>
+            <span className={`font-mono font-medium ${item.bad ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{item.count}</span>
           </div>
         ))}
       </div>
@@ -468,52 +350,93 @@ function RiskOpportunityMatrix({ companies, onCompanyClick }: { companies: Portf
   )
 }
 
+// ── News Feed Item ──────────────────────────
+function NewsFeedItem({ headline, source, impact, onClick }: { headline: string; source: string; impact: string; onClick?: () => void }) {
+  const sourceColorMap: Record<string, string> = {
+    'Financial Times': 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800',
+    'Bloomberg': 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800',
+    'Reuters': 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800',
+    'Wall Street Journal': 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800',
+    'Internal KB': 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800',
+  }
+  const sourceClass = sourceColorMap[source] || 'bg-accent/10 text-accent border-accent/20'
+
+  return (
+    <div
+      className="flex items-start gap-3 p-3 rounded-lg border border-border bg-secondary/20 hover:bg-secondary/40 cursor-pointer transition-colors"
+      onClick={onClick}
+    >
+      <RiNewspaperLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-sans text-foreground leading-snug">{headline}</p>
+        <div className="flex items-center gap-2 mt-1.5">
+          <span className={`inline-flex items-center text-[10px] font-sans font-medium px-1.5 py-0.5 rounded border ${sourceClass}`}>{source}</span>
+          <span className="text-xs font-sans text-muted-foreground">{impact}</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ── KPI Card ──────────────────────────
+function KPICard({ title, value, subtitle, icon, accentColor }: {
+  title: string
+  value: string
+  subtitle?: string
+  icon: React.ReactNode
+  accentColor?: string
+}) {
+  return (
+    <Card className="bg-card border-border hover:shadow-md transition-shadow">
+      <CardContent className="p-4">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-muted-foreground text-[10px] font-sans uppercase tracking-widest">{title}</span>
+          <span className={accentColor ?? 'text-accent'}>{icon}</span>
+        </div>
+        <div className="font-serif text-xl font-semibold text-foreground tracking-tight">{value}</div>
+        {subtitle && (
+          <p className="text-xs font-sans text-muted-foreground mt-1">{subtitle}</p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 // ── Concentration Heatmap ──────────────────────────
 function ConcentrationHeatmap({ companies, onCompanyClick }: { companies: PortfolioCompany[]; onCompanyClick: (c: any) => void }) {
-  // Product categories for columns
   const PRODUCT_COLS = ['Trade Finance', 'FX Hedging', 'Credit Facility', 'Cash Management', 'ESG-Linked', 'Supply Chain']
 
-  // Determine product concentration level for a company+product
   function getProductLevel(co: PortfolioCompany, product: string): 'held' | 'gap' | 'need' | 'none' {
     const existing = Array.isArray(co?.existing_products_likely) ? co.existing_products_likely : []
     const notHeld = Array.isArray(co?.products_not_held) ? co.products_not_held : []
     const needs = Array.isArray(co?.banking_needs) ? co.banking_needs : []
     const pLower = product.toLowerCase()
-    // Check if held
     if (existing.some(p => p.toLowerCase().includes(pLower) || pLower.split(' ').every(w => p.toLowerCase().includes(w)))) return 'held'
-    // Check if gap (not held)
     if (notHeld.some(p => p.toLowerCase().includes(pLower) || pLower.split(' ').every(w => p.toLowerCase().includes(w)))) return 'gap'
-    // Check if mentioned in banking needs
     if (needs.some(n => n.toLowerCase().includes(pLower) || pLower.split(' ').every(w => n.toLowerCase().includes(w)))) return 'need'
     return 'none'
   }
 
-  // Determine risk-based cell color
   function getCellStyle(co: PortfolioCompany, product: string): { bg: string; text: string; label: string } {
     const level = getProductLevel(co, product)
     const st = (co?.signal_type ?? '').toLowerCase()
     const outlook = (co?.rating_outlook ?? '').toLowerCase()
 
     if (level === 'held') {
-      // Held product: color based on company risk
       if (st === 'critical' || outlook === 'negative') return { bg: 'bg-red-500 dark:bg-red-600', text: 'text-white', label: 'Crit' }
       if (st === 'watch') return { bg: 'bg-amber-400 dark:bg-amber-500', text: 'text-amber-950 dark:text-amber-950', label: 'High' }
       return { bg: 'bg-emerald-400 dark:bg-emerald-500', text: 'text-emerald-950 dark:text-emerald-950', label: 'Low' }
     }
     if (level === 'gap') {
-      // Gap = opportunity, show as medium/yellow
-      return { bg: 'bg-yellow-300 dark:bg-yellow-500', text: 'text-yellow-900 dark:text-yellow-950', label: 'Med' }
+      return { bg: 'bg-yellow-300 dark:bg-yellow-500', text: 'text-yellow-900 dark:text-yellow-950', label: 'Gap' }
     }
     if (level === 'need') {
-      // Banking need but not explicitly gap
       return { bg: 'bg-sky-200 dark:bg-sky-700', text: 'text-sky-800 dark:text-sky-100', label: 'Need' }
     }
-    // Not relevant
     return { bg: 'bg-secondary/40', text: 'text-muted-foreground/40', label: '--' }
   }
 
-  // Sort companies: critical/watch first, then by wallet descending
-  const sortedCompanies = React.useMemo(() => {
+  const sortedCompanies = useMemo(() => {
     const signalOrder: Record<string, number> = { critical: 0, watch: 1, opportunity: 2, active: 3 }
     return [...companies]
       .sort((a, b) => {
@@ -522,14 +445,12 @@ function ConcentrationHeatmap({ companies, onCompanyClick }: { companies: Portfo
         if (aOrder !== bOrder) return aOrder - bOrder
         return (b?.wallet_estimate_gbp_m ?? 0) - (a?.wallet_estimate_gbp_m ?? 0)
       })
-      .slice(0, 15) // Show top 15 for readability
+      .slice(0, 12)
   }, [companies])
 
-  // Short name helper
   function shortName(name: string): string {
     const words = name.split(/\s+/)
     if (words.length <= 2) return name
-    // Remove common suffixes
     const filtered = words.filter(w => !['plc', 'ltd', 'limited', 'group', 'holdings', 'public'].includes(w.toLowerCase()))
     return filtered.slice(0, 2).join(' ')
   }
@@ -579,13 +500,12 @@ function ConcentrationHeatmap({ companies, onCompanyClick }: { companies: Portfo
         </tbody>
       </table>
 
-      {/* Legend */}
       <div className="flex items-center gap-3 mt-3 flex-wrap">
         {[
-          { label: 'Critical', bg: 'bg-red-500' },
-          { label: 'High', bg: 'bg-amber-400' },
-          { label: 'Medium', bg: 'bg-yellow-300' },
-          { label: 'Low', bg: 'bg-emerald-400' },
+          { label: 'Held (At Risk)', bg: 'bg-red-500' },
+          { label: 'Held (Watch)', bg: 'bg-amber-400' },
+          { label: 'Held (Stable)', bg: 'bg-emerald-400' },
+          { label: 'Gap (Opportunity)', bg: 'bg-yellow-300' },
           { label: 'Need', bg: 'bg-sky-200' },
         ].map(item => (
           <div key={item.label} className="flex items-center gap-1">
@@ -595,30 +515,6 @@ function ConcentrationHeatmap({ companies, onCompanyClick }: { companies: Portfo
         ))}
       </div>
     </div>
-  )
-}
-
-// ── KPI Card ──────────────────────────
-function KPICard({ title, value, subtitle, icon, accentColor }: {
-  title: string
-  value: string
-  subtitle?: string
-  icon: React.ReactNode
-  accentColor?: string
-}) {
-  return (
-    <Card className="bg-card border-border hover:shadow-md transition-shadow">
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-muted-foreground text-[10px] font-sans uppercase tracking-widest">{title}</span>
-          <span className={accentColor ?? 'text-accent'}>{icon}</span>
-        </div>
-        <div className="font-serif text-xl font-semibold text-foreground tracking-tight">{value}</div>
-        {subtitle && (
-          <p className="text-xs font-sans text-muted-foreground mt-1">{subtitle}</p>
-        )}
-      </CardContent>
-    </Card>
   )
 }
 
@@ -647,7 +543,6 @@ export default function DashboardSection({
     setModalState({ open: true, companyName, actionType: type, loading: true, result: null })
     try {
       const result = await callAIAgent(prompt, RISK_AGENT_ID)
-      // Always pass the full result to the modal — it handles all parsing/rendering
       const rawResult = result?.response?.result
       let text: string
       if (typeof rawResult === 'string') {
@@ -671,26 +566,118 @@ export default function DashboardSection({
   const safeSectorData = Array.isArray(sectorData) ? sectorData : []
   const safeTopOps = Array.isArray(topOpportunities) ? topOpportunities : []
   const safeRiskCompanies = Array.isArray(riskCompanies) ? riskCompanies : []
-  const safeSignalTypes = signalTypes ?? {}
-  const safeRatingDist = ratingDist ?? {}
-  const safeStrategicDist = strategicDist ?? {}
-
-  // Rating sort order
-  const ratingOrder = ['AA-', 'A+', 'A', 'A-', 'BBB+', 'BBB', 'BBB-', 'BB+', 'NR']
-  const sortedRatings = ratingOrder.filter(r => (safeRatingDist[r] ?? 0) > 0)
-  const maxRatingCount = Math.max(...sortedRatings.map(r => safeRatingDist[r] ?? 0), 1)
-
-  // Strategic importance sort order
-  const strategicOrder = ['Very High', 'High', 'Medium']
-  const sortedStrategic = strategicOrder.filter(s => (safeStrategicDist[s] ?? 0) > 0)
-  const maxStrategicCount = Math.max(...sortedStrategic.map(s => safeStrategicDist[s] ?? 0), 1)
-  const totalStrategic = sortedStrategic.reduce((sum, s) => sum + (safeStrategicDist[s] ?? 0), 0)
 
   // AI dashboard data
   const execSummary = dashboardData?.executive_summary ?? ''
   const aiTopOps = Array.isArray(dashboardData?.top_opportunities) ? dashboardData.top_opportunities : []
   const aiRisks = Array.isArray(dashboardData?.risk_alerts) ? dashboardData.risk_alerts : []
   const aiProspects = Array.isArray(dashboardData?.prospects) ? dashboardData.prospects : []
+
+  // ── Build News Feed from AI data + portfolio signals ──
+  const newsItems = useMemo(() => {
+    const items: { headline: string; source: string; impact: string; company?: string; sector?: string }[] = []
+
+    // From AI risk alerts
+    if (Array.isArray(aiRisks)) {
+      aiRisks.slice(0, 2).forEach((r: any) => {
+        items.push({
+          headline: `${r?.company ?? 'Company'}: ${r?.description ?? 'Risk alert triggered'}`,
+          source: r?.source ?? 'Internal KB',
+          impact: r?.recommended_action ?? r?.severity ?? '',
+          company: r?.company,
+          sector: '',
+        })
+      })
+    }
+
+    // From AI opportunities
+    if (Array.isArray(aiTopOps)) {
+      aiTopOps.slice(0, 2).forEach((op: any) => {
+        items.push({
+          headline: `${op?.company_name ?? 'Company'}: ${op?.recommended_action ?? op?.justification ?? 'New opportunity identified'}`,
+          source: op?.source ?? 'Internal KB',
+          impact: `Est. wallet: ${op?.estimated_wallet ?? 'N/A'}`,
+          company: op?.company_name,
+          sector: op?.sector ?? '',
+        })
+      })
+    }
+
+    // From portfolio signals: critical/watch companies
+    if (items.length < 5 && Array.isArray(portfolioCompanies)) {
+      const signalCompanies = portfolioCompanies
+        .filter(c => {
+          const st = (c?.signal_type ?? '').toLowerCase()
+          return (st === 'critical' || st === 'watch') && !items.some(item => item.company?.toLowerCase() === c.name.toLowerCase())
+        })
+        .slice(0, 5 - items.length)
+
+      signalCompanies.forEach(c => {
+        const risks = Array.isArray(c?.risks) ? c.risks : []
+        items.push({
+          headline: `${c.name}: ${c.signal} -- ${risks[0] ?? 'Monitoring required'}`,
+          source: 'Internal KB',
+          impact: `Rating: ${c.sp_rating}, Outlook: ${c.rating_outlook}`,
+          company: c.name,
+          sector: c.sector,
+        })
+      })
+    }
+
+    // Fill remaining with upcoming events
+    if (items.length < 5 && Array.isArray(portfolioCompanies)) {
+      const eventCompanies = portfolioCompanies
+        .filter(c => Array.isArray(c?.upcoming_events) && c.upcoming_events.length > 0 && !items.some(item => item.company?.toLowerCase() === c.name.toLowerCase()))
+        .slice(0, 5 - items.length)
+
+      eventCompanies.forEach(c => {
+        items.push({
+          headline: `${c.name}: ${c.upcoming_events[0]}`,
+          source: 'Internal KB',
+          impact: `Wallet: \u00A3${c.wallet_estimate_gbp_m}M`,
+          company: c.name,
+          sector: c.sector,
+        })
+      })
+    }
+
+    return items.slice(0, 5)
+  }, [aiRisks, aiTopOps, portfolioCompanies])
+
+  // ── Build unified opportunities list (merge AI + portfolio data) ──
+  const unifiedOpportunities = useMemo(() => {
+    const opps: {
+      company: string
+      sector: string
+      title: string
+      rationale: string
+      confidence?: number
+      revenueEstimate: string
+      wallet: number
+      gap: number
+      bankShare: number
+      signalType: string
+    }[] = []
+
+    // Primary source: portfolio companies sorted by gap
+    safeTopOps.forEach(co => {
+      const topOp = Array.isArray(co?.top_opportunities) && co.top_opportunities.length > 0 ? co.top_opportunities[0] : null
+      opps.push({
+        company: co?.name ?? 'Unknown',
+        sector: co?.sector ?? '',
+        title: topOp?.opportunity ?? 'Wallet growth opportunity',
+        rationale: topOp?.rationale ?? '',
+        confidence: topOp?.confidence_pct,
+        revenueEstimate: topOp?.revenue_potential_gbp ?? '',
+        wallet: co?.wallet_estimate_gbp_m ?? 0,
+        gap: co?.cross_sell_gap_gbp_m ?? 0,
+        bankShare: co?.bank_share_est_pct ?? 0,
+        signalType: co?.signal_type ?? '',
+      })
+    })
+
+    return opps
+  }, [safeTopOps])
 
   if (!hasData && !dashboardData) {
     return (
@@ -710,6 +697,34 @@ export default function DashboardSection({
 
   return (
     <div className="space-y-6">
+      {/* ═══ 1. NEWS FEED (Top Priority) ═══ */}
+      {newsItems.length > 0 && (
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiNewspaperLine className="w-4 h-4 text-accent" />
+              Latest Portfolio Intelligence
+              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{newsItems.length} updates</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 pb-5">
+            <div className="space-y-2">
+              {newsItems.map((item, i) => (
+                <NewsFeedItem
+                  key={i}
+                  headline={item.headline}
+                  source={item.source}
+                  impact={item.impact}
+                  onClick={() => {
+                    if (item.company) onCompanyClick({ company_name: item.company, sector: item.sector })
+                  }}
+                />
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* ═══ AI Executive Summary ═══ */}
       {execSummary && (
         <Card className="bg-card border-border border-l-4 border-l-accent">
@@ -727,93 +742,7 @@ export default function DashboardSection({
         </Card>
       )}
 
-      {/* ═══ AI-Generated Insights (shown first) ═══ */}
-      {(aiTopOps.length > 0 || aiRisks.length > 0 || aiProspects.length > 0) && (
-        <Card className="bg-card border-border border-l-4 border-l-accent">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiLightbulbLine className="w-4 h-4 text-accent" />
-              AI-Generated Insights
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {/* AI Top Opportunities */}
-              {aiTopOps.length > 0 && (
-                <div>
-                  <h4 className="text-[10px] font-sans text-accent uppercase tracking-wider font-medium mb-2">AI-Identified Opportunities</h4>
-                  <div className="space-y-2">
-                    {aiTopOps.slice(0, 4).map((op: any, i: number) => (
-                      <div
-                        key={i}
-                        className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:bg-secondary/40 cursor-pointer transition-colors"
-                        onClick={() => onCompanyClick({ company_name: op?.company_name, sector: op?.sector })}
-                      >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-xs font-sans font-medium text-foreground">{op?.company_name ?? 'Unknown'}</span>
-                          <span className="text-[10px] font-mono text-accent">{op?.estimated_wallet ?? ''}</span>
-                        </div>
-                        <p className="text-xs font-sans text-muted-foreground">{op?.recommended_action ?? op?.justification ?? ''}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* AI Risk Alerts */}
-              {aiRisks.length > 0 && (
-                <div>
-                  <h4 className="text-[10px] font-sans text-red-600 dark:text-red-400 uppercase tracking-wider font-medium mb-2">AI Risk Alerts</h4>
-                  <div className="space-y-2">
-                    {aiRisks.slice(0, 3).map((risk: any, i: number) => (
-                      <div
-                        key={i}
-                        className="p-2.5 rounded-lg bg-red-50/50 dark:bg-red-900/10 border border-red-200/50 dark:border-red-900/30 hover:bg-red-50 dark:hover:bg-red-900/20 cursor-pointer transition-colors"
-                        onClick={() => onCompanyClick({ company_name: risk?.company, sector: '' })}
-                      >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-xs font-sans font-medium text-foreground">{risk?.company ?? 'Unknown'}</span>
-                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans ${getSignalTypeStyle(risk?.severity ?? '')}`}>
-                            {risk?.severity ?? ''}
-                          </span>
-                        </div>
-                        <p className="text-xs font-sans text-muted-foreground">{risk?.description ?? ''}</p>
-                        {risk?.recommended_action && (
-                          <p className="text-xs font-sans text-accent mt-1">{risk.recommended_action}</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* AI Prospects */}
-              {aiProspects.length > 0 && (
-                <div>
-                  <h4 className="text-[10px] font-sans text-blue-600 dark:text-blue-400 uppercase tracking-wider font-medium mb-2">Growth Prospects</h4>
-                  <div className="space-y-2">
-                    {aiProspects.slice(0, 3).map((p: any, i: number) => (
-                      <div
-                        key={i}
-                        className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:bg-secondary/40 cursor-pointer transition-colors"
-                        onClick={() => onCompanyClick({ company_name: p?.company_name, sector: p?.sector })}
-                      >
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-xs font-sans font-medium text-foreground">{p?.company_name ?? 'Unknown'}</span>
-                          <span className="text-[10px] font-mono text-accent">{p?.estimated_wallet ?? ''}</span>
-                        </div>
-                        <p className="text-xs font-sans text-muted-foreground">{p?.rationale ?? p?.suggested_approach ?? ''}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* ═══ KPI Summary Row ═══ */}
+      {/* ═══ 2. KPI SUMMARY ROW ═══ */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
         <KPICard
           title="Portfolio Wallet"
@@ -822,7 +751,7 @@ export default function DashboardSection({
           icon={<RiBriefcaseLine className="w-5 h-5" />}
         />
         <KPICard
-          title="Cross-Sell Gap"
+          title="Wallet Growth Gap"
           value={`\u00A3${totalCrossSellGap ?? 0}M`}
           subtitle="Uncaptured revenue"
           icon={<RiLineChartLine className="w-5 h-5" />}
@@ -851,8 +780,156 @@ export default function DashboardSection({
         />
       </div>
 
-      {/* ═══ Two Column Layout: Sector + Opportunities ═══ */}
+      {/* ═══ 3. ACTIONABLE OPPORTUNITIES (Unified) ═══ */}
+      <Card className="bg-card border-border">
+        <CardHeader className="pb-2">
+          <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+            <RiStarLine className="w-4 h-4 text-accent" />
+            Actionable Opportunities
+            <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{unifiedOpportunities.length} opportunities</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-5 pb-5">
+          <ScrollArea className="max-h-[480px]">
+            {/* Table header */}
+            {unifiedOpportunities.length > 0 && (
+              <div className="grid grid-cols-12 gap-2 px-3 py-1.5 text-[10px] font-sans text-muted-foreground uppercase tracking-wider border-b border-border mb-1 sticky top-0 bg-card z-10">
+                <div className="col-span-3">Company</div>
+                <div className="col-span-3">Opportunity</div>
+                <div className="col-span-1 text-right">Gap</div>
+                <div className="col-span-1">Conf.</div>
+                <div className="col-span-4 text-right">Actions</div>
+              </div>
+            )}
+            <div className="space-y-1">
+              {unifiedOpportunities.map((opp, i) => {
+                const confidence = opp.confidence ?? 0
+                return (
+                  <div key={i} className="group">
+                    <div className="grid grid-cols-12 gap-2 items-center px-3 py-2.5 rounded-lg hover:bg-secondary/40 transition-colors">
+                      {/* Company */}
+                      <div className="col-span-3">
+                        <button
+                          onClick={() => onCompanyClick({ company_name: opp.company, sector: opp.sector })}
+                          className="text-left"
+                        >
+                          <span className="text-xs font-sans font-medium text-foreground hover:text-accent transition-colors block truncate">{opp.company}</span>
+                          <span className="text-[10px] font-sans text-muted-foreground">{opp.sector}</span>
+                        </button>
+                      </div>
+
+                      {/* Opportunity title */}
+                      <div className="col-span-3">
+                        <span className="text-xs font-sans text-foreground block truncate" title={opp.title}>{opp.title}</span>
+                        <span className="text-[10px] font-mono text-accent">{opp.revenueEstimate}</span>
+                      </div>
+
+                      {/* Gap */}
+                      <div className="col-span-1 text-right">
+                        <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-medium">{`\u00A3${opp.gap}M`}</span>
+                      </div>
+
+                      {/* Confidence */}
+                      <div className="col-span-1">
+                        <div className="flex items-center gap-1">
+                          <div className="flex-1 h-1.5 bg-secondary/50 rounded-full overflow-hidden max-w-[40px]">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${confidence >= 80 ? 'bg-emerald-500' : confidence >= 60 ? 'bg-amber-500' : 'bg-red-400'}`}
+                              style={{ width: `${confidence}%` }}
+                            />
+                          </div>
+                          <span className="text-[10px] font-mono text-muted-foreground">{confidence}%</span>
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="col-span-4 flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleAgentAction(
+                              opp.company,
+                              'prepare_pitch',
+                              `Prepare a pitch strategy for ${opp.company}. Sector: ${opp.sector}. Current wallet: ${opp.wallet}M GBP, opportunity gap: ${opp.gap}M GBP, bank share: ${opp.bankShare}%. Top opportunity: ${opp.title} with ${confidence}% confidence (${opp.revenueEstimate}). Include: key talking points, recommended products, timing, and approach strategy. Rationale: ${opp.rationale}`
+                            )
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-900/30 transition-colors border border-emerald-200 dark:border-emerald-800"
+                        >
+                          <RiFlashlightFill className="w-3 h-3" />Pitch
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleAgentAction(
+                              opp.company,
+                              'draft_email',
+                              `Draft a professional outreach email to the relationship contact at ${opp.company} regarding the opportunity: "${opp.title}". Context: ${opp.rationale}. Revenue potential: ${opp.revenueEstimate}. The email should be warm, professional, and suggest a meeting to discuss. Sign off as Sarah Chen, Director, Energy & Natural Resources.`
+                            )
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/30 transition-colors border border-blue-200 dark:border-blue-800"
+                        >
+                          <RiMailSendLine className="w-3 h-3" />Email
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleAgentAction(
+                              opp.company,
+                              'generate_report',
+                              `Generate a comprehensive opportunity report for ${opp.company}. Include: 1) Company overview and sector positioning, 2) Current banking relationship (wallet: ${opp.wallet}M, bank share: ${opp.bankShare}%), 3) Opportunity analysis: "${opp.title}" - ${opp.rationale}, estimated revenue: ${opp.revenueEstimate}, 4) Competitive landscape, 5) Risk assessment, 6) Recommended next steps and timeline. Format as a professional internal memo.`
+                            )
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-violet-50 text-violet-600 hover:bg-violet-100 dark:bg-violet-900/20 dark:text-violet-400 dark:hover:bg-violet-900/30 transition-colors border border-violet-200 dark:border-violet-800"
+                        >
+                          <RiFileTextLine className="w-3 h-3" />Report
+                        </button>
+                        <button
+                          onClick={() => onCompanyClick({ company_name: opp.company, sector: opp.sector })}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-md text-[10px] font-sans text-muted-foreground hover:text-accent hover:bg-secondary/50 transition-colors"
+                        >
+                          <RiArrowRightSLine className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Expanded rationale on hover */}
+                    {opp.rationale && (
+                      <div className="px-3 pb-1 max-h-0 group-hover:max-h-12 overflow-hidden transition-all duration-200 opacity-0 group-hover:opacity-100">
+                        <p className="text-[11px] font-sans text-muted-foreground pl-3 border-l-2 border-accent/30">{opp.rationale}</p>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            {unifiedOpportunities.length === 0 && (
+              <p className="text-sm text-muted-foreground font-sans text-center py-6">No opportunities data available. Click &quot;Analyze&quot; to refresh.</p>
+            )}
+          </ScrollArea>
+        </CardContent>
+      </Card>
+
+      {/* ═══ 4. TWO COLUMN: Portfolio Health + Sector Distribution ═══ */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+
+        {/* ── Portfolio Health Score ── */}
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiHeartPulseLine className="w-4 h-4 text-accent" />
+              Portfolio Health Score
+              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">
+                {Array.isArray(portfolioCompanies) ? portfolioCompanies.length : 0} companies
+              </span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 pb-5">
+            <PortfolioHealthScore
+              companies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []}
+              riskCompanies={safeRiskCompanies}
+            />
+          </CardContent>
+        </Card>
 
         {/* ── Sector Distribution (Pie Chart) ── */}
         <Card className="bg-card border-border">
@@ -867,273 +944,70 @@ export default function DashboardSection({
             <SectorPieChart data={safeSectorData} totalWalletValue={totalWallet ?? 0} />
           </CardContent>
         </Card>
-
-        {/* ── Top Opportunities Table ── */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiStarLine className="w-4 h-4 text-accent" />
-              Top Cross-Sell Opportunities
-              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{safeTopOps.length} companies</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <ScrollArea className="h-[360px]">
-              {safeTopOps.length === 0 && (
-                <p className="text-sm text-muted-foreground font-sans">No opportunities data available.</p>
-              )}
-              {/* Table header */}
-              {safeTopOps.length > 0 && (
-                <div className="grid grid-cols-12 gap-2 px-3 py-1.5 text-[10px] font-sans text-muted-foreground uppercase tracking-wider border-b border-border mb-1 sticky top-0 bg-card z-10">
-                  <div className="col-span-3">Company</div>
-                  <div className="col-span-2">Sector</div>
-                  <div className="col-span-2 text-right">Wallet</div>
-                  <div className="col-span-2 text-right">Gap</div>
-                  <div className="col-span-2">Confidence</div>
-                  <div className="col-span-1 text-right">Imp.</div>
-                </div>
-              )}
-              <div className="space-y-0.5">
-                {safeTopOps.map((co, i) => {
-                  const topOp = Array.isArray(co?.top_opportunities) ? co.top_opportunities[0] : null
-                  const confidence = topOp?.confidence_pct ?? 0
-                  return (
-                    <div key={co?.id ?? i} className="group">
-                      <div
-                        className="grid grid-cols-12 gap-2 items-center px-3 py-2.5 rounded-lg hover:bg-secondary/40 cursor-pointer transition-colors"
-                        onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}
-                      >
-                        <div className="col-span-3">
-                          <span className="text-xs font-sans font-medium text-foreground group-hover:text-accent transition-colors truncate block">{co?.name ?? 'Unknown'}</span>
-                        </div>
-                        <div className="col-span-2">
-                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans ${getSignalTypeStyle(co?.signal_type ?? '')}`}>
-                            {co?.sector ?? ''}
-                          </span>
-                        </div>
-                        <div className="col-span-2 text-right">
-                          <span className="text-xs font-mono text-foreground">{`\u00A3${co?.wallet_estimate_gbp_m ?? 0}M`}</span>
-                        </div>
-                        <div className="col-span-2 text-right">
-                          <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400">{`\u00A3${co?.cross_sell_gap_gbp_m ?? 0}M`}</span>
-                        </div>
-                        <div className="col-span-2">
-                          <div className="flex items-center gap-1.5">
-                            <div className="flex-1 h-1.5 bg-secondary/50 rounded-full overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-accent transition-all duration-500"
-                                style={{ width: `${confidence}%` }}
-                              />
-                            </div>
-                            <span className="text-[10px] font-mono text-muted-foreground w-7 text-right">{confidence}%</span>
-                          </div>
-                        </div>
-                        <div className="col-span-1 text-right">
-                          <RiArrowRightSLine className="w-3.5 h-3.5 text-muted-foreground group-hover:text-accent inline-block transition-colors" />
-                        </div>
-                      </div>
-                      {/* Hover-revealed action buttons for opportunities */}
-                      <div className="px-3 pb-1 flex flex-wrap gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity max-h-0 group-hover:max-h-10 overflow-hidden">
-                        <button
-                          onClick={(e) => { e.stopPropagation(); onCompanyClick({ company_name: co?.name, sector: co?.sector }); }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-accent/10 text-accent hover:bg-accent/20 transition-colors border border-accent/20"
-                        >
-                          <RiEyeLine className="w-3 h-3" />View Company
-                        </button>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleAgentAction(
-                              co?.name ?? 'Unknown',
-                              'prepare_pitch',
-                              `Prepare a cross-sell pitch strategy for ${co?.name ?? 'this company'}. Sector: ${co?.sector ?? ''}. Current wallet: ${co?.wallet_estimate_gbp_m ?? 0}M GBP, cross-sell gap: ${co?.cross_sell_gap_gbp_m ?? 0}M GBP, bank share: ${co?.bank_share_pct ?? 0}%. Top opportunity: ${topOp?.product ?? 'N/A'} with ${confidence}% confidence. Include: key talking points, recommended products, timing, and approach strategy.`
-                            )
-                          }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-900/30 transition-colors border border-emerald-200 dark:border-emerald-800"
-                        >
-                          <RiFlashlightFill className="w-3 h-3" />Prepare Pitch
-                        </button>
-                      </div>
-                      {/* Agent result now shown in modal */}
-                    </div>
-                  )
-                })}
-              </div>
-            </ScrollArea>
-          </CardContent>
-        </Card>
       </div>
 
-      {/* ═══ Risk & Concentration Visuals ═══ */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      {/* ═══ 5. PRODUCT CONCENTRATION HEATMAP ═══ */}
+      <Card className="bg-card border-border">
+        <CardHeader className="pb-2">
+          <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+            <RiBarChartBoxLine className="w-4 h-4 text-accent" />
+            Product Concentration
+            <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Product exposure by client -- Green = held, Yellow = gap (opportunity)</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-5 pb-5">
+          <ConcentrationHeatmap companies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []} onCompanyClick={onCompanyClick} />
+        </CardContent>
+      </Card>
 
-        {/* ── Risk / Opportunity Matrix (Scatter Plot) ── */}
-        <Card className="bg-card border-border">
+      {/* ═══ 6. AI RISK ALERTS (condensed, below the fold) ═══ */}
+      {safeRiskCompanies.length > 0 && (
+        <Card className="bg-card border-border border-l-4 border-l-red-500 dark:border-l-red-700">
           <CardHeader className="pb-2">
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400" />
-              Risk / Opportunity Matrix
-              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{Array.isArray(portfolioCompanies) ? portfolioCompanies.length : 0} companies</span>
+              Risk Watchlist
+              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{safeRiskCompanies.length} companies</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="px-5 pb-5">
-            <RiskOpportunityMatrix companies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []} onCompanyClick={onCompanyClick} />
-          </CardContent>
-        </Card>
-
-        {/* ── Product Concentration Heatmap ── */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiBarChartBoxLine className="w-4 h-4 text-accent" />
-              Concentration Heatmap
-              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Product exposure</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <ConcentrationHeatmap companies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []} onCompanyClick={onCompanyClick} />
-          </CardContent>
-        </Card>
-
-      </div>
-
-      {/* ═══ Three Column Row: Rating, Signals, Strategic ═══ */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-
-        {/* ── Credit Rating Distribution ── */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiShieldCheckLine className="w-4 h-4 text-accent" />
-              Credit Ratings
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <div className="space-y-2.5">
-              {sortedRatings.map((rating) => {
-                const count = safeRatingDist[rating] ?? 0
-                const pct = Math.round((count / maxRatingCount) * 100)
+            <div className="space-y-2">
+              {safeRiskCompanies.map((co, i) => {
+                const risks = Array.isArray(co?.risks) ? co.risks : []
+                const st = (co?.signal_type ?? '').toLowerCase()
+                const isCritical = st === 'critical'
                 return (
-                  <div key={rating}>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${getRatingBadgeClasses(rating)}`}>
-                        {rating}
-                      </span>
-                      <span className="text-xs font-mono text-muted-foreground">{count} {count === 1 ? 'company' : 'companies'}</span>
+                  <div
+                    key={co?.id ?? i}
+                    className={`flex items-start gap-3 p-3 rounded-lg border ${isCritical ? 'border-red-200 bg-red-50/50 dark:border-red-900/30 dark:bg-red-900/10' : 'border-amber-200 bg-amber-50/50 dark:border-amber-900/30 dark:bg-amber-900/10'} hover:shadow-sm cursor-pointer transition-all`}
+                    onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}
+                  >
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${isCritical ? 'bg-red-100 dark:bg-red-900/30' : 'bg-amber-100 dark:bg-amber-900/30'}`}>
+                      {isCritical ? <RiErrorWarningLine className="w-4 h-4 text-red-600 dark:text-red-400" /> : <RiShieldCheckLine className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
                     </div>
-                    <div className="h-2 bg-secondary/50 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-700 ease-out ${getRatingColor(rating)}`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-            {sortedRatings.length === 0 && (
-              <p className="text-sm text-muted-foreground font-sans">No rating data available.</p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* ── Signal Type Distribution ── */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiRadarLine className="w-4 h-4 text-accent" />
-              Signal Distribution
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <div className="grid grid-cols-2 gap-3">
-              {Object.entries(safeSignalTypes).map(([type, count]) => {
-                const iconMap: Record<string, React.ReactNode> = {
-                  'opportunity': <RiFlashlightLine className="w-4 h-4" />,
-                  'watch': <RiEyeLine className="w-4 h-4" />,
-                  'critical': <RiErrorWarningLine className="w-4 h-4" />,
-                  'active': <RiCheckboxCircleLine className="w-4 h-4" />,
-                }
-                return (
-                  <div key={type} className="p-3 rounded-lg bg-secondary/30 border border-border">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className={`inline-flex items-center justify-center w-7 h-7 rounded-md ${getSignalTypeStyle(type)}`}>
-                        {iconMap[type] ?? <RiPulseLine className="w-4 h-4" />}
-                      </span>
-                    </div>
-                    <div className="font-serif text-lg font-semibold text-foreground">{count}</div>
-                    <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">{type}</span>
-                  </div>
-                )
-              })}
-            </div>
-            {Object.keys(safeSignalTypes).length === 0 && (
-              <p className="text-sm text-muted-foreground font-sans">No signal data available.</p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* ── Strategic Importance ── */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiBarChartBoxLine className="w-4 h-4 text-accent" />
-              Strategic Importance
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <div className="space-y-3">
-              {sortedStrategic.map((level) => {
-                const count = safeStrategicDist[level] ?? 0
-                const pct = totalStrategic > 0 ? Math.round((count / totalStrategic) * 100) : 0
-                const barPct = Math.round((count / maxStrategicCount) * 100)
-                return (
-                  <div key={level}>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-sans text-foreground font-medium">{level}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono text-muted-foreground">{count}</span>
-                        <span className="text-[10px] font-mono text-muted-foreground">({pct}%)</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className="text-sm font-sans font-medium text-foreground">{co?.name ?? 'Unknown'}</span>
+                        <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${getSignalTypeStyle(co?.signal_type ?? '')}`}>
+                          {(co?.signal_type ?? '').charAt(0).toUpperCase() + (co?.signal_type ?? '').slice(1)}
+                        </span>
+                        <span className="text-[10px] font-mono text-muted-foreground">{co?.sp_rating ?? 'NR'} / {co?.rating_outlook ?? 'N/A'}</span>
                       </div>
+                      {risks.length > 0 && (
+                        <p className="text-xs font-sans text-muted-foreground">{risks[0]}{risks.length > 1 ? ` (+${risks.length - 1} more)` : ''}</p>
+                      )}
                     </div>
-                    <div className="h-3 bg-secondary/50 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-700 ease-out ${getStrategicColor(level)}`}
-                        style={{ width: `${barPct}%` }}
-                      />
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <span className="text-xs font-mono text-foreground">{`\u00A3${co?.wallet_estimate_gbp_m ?? 0}M`}</span>
+                      <RiArrowRightSLine className="w-4 h-4 text-muted-foreground" />
                     </div>
                   </div>
                 )
               })}
             </div>
-            {sortedStrategic.length === 0 && (
-              <p className="text-sm text-muted-foreground font-sans">No strategic data available.</p>
-            )}
-            {totalStrategic > 0 && (
-              <div className="mt-4 pt-3 border-t border-border">
-                <div className="flex items-center gap-1">
-                  {sortedStrategic.map((level) => {
-                    const count = safeStrategicDist[level] ?? 0
-                    const pct = totalStrategic > 0 ? Math.round((count / totalStrategic) * 100) : 0
-                    return (
-                      <div
-                        key={level}
-                        className={`h-2 rounded-full ${getStrategicColor(level)} transition-all duration-500`}
-                        style={{ width: `${pct}%` }}
-                        title={`${level}: ${count} (${pct}%)`}
-                      />
-                    )
-                  })}
-                </div>
-                <div className="flex items-center justify-between mt-1.5">
-                  <span className="text-[10px] font-sans text-muted-foreground">Very High</span>
-                  <span className="text-[10px] font-sans text-muted-foreground">Medium</span>
-                </div>
-              </div>
-            )}
           </CardContent>
         </Card>
-      </div>
+      )}
 
       {/* Agent Result Modal */}
       <AgentResultModal state={modalState} onClose={closeModal} />

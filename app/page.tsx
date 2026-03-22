@@ -318,13 +318,13 @@ function getSuggestedQuestions(page: NavPage, companyName?: string): string[] {
     return [
       `What are the financial filings for ${companyName}?`,
       `Who are the directors and shareholders of ${companyName}?`,
-      `What cross-sell opportunities exist for ${companyName}?`,
+      `What wallet growth opportunities exist for ${companyName}?`,
       `What recent news or trade signals affect ${companyName}?`
     ]
   }
   if (page === 'prospects') {
     return [
-      'Which companies have the fewest products and biggest cross-sell gap?',
+      'Which companies have the fewest products and biggest wallet growth gap?',
       'Compare products across BP, SHELL and BARCLAYS',
       'Which companies were recently incorporated and have growth potential?',
       'Show prospect pipeline by RM assignment'
@@ -343,12 +343,12 @@ function getSuggestedQuestions(page: NavPage, companyName?: string): string[] {
       'Generate an account plan summary for BP P.L.C.',
       'Compare wallet utilisation across top 5 clients',
       'Which RMs have the most accounts and what are their priorities?',
-      'Suggest cross-sell strategies for Energy sector clients'
+      'Suggest growth strategies for Energy sector clients'
     ]
   }
   // dashboard default
   return [
-    'What are the top cross-sell opportunities across the FTSE 100 portfolio?',
+    'What are the top wallet growth opportunities across the FTSE 100 portfolio?',
     'Compare wallet estimates for BP, Shell, and AstraZeneca',
     'Which companies have critical or watch signals that need attention?',
     'What are the ESG-linked financing opportunities across the portfolio?',
@@ -737,6 +737,9 @@ Generate dashboard insights with:
                   signalTypes={SIGNAL_TYPES}
                   ratingDist={RATING_DIST}
                   strategicDist={STRATEGIC_DIST}
+                  activeClients={ACTIVE_CLIENTS}
+                  prospectClients={PROSPECT_CLIENTS}
+                  totalExposure={TOTAL_EXPOSURE}
                 />
               )}
               {activePage === 'client360' && (

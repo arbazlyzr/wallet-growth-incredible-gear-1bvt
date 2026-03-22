@@ -34,9 +34,19 @@ interface AgentResultModalProps {
 // ── Action type display config ──
 const ACTION_CONFIG: Record<string, { title: string; icon: React.ReactNode; accentColor: string }> = {
   prepare_pitch: {
-    title: 'Cross-Sell Pitch Strategy',
+    title: 'Opportunity Pitch Strategy',
     icon: <RiLineChartLine className="w-5 h-5" />,
     accentColor: 'text-emerald-600 dark:text-emerald-400',
+  },
+  draft_email: {
+    title: 'Outreach Email Draft',
+    icon: <RiMailLine className="w-5 h-5" />,
+    accentColor: 'text-blue-600 dark:text-blue-400',
+  },
+  generate_report: {
+    title: 'Opportunity Report',
+    icon: <RiFileTextLine className="w-5 h-5" />,
+    accentColor: 'text-violet-600 dark:text-violet-400',
   },
   risk_report: {
     title: 'Risk Analysis Report',

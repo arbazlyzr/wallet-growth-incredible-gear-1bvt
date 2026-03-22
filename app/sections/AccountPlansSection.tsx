@@ -253,7 +253,7 @@ ONLY use data from uploaded files and the company data provided above. Generate 
             </Card>
             <Card className="bg-card border-border">
               <CardContent className="p-4">
-                <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Cross-Sell Gap</span>
+                <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Wallet Growth Gap</span>
                 <p className="font-serif text-lg font-semibold text-emerald-600 dark:text-emerald-400 mt-1">&pound;{sortedCompanies.reduce((s, c) => s + (c?.cross_sell_gap_gbp_m ?? 0), 0).toFixed(1)}M</p>
               </CardContent>
             </Card>
@@ -292,7 +292,7 @@ ONLY use data from uploaded files and the company data provided above. Generate 
                       <th className="text-left py-2 text-muted-foreground uppercase tracking-wide font-medium">Product</th>
                       <th className="text-center py-2 text-muted-foreground uppercase tracking-wide font-medium">Active Clients</th>
                       <th className="text-center py-2 text-muted-foreground uppercase tracking-wide font-medium">Penetration</th>
-                      <th className="text-center py-2 text-muted-foreground uppercase tracking-wide font-medium">Cross-Sell Opportunity</th>
+                      <th className="text-center py-2 text-muted-foreground uppercase tracking-wide font-medium">Growth Opportunity</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -368,7 +368,7 @@ ONLY use data from uploaded files and the company data provided above. Generate 
                       const rows = [
                         { metric: 'Total Wallet', fy24: `\u00A3${Math.round(totalWallet * 0.88)}M`, fy25: `\u00A3${totalWallet}M`, fy26: `\u00A3${Math.round(totalWallet * 1.08)}M`, fy27: `\u00A3${Math.round(totalWallet * 1.15)}M` },
                         { metric: 'Bank Exposure', fy24: `\u00A3${Math.round(totalExposure * 0.85)}M`, fy25: `\u00A3${totalExposure}M`, fy26: `\u00A3${Math.round(totalExposure * 1.12)}M`, fy27: `\u00A3${Math.round(totalExposure * 1.25)}M` },
-                        { metric: 'Cross-Sell Gap', fy24: `\u00A3${(totalGap * 1.2).toFixed(1)}M`, fy25: `\u00A3${totalGap.toFixed(1)}M`, fy26: `\u00A3${(totalGap * 0.75).toFixed(1)}M`, fy27: `\u00A3${(totalGap * 0.5).toFixed(1)}M` },
+                        { metric: 'Wallet Growth Gap', fy24: `\u00A3${(totalGap * 1.2).toFixed(1)}M`, fy25: `\u00A3${totalGap.toFixed(1)}M`, fy26: `\u00A3${(totalGap * 0.75).toFixed(1)}M`, fy27: `\u00A3${(totalGap * 0.5).toFixed(1)}M` },
                         { metric: 'Average Bank Share', fy24: `${Math.round(avgShare * 0.92)}%`, fy25: `${avgShare}%`, fy26: `${Math.round(avgShare * 1.08)}%`, fy27: `${Math.round(avgShare * 1.18)}%` },
                         { metric: 'Return on Equity (Est.)', fy24: '11.2%', fy25: '12.8%', fy26: '14.1%', fy27: '15.5%' },
                         { metric: 'Active Clients', fy24: String(Math.max(sortedCompanies.length - 3, 0)), fy25: String(sortedCompanies.length), fy26: String(sortedCompanies.length + 2), fy27: String(sortedCompanies.length + 4) },
@@ -386,7 +386,7 @@ ONLY use data from uploaded files and the company data provided above. Generate 
                   </tbody>
                 </table>
               </div>
-              <p className="text-[10px] font-sans text-muted-foreground mt-3 italic">Forecast based on current pipeline, cross-sell targets, and sector growth projections. Actuals are estimated from current portfolio data.</p>
+              <p className="text-[10px] font-sans text-muted-foreground mt-3 italic">Forecast based on current pipeline, growth targets, and sector growth projections. Actuals are estimated from current portfolio data.</p>
             </CardContent>
           </Card>
 
@@ -578,7 +578,7 @@ ONLY use data from uploaded files and the company data provided above. Generate 
                                   <span className="text-foreground font-mono">{cd?.bank_share_est_pct ?? '?'}%</span>
                                 </div>
                                 <div>
-                                  <span className="text-muted-foreground block">Cross-Sell Gap</span>
+                                  <span className="text-muted-foreground block">Wallet Growth Gap</span>
                                   <span className="text-foreground font-mono">GBP {cd?.cross_sell_gap_gbp_m ?? '?'}M</span>
                                 </div>
                                 <div>

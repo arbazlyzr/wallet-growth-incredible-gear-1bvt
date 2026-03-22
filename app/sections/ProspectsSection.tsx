@@ -114,7 +114,7 @@ function getProspectTags(c: any): { label: string; color: string }[] {
 
   if (gap >= 3.0) tags.push({ label: 'High Gap', color: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' })
   if (productsNotHeld >= 4) tags.push({ label: 'Multi-product fit', color: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800' })
-  else if (productsNotHeld >= 2) tags.push({ label: 'Cross-sell ready', color: 'bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-400 dark:border-sky-800' })
+  else if (productsNotHeld >= 2) tags.push({ label: 'Growth ready', color: 'bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-400 dark:border-sky-800' })
   if (bankShare < 10) tags.push({ label: 'Untapped', color: 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800' })
   if (signalType === 'opportunity') tags.push({ label: 'Opportunity', color: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' })
   if (topConf >= 80) tags.push({ label: 'High confidence', color: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800' })
@@ -297,8 +297,8 @@ Return ONLY companies from the list above.`,
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-serif text-base font-medium">Prospect & Cross-Sell Pipeline</h2>
-          <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Analyzing knowledge base for deep insights...' : `${filtered.length} companies sorted by cross-sell opportunity`}</p>
+          <h2 className="font-serif text-base font-medium">Prospect & Growth Pipeline</h2>
+          <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Analyzing knowledge base for deep insights...' : `${filtered.length} companies sorted by wallet growth opportunity`}</p>
         </div>
         <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10">
           {deepLoading ? <><RiLoader4Line className="w-4 h-4 mr-2 animate-spin" />Analyzing...</> : <><RiRefreshLine className="w-4 h-4 mr-2" />Deep Analysis</>}
@@ -339,7 +339,7 @@ Return ONLY companies from the list above.`,
         </Card>
         <Card className="bg-card border-border">
           <CardContent className="p-4">
-            <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Total Cross-Sell Gap</span>
+            <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Total Wallet Growth Gap</span>
             <div className="mt-1">
               <span className="text-xl font-serif font-semibold text-accent">{totalCrossSellGap.toFixed(1)}M</span>
             </div>
@@ -528,7 +528,7 @@ Return ONLY companies from the list above.`,
                   {/* ── Cross-sell targets (compact) ── */}
                   {productsNotHeld.length > 0 && (
                     <div className="mb-3">
-                      <span className="text-[9px] font-sans text-muted-foreground uppercase tracking-wide">Cross-Sell Targets ({productsNotHeld.length})</span>
+                      <span className="text-[9px] font-sans text-muted-foreground uppercase tracking-wide">Opportunity Targets ({productsNotHeld.length})</span>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {productsNotHeld.slice(0, 3).map((p: string, j: number) => (
                           <span key={j} className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-sans bg-orange-100 text-orange-700 border border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800">{p}</span>
