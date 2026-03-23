@@ -400,7 +400,9 @@ export default function Page() {
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
   const [useWebSearch, setUseWebSearch] = useState(true)
+  const [chatWorkflowStep, setChatWorkflowStep] = useState(0)
   const chatScrollRef = useRef<HTMLDivElement>(null)
+  const workflowTimerRef = useRef<NodeJS.Timeout | null>(null)
 
   const effectiveData = dashboardData
   const hasAutoLoaded = useRef(false)
@@ -514,6 +516,18 @@ Generate dashboard insights with:
     setChatMessages(prev => [...prev, { role: 'user', content: text }])
     setChatInput('')
     setChatLoading(true)
+    setChatWorkflowStep(0)
+    // Simulate agentic workflow progression
+    if (workflowTimerRef.current) clearInterval(workflowTimerRef.current)
+    workflowTimerRef.current = setInterval(() => {
+      setChatWorkflowStep(prev => {
+        if (prev >= (useWebSearch ? 5 : 3)) {
+          if (workflowTimerRef.current) clearInterval(workflowTimerRef.current)
+          return prev
+        }
+        return prev + 1
+      })
+    }, 1800)
     try {
       const result = await callAIAgent(contextPrefix + text, chatAgentId)
       const parsed = parseChatAgentResponse(result)
@@ -572,6 +586,8 @@ Generate dashboard insights with:
     } catch {
       setChatMessages(prev => [...prev, { role: 'assistant', content: 'An error occurred. Please try again.' }])
     }
+    if (workflowTimerRef.current) clearInterval(workflowTimerRef.current)
+    setChatWorkflowStep(0)
     setChatLoading(false)
   }, [chatInput, chatAgentId, useWebSearch, selectedCompany, activePage])
 
@@ -978,19 +994,121 @@ Generate dashboard insights with:
                         </div>
                       ))}
 
-                      {chatLoading && (
-                        <div className="flex gap-2">
-                          <div className="w-6 h-6 rounded-full bg-accent/15 flex items-center justify-center flex-shrink-0">
-                            <RiRobotLine className="w-3.5 h-3.5 text-accent" />
+                      {chatLoading && (() => {
+                        const kbSteps = [
+                          { label: 'Parsing query', detail: 'Understanding context & intent', icon: <RiRobotLine className="w-3 h-3" /> },
+                          { label: 'Searching Knowledge Base', detail: 'uk30_portfolio, KPIs, RM notes...', icon: <RiSearchEyeLine className="w-3 h-3" /> },
+                          { label: 'Analyzing data', detail: 'Cross-referencing portfolio data', icon: <RiPulseLine className="w-3 h-3" /> },
+                          { label: 'Generating response', detail: 'Formatting insights', icon: <RiRobotLine className="w-3 h-3" /> },
+                        ]
+                        const webSteps = [
+                          { label: 'Parsing query', detail: 'Understanding context & intent', icon: <RiRobotLine className="w-3 h-3" /> },
+                          { label: 'Searching Knowledge Base', detail: 'uk30_portfolio, KPIs, RM notes...', icon: <RiSearchEyeLine className="w-3 h-3" /> },
+                          { label: 'Querying financial sources', detail: 'FT, Reuters, Bloomberg, WSJ...', icon: <RiGlobalLine className="w-3 h-3" /> },
+                          { label: 'Cross-referencing data', detail: 'KB + web results validation', icon: <RiPulseLine className="w-3 h-3" /> },
+                          { label: 'Synthesizing insights', detail: 'Citing sources, ranking relevance', icon: <RiShieldCheckLine className="w-3 h-3" /> },
+                          { label: 'Generating response', detail: 'Formatting with citations', icon: <RiRobotLine className="w-3 h-3" /> },
+                        ]
+                        const steps = useWebSearch ? webSteps : kbSteps
+                        return (
+                          <div className="flex gap-2">
+                            <div className="w-6 h-6 rounded-full bg-accent/15 flex items-center justify-center flex-shrink-0 mt-1">
+                              <RiRobotLine className="w-3.5 h-3.5 text-accent" />
+                            </div>
+                            <div className="bg-secondary/40 rounded-lg p-3 flex-1 max-w-[88%]">
+                              {/* Header */}
+                              <div className="flex items-center gap-2 mb-3">
+                                <RiLoader4Line className="w-3.5 h-3.5 text-accent animate-spin" />
+                                <span className="text-xs font-sans font-medium text-foreground">Agent Processing</span>
+                                <span className="text-[10px] font-mono text-muted-foreground ml-auto">{chatWorkflowStep + 1}/{steps.length}</span>
+                              </div>
+
+                              {/* Workflow Steps */}
+                              <div className="relative pl-3">
+                                {/* Vertical connecting line */}
+                                <div className="absolute left-[7px] top-1 bottom-1 w-px bg-border" />
+                                {/* Animated progress line */}
+                                <div
+                                  className="absolute left-[7px] top-1 w-px bg-accent transition-all duration-700 ease-out"
+                                  style={{ height: `${Math.min(((chatWorkflowStep) / (steps.length - 1)) * 100, 100)}%` }}
+                                />
+
+                                <div className="space-y-2.5">
+                                  {steps.map((step, idx) => {
+                                    const isComplete = idx < chatWorkflowStep
+                                    const isActive = idx === chatWorkflowStep
+                                    const isPending = idx > chatWorkflowStep
+                                    return (
+                                      <div key={idx} className="flex items-start gap-2.5 relative">
+                                        {/* Node dot */}
+                                        <div className={`
+                                          w-[15px] h-[15px] rounded-full flex items-center justify-center flex-shrink-0 border-2 transition-all duration-300 z-10
+                                          ${isComplete ? 'bg-accent border-accent' : isActive ? 'bg-accent/20 border-accent animate-pulse' : 'bg-card border-border'}
+                                        `}>
+                                          {isComplete ? (
+                                            <svg className="w-2 h-2 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
+                                          ) : isActive ? (
+                                            <div className="w-1.5 h-1.5 rounded-full bg-accent" />
+                                          ) : null}
+                                        </div>
+
+                                        {/* Step content */}
+                                        <div className={`flex-1 min-w-0 transition-opacity duration-300 ${isPending ? 'opacity-40' : 'opacity-100'}`}>
+                                          <div className="flex items-center gap-1.5">
+                                            <span className={`${isActive ? 'text-accent' : isComplete ? 'text-muted-foreground' : 'text-muted-foreground/60'}`}>{step.icon}</span>
+                                            <span className={`text-xs font-sans ${isActive ? 'text-foreground font-medium' : isComplete ? 'text-muted-foreground' : 'text-muted-foreground/60'}`}>{step.label}</span>
+                                          </div>
+                                          {(isActive || isComplete) && (
+                                            <p className="text-[10px] font-sans text-muted-foreground mt-0.5 ml-[18px]">{step.detail}</p>
+                                          )}
+                                        </div>
+
+                                        {/* Status indicator */}
+                                        {isActive && (
+                                          <div className="flex items-center gap-1 flex-shrink-0 mt-0.5">
+                                            <span className="w-1 h-1 rounded-full bg-accent animate-ping" />
+                                            <span className="w-1 h-1 rounded-full bg-accent animate-ping" style={{ animationDelay: '0.2s' }} />
+                                            <span className="w-1 h-1 rounded-full bg-accent animate-ping" style={{ animationDelay: '0.4s' }} />
+                                          </div>
+                                        )}
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+
+                              {/* Data sources being accessed */}
+                              <div className="mt-3 pt-2 border-t border-border/50">
+                                <div className="flex items-center gap-1 mb-1.5">
+                                  <RiGlobalLine className="w-3 h-3 text-muted-foreground" />
+                                  <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">Sources</span>
+                                </div>
+                                <div className="flex flex-wrap gap-1">
+                                  {['Internal KB', ...(useWebSearch ? ['Financial Times', 'Reuters', 'Bloomberg'] : [])].map((src, si) => {
+                                    const isSourceActive = useWebSearch ? chatWorkflowStep >= (si === 0 ? 1 : 2) : chatWorkflowStep >= 1
+                                    return (
+                                      <span key={si} className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-sans border transition-all duration-300 ${
+                                        isSourceActive
+                                          ? (src === 'Internal KB'
+                                            ? 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800'
+                                            : src === 'Financial Times'
+                                            ? 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800'
+                                            : src === 'Reuters'
+                                            ? 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800'
+                                            : 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800')
+                                          : 'bg-secondary/30 text-muted-foreground/40 border-border/50'
+                                      }`}>
+                                        {isSourceActive && <span className="w-1 h-1 rounded-full bg-current" />}
+                                        {src}
+                                      </span>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            </div>
                           </div>
-                          <div className="bg-secondary/40 rounded-lg p-2.5 flex items-center gap-2">
-                            <RiLoader4Line className="w-4 h-4 text-accent animate-spin" />
-                            <span className="text-xs font-sans text-muted-foreground">
-                              {useWebSearch ? 'Searching KB + Financial Sources...' : 'Searching knowledge base...'}
-                            </span>
-                          </div>
-                        </div>
-                      )}
+                        )
+                      })()}
                     </div>
                   </ScrollArea>
 

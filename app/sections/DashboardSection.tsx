@@ -233,13 +233,12 @@ function SkeletonDashboard() {
   )
 }
 
-// ── Portfolio Health Score Ring ──────────────────────────
+// ── Portfolio Health Score (Enhanced Gauge + Multi-Metric) ──────────────────────────
 function PortfolioHealthScore({ companies, riskCompanies }: { companies: PortfolioCompany[]; riskCompanies: PortfolioCompany[] }) {
   if (!Array.isArray(companies) || companies.length === 0) {
     return <p className="text-sm text-muted-foreground font-sans">No portfolio data available.</p>
   }
 
-  // Compute health score (0-100) based on multiple factors
   const total = companies.length
   const criticalCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical').length
   const watchCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'watch').length
@@ -248,79 +247,184 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
   const opportunityCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'opportunity').length
   const activeCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'active').length
 
-  // Deductions: critical (-15 each), watch (-8 each), neg outlook (-10 each), high leverage (-5 each)
-  // Bonuses: opportunity (+3 each), active (+2 each)
-  let score = 85 // baseline
-  score -= criticalCount * 15
-  score -= watchCount * 8
-  score -= negOutlookCount * 10
-  score -= highLeverageCount * 5
-  score += opportunityCount * 3
-  score += activeCount * 2
+  // Sub-scores for multi-dimension analysis
+  const creditScore = Math.max(0, Math.min(100, 90 - criticalCount * 20 - watchCount * 10 - negOutlookCount * 12))
+  const leverageScore = Math.max(0, Math.min(100, 95 - highLeverageCount * 15))
+  const growthScore = Math.max(0, Math.min(100, 50 + opportunityCount * 6 + activeCount * 4))
+  const diversificationScore = Math.max(0, Math.min(100, (() => {
+    const sectors = new Set(companies.map(c => c?.sector ?? ''))
+    return Math.min(sectors.size * 12, 100)
+  })()))
+
+  // Composite score
+  let score = Math.round(creditScore * 0.35 + leverageScore * 0.2 + growthScore * 0.25 + diversificationScore * 0.2)
   score = Math.max(0, Math.min(100, score))
 
-  // Determine color and label
-  let color = '#10b981' // green
+  // Color and label
+  let color = '#10b981'
   let label = 'Healthy'
-  let bgRing = '#dcfce7'
-  if (score < 50) { color = '#ef4444'; label = 'At Risk'; bgRing = '#fecaca' }
-  else if (score < 70) { color = '#f59e0b'; label = 'Moderate'; bgRing = '#fef3c7' }
-  else if (score < 85) { color = '#3b82f6'; label = 'Good'; bgRing = '#dbeafe' }
+  let labelBg = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+  if (score < 50) { color = '#ef4444'; label = 'At Risk'; labelBg = 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' }
+  else if (score < 65) { color = '#f59e0b'; label = 'Moderate'; labelBg = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' }
+  else if (score < 80) { color = '#3b82f6'; label = 'Good'; labelBg = 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' }
 
-  // SVG ring
-  const r = 60
-  const cx = 80
-  const cy = 80
-  const circumference = 2 * Math.PI * r
-  const offset = circumference - (score / 100) * circumference
+  // SVG semicircular gauge
+  const cx = 120
+  const cy = 110
+  const r = 85
+  const startAngle = -210
+  const endAngle = 30
+  const totalArc = endAngle - startAngle // 240 degrees
+  const scoreAngle = startAngle + (score / 100) * totalArc
 
-  // Health breakdown items
-  const breakdownItems = [
-    { label: 'Critical Signals', count: criticalCount, bad: true },
-    { label: 'Watch Signals', count: watchCount, bad: true },
-    { label: 'Negative Outlook', count: negOutlookCount, bad: true },
-    { label: 'High Leverage (>3x)', count: highLeverageCount, bad: true },
-    { label: 'Opportunities', count: opportunityCount, bad: false },
-    { label: 'Active/Stable', count: activeCount, bad: false },
-  ].filter(item => item.count > 0)
+  // Create gauge arc path
+  function polarToCartesian(centerX: number, centerY: number, radius: number, angleDeg: number) {
+    const angleRad = (angleDeg * Math.PI) / 180
+    return { x: centerX + radius * Math.cos(angleRad), y: centerY + radius * Math.sin(angleRad) }
+  }
+  function describeArc(x: number, y: number, radius: number, sA: number, eA: number) {
+    const start = polarToCartesian(x, y, radius, eA)
+    const end = polarToCartesian(x, y, radius, sA)
+    const largeArc = eA - sA > 180 ? 1 : 0
+    return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 0 ${end.x} ${end.y}`
+  }
+
+  const bgArc = describeArc(cx, cy, r, startAngle, endAngle)
+  const scoreArc = describeArc(cx, cy, r, startAngle, scoreAngle)
+
+  // Needle position
+  const needleEnd = polarToCartesian(cx, cy, r - 18, scoreAngle)
+  const needleInner = polarToCartesian(cx, cy, 15, scoreAngle)
+
+  // Tick marks for the gauge
+  const ticks = [0, 25, 50, 75, 100].map(val => {
+    const angle = startAngle + (val / 100) * totalArc
+    const outer = polarToCartesian(cx, cy, r + 8, angle)
+    const inner = polarToCartesian(cx, cy, r + 2, angle)
+    const labelPos = polarToCartesian(cx, cy, r + 18, angle)
+    return { val, outer, inner, labelPos }
+  })
+
+  // Sub-metric bars
+  const subMetrics = [
+    { label: 'Credit Quality', score: creditScore, color: creditScore >= 70 ? '#10b981' : creditScore >= 50 ? '#f59e0b' : '#ef4444' },
+    { label: 'Leverage Health', score: leverageScore, color: leverageScore >= 70 ? '#10b981' : leverageScore >= 50 ? '#f59e0b' : '#ef4444' },
+    { label: 'Growth Pipeline', score: growthScore, color: growthScore >= 70 ? '#10b981' : growthScore >= 50 ? '#3b82f6' : '#f59e0b' },
+    { label: 'Diversification', score: diversificationScore, color: diversificationScore >= 70 ? '#10b981' : diversificationScore >= 50 ? '#3b82f6' : '#f59e0b' },
+  ]
+
+  // Signal distribution for mini bar chart
+  const signalDist = [
+    { label: 'Active', count: activeCount, color: 'bg-blue-500 dark:bg-blue-400', textColor: 'text-blue-600 dark:text-blue-400' },
+    { label: 'Opportunity', count: opportunityCount, color: 'bg-emerald-500 dark:bg-emerald-400', textColor: 'text-emerald-600 dark:text-emerald-400' },
+    { label: 'Watch', count: watchCount, color: 'bg-amber-500 dark:bg-amber-400', textColor: 'text-amber-600 dark:text-amber-400' },
+    { label: 'Critical', count: criticalCount, color: 'bg-red-500 dark:bg-red-400', textColor: 'text-red-600 dark:text-red-400' },
+  ].filter(s => s.count > 0)
+  const maxSignal = Math.max(...signalDist.map(s => s.count), 1)
 
   return (
-    <div className="flex flex-col items-center gap-4">
-      <svg viewBox="0 0 160 160" width="180" height="180">
-        {/* Background ring */}
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--secondary)" strokeWidth="12" />
-        {/* Progress ring */}
-        <circle
-          cx={cx} cy={cy} r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth="12"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          transform={`rotate(-90 ${cx} ${cy})`}
-          className="transition-all duration-1000 ease-out"
-        />
-        {/* Score text */}
-        <text x={cx} y={cy - 4} textAnchor="middle" className="fill-foreground font-serif text-[28px] font-bold">{score}</text>
-        <text x={cx} y={cy + 14} textAnchor="middle" className="fill-muted-foreground font-sans text-[10px] uppercase tracking-wider">{label}</text>
-      </svg>
+    <div className="space-y-5">
+      {/* Gauge Chart */}
+      <div className="flex flex-col items-center">
+        <svg viewBox="0 0 240 155" className="w-full max-w-[280px] h-auto" preserveAspectRatio="xMidYMid meet">
+          {/* Gradient definition */}
+          <defs>
+            <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#ef4444" />
+              <stop offset="35%" stopColor="#f59e0b" />
+              <stop offset="60%" stopColor="#3b82f6" />
+              <stop offset="100%" stopColor="#10b981" />
+            </linearGradient>
+            <filter id="gaugeShadow" x="-5%" y="-5%" width="110%" height="110%">
+              <feDropShadow dx="0" dy="1" stdDeviation="2" floodOpacity="0.15" />
+            </filter>
+          </defs>
 
-      {/* Breakdown */}
-      <div className="w-full space-y-1.5">
-        {breakdownItems.map((item, i) => (
-          <div key={i} className="flex items-center justify-between text-xs font-sans">
-            <div className="flex items-center gap-1.5">
-              {item.bad ? (
-                <RiArrowDownLine className="w-3 h-3 text-red-500 dark:text-red-400" />
-              ) : (
-                <RiArrowUpLine className="w-3 h-3 text-emerald-500 dark:text-emerald-400" />
-              )}
-              <span className="text-muted-foreground">{item.label}</span>
+          {/* Background arc */}
+          <path d={bgArc} fill="none" stroke="var(--secondary)" strokeWidth="14" strokeLinecap="round" />
+
+          {/* Colored arc (gradient) */}
+          <path d={bgArc} fill="none" stroke="url(#gaugeGrad)" strokeWidth="14" strokeLinecap="round" opacity="0.2" />
+
+          {/* Score arc */}
+          <path d={scoreArc} fill="none" stroke={color} strokeWidth="14" strokeLinecap="round" filter="url(#gaugeShadow)" className="transition-all duration-1000 ease-out" />
+
+          {/* Tick marks */}
+          {ticks.map((tick) => (
+            <g key={tick.val}>
+              <line x1={tick.inner.x} y1={tick.inner.y} x2={tick.outer.x} y2={tick.outer.y} stroke="var(--muted-foreground)" strokeWidth="1" opacity="0.4" />
+              <text x={tick.labelPos.x} y={tick.labelPos.y} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground font-mono text-[8px]">{tick.val}</text>
+            </g>
+          ))}
+
+          {/* Needle */}
+          <line x1={needleInner.x} y1={needleInner.y} x2={needleEnd.x} y2={needleEnd.y} stroke="var(--foreground)" strokeWidth="2.5" strokeLinecap="round" className="transition-all duration-1000 ease-out" />
+          <circle cx={cx} cy={cy} r="6" fill="var(--foreground)" />
+          <circle cx={cx} cy={cy} r="3" fill="var(--card)" />
+
+          {/* Center score */}
+          <text x={cx} y={cy + 30} textAnchor="middle" className="fill-foreground font-serif text-[32px] font-bold">{score}</text>
+          <text x={cx} y={cy + 44} textAnchor="middle" className="fill-muted-foreground font-sans text-[9px] uppercase tracking-widest">/100</text>
+        </svg>
+
+        {/* Status badge */}
+        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-sans font-medium ${labelBg} -mt-1`}>{label}</span>
+      </div>
+
+      {/* Sub-Metric Bars */}
+      <div className="space-y-3">
+        <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Health Dimensions</span>
+        {subMetrics.map((metric, i) => (
+          <div key={i} className="space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-sans text-muted-foreground">{metric.label}</span>
+              <span className="text-xs font-mono font-medium" style={{ color: metric.color }}>{metric.score}</span>
             </div>
-            <span className={`font-mono font-medium ${item.bad ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{item.count}</span>
+            <div className="w-full h-2 bg-secondary/50 rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full transition-all duration-700 ease-out"
+                style={{ width: `${metric.score}%`, backgroundColor: metric.color }}
+              />
+            </div>
           </div>
         ))}
+      </div>
+
+      {/* Signal Distribution */}
+      <div className="space-y-2">
+        <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Signal Distribution</span>
+        {signalDist.map((sig, i) => (
+          <div key={i} className="flex items-center gap-3">
+            <span className="text-xs font-sans text-muted-foreground w-[72px] flex-shrink-0">{sig.label}</span>
+            <div className="flex-1 h-4 bg-secondary/30 rounded overflow-hidden relative">
+              <div
+                className={`h-full rounded transition-all duration-500 ${sig.color}`}
+                style={{ width: `${(sig.count / maxSignal) * 100}%` }}
+              />
+              <span className="absolute inset-0 flex items-center pl-2 text-[10px] font-mono text-foreground/80">{sig.count}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Risk Indicator Row */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="p-2.5 rounded-lg border border-border bg-secondary/20">
+          <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Neg. Outlook</span>
+          <div className="flex items-center gap-1.5 mt-1">
+            <RiArrowDownLine className="w-3.5 h-3.5 text-red-500 dark:text-red-400" />
+            <span className="text-base font-serif font-semibold text-foreground">{negOutlookCount}</span>
+            <span className="text-xs font-sans text-muted-foreground">/ {total}</span>
+          </div>
+        </div>
+        <div className="p-2.5 rounded-lg border border-border bg-secondary/20">
+          <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">High Leverage</span>
+          <div className="flex items-center gap-1.5 mt-1">
+            <RiArrowDownLine className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+            <span className="text-base font-serif font-semibold text-foreground">{highLeverageCount}</span>
+            <span className="text-xs font-sans text-muted-foreground">&gt;3.0x</span>
+          </div>
+        </div>
       </div>
     </div>
   )
