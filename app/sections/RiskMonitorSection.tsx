@@ -139,6 +139,7 @@ function parseAgentResponse(result: any) {
 // ── SVG Circular Gauge ──
 
 function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
+  const [hoveredGauge, setHoveredGauge] = useState(false)
   const strokeWidth = 12
   const radius = (size - strokeWidth) / 2
   const circumference = 2 * Math.PI * radius
@@ -150,10 +151,28 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
   const scoreColor = score >= 70 ? 'text-red-500 dark:text-red-400' : score >= 45 ? 'text-amber-500 dark:text-amber-400' : 'text-emerald-500 dark:text-emerald-400'
   const strokeColor = score >= 70 ? 'stroke-red-500 dark:stroke-red-400' : score >= 45 ? 'stroke-amber-500 dark:stroke-amber-400' : 'stroke-emerald-500 dark:stroke-emerald-400'
   const riskText = score >= 70 ? 'High Risk' : score >= 45 ? 'Moderate' : 'Low Risk'
+  const glowColor = score >= 70 ? 'rgba(239,68,68,0.35)' : score >= 45 ? 'rgba(245,158,11,0.35)' : 'rgba(16,185,129,0.35)'
 
   return (
     <div className="flex flex-col items-center">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible">
+      <svg
+        width={size}
+        height={size + 50}
+        viewBox={`0 0 ${size} ${size + 50}`}
+        className="overflow-visible"
+        onMouseEnter={() => setHoveredGauge(true)}
+        onMouseLeave={() => setHoveredGauge(false)}
+        style={{ cursor: 'pointer' }}
+      >
+        <defs>
+          <filter id="gaugeGlow">
+            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -177,7 +196,9 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
           strokeDashoffset={0}
           strokeLinecap="round"
           transform={`rotate(${rotation} ${size / 2} ${size / 2})`}
-          style={{ transition: 'stroke-dasharray 0.6s ease-in-out' }}
+          style={{ transition: 'stroke-dasharray 0.6s ease-in-out, filter 0.2s ease, opacity 0.2s ease' }}
+          opacity={hoveredGauge ? 1 : 0.85}
+          filter={hoveredGauge ? 'url(#gaugeGlow)' : undefined}
         />
         <text x={size / 2} y={size / 2 - 6} textAnchor="middle" className={`fill-current ${scoreColor} font-serif`} style={{ fontSize: '36px', fontWeight: 700 }}>
           {score}
@@ -185,6 +206,27 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
         <text x={size / 2} y={size / 2 + 16} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '11px' }}>
           {riskText}
         </text>
+        {hoveredGauge && (
+          <g>
+            <rect
+              x={size / 2 - 80}
+              y={size + 2}
+              width={160}
+              height={40}
+              rx={6}
+              fill="var(--card)"
+              stroke="var(--border)"
+              strokeWidth={1}
+              filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
+            />
+            <text x={size / 2} y={size + 18} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+              Portfolio Risk: {score}/100
+            </text>
+            <text x={size / 2} y={size + 33} textAnchor="middle" dominantBaseline="middle" style={{ fontSize: '10px', fill: 'var(--muted-foreground)' }}>
+              {riskText} -- {score >= 70 ? 'Immediate attention needed' : score >= 45 ? 'Monitor closely' : 'Healthy range'}
+            </text>
+          </g>
+        )}
       </svg>
     </div>
   )
@@ -211,6 +253,7 @@ function SubScoreBar({ label, value, icon }: { label: string; value: number; ico
 // ── SVG Bar Chart for Rating Distribution ──
 
 function RatingDistributionChart({ companies }: { companies: any[] }) {
+  const [hoveredBar, setHoveredBar] = useState<number | null>(null)
   const counts: Record<string, number> = {}
   SP_LABELS.forEach(r => { counts[r] = 0 })
   companies.forEach(c => {
@@ -218,12 +261,13 @@ function RatingDistributionChart({ companies }: { companies: any[] }) {
     if (r && counts[r] !== undefined) counts[r]++
   })
 
+  const totalCompanies = companies.length || 1
   const maxCount = Math.max(1, ...Object.values(counts))
   const barWidth = 28
   const gap = 4
   const chartWidth = SP_LABELS.length * (barWidth + gap)
   const chartHeight = 140
-  const topPadding = 10
+  const topPadding = 30
   const bottomPadding = 40
   const barAreaHeight = chartHeight - topPadding - bottomPadding
 
@@ -248,16 +292,54 @@ function RatingDistributionChart({ companies }: { companies: any[] }) {
           const y = chartHeight - bottomPadding - barH
           const isIG = i <= IG_BOUNDARY_INDEX
           const fillClass = isIG ? 'fill-accent' : 'fill-red-400 dark:fill-red-500'
+          const isHovered = hoveredBar === i
+          const dimmed = hoveredBar !== null && !isHovered
+          const barOpacity = isHovered ? 1.0 : dimmed ? 0.4 : (count > 0 ? 0.85 : 0.15)
+          const pct = Math.round((count / totalCompanies) * 100)
+          const tooltipText = `${rating}: ${count} companies (${pct}%)`
+          const tooltipWidth = tooltipText.length * 6.2 + 16
+          const tooltipHeight = 26
+          const tooltipX = x + barWidth / 2
+          const tooltipY = y
 
           return (
             <g key={rating}>
-              <rect x={x} y={y} width={barWidth} height={barH} rx={3} className={fillClass} opacity={count > 0 ? 0.85 : 0.15} />
-              {count > 0 && (
-                <text x={x + barWidth / 2} y={y - 4} textAnchor="middle" className="fill-current text-foreground font-mono" style={{ fontSize: '9px', fontWeight: 600 }}>{count}</text>
+              <rect
+                x={x}
+                y={isHovered ? y - 2 : y}
+                width={barWidth}
+                height={isHovered ? barH + 2 : barH}
+                rx={3}
+                className={fillClass}
+                opacity={barOpacity}
+                onMouseEnter={() => setHoveredBar(i)}
+                onMouseLeave={() => setHoveredBar(null)}
+                style={{ cursor: 'pointer', transition: 'all 0.2s ease' }}
+              />
+              {count > 0 && !isHovered && (
+                <text x={x + barWidth / 2} y={y - 4} textAnchor="middle" className="fill-current text-foreground font-mono" style={{ fontSize: '9px', fontWeight: 600, pointerEvents: 'none' }}>{count}</text>
               )}
-              <text x={x + barWidth / 2} y={chartHeight - bottomPadding + 14} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '8px' }} transform={`rotate(-45 ${x + barWidth / 2} ${chartHeight - bottomPadding + 14})`}>
+              <text x={x + barWidth / 2} y={chartHeight - bottomPadding + 14} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '8px', pointerEvents: 'none' }} transform={`rotate(-45 ${x + barWidth / 2} ${chartHeight - bottomPadding + 14})`}>
                 {rating}
               </text>
+              {isHovered && count > 0 && (
+                <g style={{ pointerEvents: 'none' }}>
+                  <rect
+                    x={tooltipX - tooltipWidth / 2}
+                    y={tooltipY - tooltipHeight - 8}
+                    width={tooltipWidth}
+                    height={tooltipHeight}
+                    rx={6}
+                    fill="var(--card)"
+                    stroke="var(--border)"
+                    strokeWidth={1}
+                    filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
+                  />
+                  <text x={tooltipX} y={tooltipY - tooltipHeight / 2 - 8} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                    {tooltipText}
+                  </text>
+                </g>
+              )}
             </g>
           )
         })}
@@ -269,6 +351,7 @@ function RatingDistributionChart({ companies }: { companies: any[] }) {
 // ── SVG Line Chart for Risk Trends ──
 
 function RiskTrendChart() {
+  const [hoveredPoint, setHoveredPoint] = useState<number | null>(null)
   const width = 280
   const height = 120
   const padding = { top: 10, right: 10, bottom: 24, left: 30 }
@@ -310,14 +393,79 @@ function RiskTrendChart() {
       <path d={areaPath} fill="url(#trendGrad)" />
       {/* Line */}
       <path d={linePath} fill="none" className="stroke-accent" strokeWidth={2} strokeLinejoin="round" />
-      {/* Data points */}
-      {points.map((p, i) => (
-        <g key={i}>
-          <circle cx={p.x} cy={p.y} r={3} className="fill-accent" />
-          <circle cx={p.x} cy={p.y} r={5} className="fill-accent" opacity={0.2} />
-          <text x={p.x} y={height - 4} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '9px' }}>{p.month}</text>
+      {/* Hover crosshairs (rendered behind points) */}
+      {hoveredPoint !== null && points[hoveredPoint] && (
+        <g style={{ pointerEvents: 'none' }}>
+          {/* Vertical crosshair */}
+          <line
+            x1={points[hoveredPoint].x}
+            y1={points[hoveredPoint].y}
+            x2={points[hoveredPoint].x}
+            y2={padding.top + plotH}
+            stroke="var(--border)"
+            strokeWidth={1}
+            strokeDasharray="3 2"
+          />
+          {/* Horizontal reference line */}
+          <line
+            x1={padding.left}
+            y1={points[hoveredPoint].y}
+            x2={width - padding.right}
+            y2={points[hoveredPoint].y}
+            stroke="var(--accent)"
+            strokeWidth={0.75}
+            strokeDasharray="4 3"
+            opacity={0.5}
+          />
         </g>
-      ))}
+      )}
+      {/* Data points */}
+      {points.map((p, i) => {
+        const isHovered = hoveredPoint === i
+        const dimmed = hoveredPoint !== null && !isHovered
+        const tooltipText = `${p.month}: Score ${p.score}`
+        const tooltipWidth = tooltipText.length * 6.5 + 16
+        const tooltipHeight = 26
+        return (
+          <g key={i}>
+            <circle
+              cx={p.x}
+              cy={p.y}
+              r={isHovered ? 6 : 3}
+              className="fill-accent"
+              opacity={dimmed ? 0.4 : 1}
+              style={{ cursor: 'pointer', transition: 'all 0.2s ease' }}
+              onMouseEnter={() => setHoveredPoint(i)}
+              onMouseLeave={() => setHoveredPoint(null)}
+            />
+            {!isHovered && (
+              <circle cx={p.x} cy={p.y} r={5} className="fill-accent" opacity={dimmed ? 0.08 : 0.2} style={{ pointerEvents: 'none' }} />
+            )}
+            {isHovered && (
+              <circle cx={p.x} cy={p.y} r={10} className="fill-accent" opacity={0.15} style={{ pointerEvents: 'none' }} />
+            )}
+            <text x={p.x} y={height - 4} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '9px', pointerEvents: 'none' }}>{p.month}</text>
+            {isHovered && (
+              <g style={{ pointerEvents: 'none' }}>
+                <rect
+                  x={p.x - tooltipWidth / 2}
+                  y={p.y - tooltipHeight - 12}
+                  width={tooltipWidth}
+                  height={tooltipHeight}
+                  rx={6}
+                  fill="var(--card)"
+                  stroke="var(--border)"
+                  strokeWidth={1}
+                  filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
+                />
+                <text x={p.x} y={p.y - tooltipHeight / 2 - 12} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                  {tooltipText}
+                </text>
+              </g>
+            )}
+          </g>
+        )
+      })}
     </svg>
   )
 }
@@ -325,6 +473,7 @@ function RiskTrendChart() {
 // ── Sector Risk Horizontal Bar Chart ──
 
 function SectorRiskChart({ companies }: { companies: any[] }) {
+  const [hoveredSector, setHoveredSector] = useState<number | null>(null)
   const sectorWallet: Record<string, number> = {}
   companies.forEach(c => {
     const sector = c?.sector ?? 'Other'
@@ -351,15 +500,52 @@ function SectorRiskChart({ companies }: { companies: any[] }) {
       {entries.map(([sector, wallet], i) => {
         const y = i * (barHeight + gap)
         const barW = Math.max(4, (wallet / maxVal) * chartWidth)
+        const isHovered = hoveredSector === i
+        const dimmed = hoveredSector !== null && !isHovered
+        const barOpacity = isHovered ? 1.0 : dimmed ? 0.4 : 0.75
+        const tooltipText = `${sector}: \u00A3${wallet.toFixed(0)}M at risk`
+        const tooltipWidth = tooltipText.length * 6 + 16
+        const tooltipHeight = 26
+        const tooltipX = labelWidth + barW / 2
+        const tooltipY = y
         return (
           <g key={sector}>
-            <text x={labelWidth - 6} y={y + barHeight / 2 + 3} textAnchor="end" className="fill-current text-foreground font-sans" style={{ fontSize: '10px' }}>
+            <text x={labelWidth - 6} y={y + barHeight / 2 + 3} textAnchor="end" className="fill-current text-foreground font-sans" style={{ fontSize: '10px', pointerEvents: 'none' }}>
               {sector.length > 18 ? sector.slice(0, 18) + '...' : sector}
             </text>
-            <rect x={labelWidth} y={y} width={barW} height={barHeight} rx={3} className="fill-accent" opacity={0.75} />
-            <text x={labelWidth + barW + 6} y={y + barHeight / 2 + 3} textAnchor="start" className="fill-current text-muted-foreground font-mono" style={{ fontSize: '9px' }}>
+            <rect
+              x={labelWidth}
+              y={isHovered ? y - 1 : y}
+              width={barW}
+              height={isHovered ? barHeight + 2 : barHeight}
+              rx={3}
+              className="fill-accent"
+              opacity={barOpacity}
+              onMouseEnter={() => setHoveredSector(i)}
+              onMouseLeave={() => setHoveredSector(null)}
+              style={{ cursor: 'pointer', transition: 'all 0.2s ease' }}
+            />
+            <text x={labelWidth + barW + 6} y={y + barHeight / 2 + 3} textAnchor="start" className="fill-current text-muted-foreground font-mono" style={{ fontSize: '9px', pointerEvents: 'none' }}>
               {wallet.toFixed(0)}M
             </text>
+            {isHovered && (
+              <g style={{ pointerEvents: 'none' }}>
+                <rect
+                  x={tooltipX - tooltipWidth / 2}
+                  y={tooltipY - tooltipHeight - 6}
+                  width={tooltipWidth}
+                  height={tooltipHeight}
+                  rx={6}
+                  fill="var(--card)"
+                  stroke="var(--border)"
+                  strokeWidth={1}
+                  filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
+                />
+                <text x={tooltipX} y={tooltipY - tooltipHeight / 2 - 6} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                  {tooltipText}
+                </text>
+              </g>
+            )}
           </g>
         )
       })}
@@ -372,6 +558,8 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
   const [deepLoading, setDeepLoading] = useState(false)
   const [deepData, setDeepData] = useState<any>(null)
   const [modalState, setModalState] = useState<AgentModalState>(INITIAL_MODAL_STATE)
+  const [hoveredRiskBucket, setHoveredRiskBucket] = useState<number | null>(null)
+  const [hoveredWalletBar, setHoveredWalletBar] = useState<number | null>(null)
   const hasAutoLoaded = useRef(false)
 
   const companies = Array.isArray(portfolioCompanies) ? portfolioCompanies : []
@@ -692,27 +880,43 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
               const totalCompanies = companies.length || 1
               return (
                 <div className="space-y-3">
-                  {riskBuckets.map((bucket, i) => (
-                    <div key={i} className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: bucket.color }} />
-                          <span className="text-xs font-sans text-foreground">{bucket.label}</span>
-                          <span className="text-[10px] font-mono text-muted-foreground">({bucket.range})</span>
+                  {riskBuckets.map((bucket, i) => {
+                    const isHovered = hoveredRiskBucket === i
+                    const dimmed = hoveredRiskBucket !== null && !isHovered
+                    const pct = Math.round((bucket.count / totalCompanies) * 100)
+                    return (
+                      <div
+                        key={i}
+                        className="space-y-1 relative"
+                        onMouseEnter={() => setHoveredRiskBucket(i)}
+                        onMouseLeave={() => setHoveredRiskBucket(null)}
+                        style={{ opacity: dimmed ? 0.5 : 1, transition: 'opacity 0.2s ease', cursor: 'pointer' }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: bucket.color }} />
+                            <span className="text-xs font-sans text-foreground">{bucket.label}</span>
+                            <span className="text-[10px] font-mono text-muted-foreground">({bucket.range})</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono font-medium text-foreground">{bucket.count}</span>
+                            <span className="text-[10px] font-mono text-muted-foreground">{pct}%</span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono font-medium text-foreground">{bucket.count}</span>
-                          <span className="text-[10px] font-mono text-muted-foreground">{Math.round((bucket.count / totalCompanies) * 100)}%</span>
+                        <div className="w-full h-3 bg-secondary/40 rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ width: `${(bucket.count / maxCount) * 100}%`, backgroundColor: bucket.color }}
+                          />
                         </div>
+                        {isHovered && (
+                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2 py-1 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap">
+                            {bucket.label}: {bucket.count} companies ({pct}%)
+                          </div>
+                        )}
                       </div>
-                      <div className="w-full h-3 bg-secondary/40 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${(bucket.count / maxCount) * 100}%`, backgroundColor: bucket.color }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )
             })()}
@@ -824,11 +1028,55 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
                     const x = i * (barW + gap) + 5
                     const y = chartH - bottomPad - barH
                     const isIG = (SP_RATING_ORDER[rating] ?? 99) <= 10
+                    const isHovered = hoveredWalletBar === i
+                    const dimmed = hoveredWalletBar !== null && !isHovered
+                    const barOpacity = isHovered ? 1.0 : dimmed ? 0.4 : 0.75
+                    const gradeLabel = isIG ? 'Investment Grade' : 'High Yield'
+                    const tooltipLine1 = `${rating}: \u00A3${Math.round(wallet)}M`
+                    const tooltipLine2 = gradeLabel
+                    const tooltipWidth = Math.max(tooltipLine1.length, tooltipLine2.length) * 6.5 + 20
+                    const tooltipHeight = 38
+                    const tooltipX = x + barW / 2
+                    const tooltipY = y
                     return (
                       <g key={rating}>
-                        <rect x={x} y={y} width={barW} height={barH} rx={4} fill={isIG ? 'var(--accent)' : '#ef4444'} opacity={0.75} />
-                        <text x={x + barW / 2} y={y - 4} textAnchor="middle" className="fill-current text-foreground font-mono" style={{ fontSize: '9px', fontWeight: 600 }}>{`\u00A3${Math.round(wallet)}M`}</text>
-                        <text x={x + barW / 2} y={chartH - bottomPad + 14} textAnchor="middle" className="fill-current text-muted-foreground font-mono" style={{ fontSize: '8px' }} transform={`rotate(-45 ${x + barW / 2} ${chartH - bottomPad + 14})`}>{rating}</text>
+                        <rect
+                          x={x}
+                          y={y}
+                          width={barW}
+                          height={barH}
+                          rx={4}
+                          fill={isIG ? 'var(--accent)' : '#ef4444'}
+                          opacity={barOpacity}
+                          onMouseEnter={() => setHoveredWalletBar(i)}
+                          onMouseLeave={() => setHoveredWalletBar(null)}
+                          style={{ cursor: 'pointer', transition: 'all 0.2s ease' }}
+                        />
+                        {!isHovered && (
+                          <text x={x + barW / 2} y={y - 4} textAnchor="middle" className="fill-current text-foreground font-mono" style={{ fontSize: '9px', fontWeight: 600, pointerEvents: 'none' }}>{`\u00A3${Math.round(wallet)}M`}</text>
+                        )}
+                        <text x={x + barW / 2} y={chartH - bottomPad + 14} textAnchor="middle" className="fill-current text-muted-foreground font-mono" style={{ fontSize: '8px', pointerEvents: 'none' }} transform={`rotate(-45 ${x + barW / 2} ${chartH - bottomPad + 14})`}>{rating}</text>
+                        {isHovered && (
+                          <g style={{ pointerEvents: 'none' }}>
+                            <rect
+                              x={tooltipX - tooltipWidth / 2}
+                              y={tooltipY - tooltipHeight - 8}
+                              width={tooltipWidth}
+                              height={tooltipHeight}
+                              rx={6}
+                              fill="var(--card)"
+                              stroke="var(--border)"
+                              strokeWidth={1}
+                              filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
+                            />
+                            <text x={tooltipX} y={tooltipY - tooltipHeight / 2 - 12} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                              {tooltipLine1}
+                            </text>
+                            <text x={tooltipX} y={tooltipY - tooltipHeight / 2 + 4} textAnchor="middle" dominantBaseline="middle" style={{ fontSize: '10px', fill: 'var(--muted-foreground)' }}>
+                              {tooltipLine2}
+                            </text>
+                          </g>
+                        )}
                       </g>
                     )
                   })}

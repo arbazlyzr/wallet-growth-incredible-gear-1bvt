@@ -97,6 +97,13 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
   const [activeTab, setActiveTab] = useState<TabKey>('overview')
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
+  const [hoveredRating, setHoveredRating] = useState<number | null>(null)
+  const [hoveredProjection, setHoveredProjection] = useState<number | null>(null)
+  const [hoveredSectorBar, setHoveredSectorBar] = useState<number | null>(null)
+  const [hoveredWalletPoint, setHoveredWalletPoint] = useState<number | null>(null)
+  const [hoveredBankShare, setHoveredBankShare] = useState<number | null>(null)
+  const [hoveredProduct, setHoveredProduct] = useState<number | null>(null)
+  const [hoveredGap, setHoveredGap] = useState<number | null>(null)
 
   // ── All useMemo hooks BEFORE any conditional returns ──
   const safeCompanies = useMemo(() =>
@@ -480,18 +487,30 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
               <CardContent className="space-y-2.5">
                 {sectorWallet.map((s, i) => {
                   const barWidth = sectorWalletMax > 0 ? (s.wallet / sectorWalletMax) * 100 : 0
+                  const sectorTotal = sectorWallet.reduce((sum, sw) => sum + sw.wallet, 0)
+                  const pct = sectorTotal > 0 ? ((s.wallet / sectorTotal) * 100).toFixed(1) : '0'
                   return (
-                    <div key={i} className="flex items-center gap-3">
+                    <div
+                      key={i}
+                      className="relative flex items-center gap-3 cursor-pointer"
+                      onMouseEnter={() => setHoveredSectorBar(i)}
+                      onMouseLeave={() => setHoveredSectorBar(null)}
+                    >
                       <span className="text-xs font-sans text-foreground w-[120px] flex-shrink-0 truncate" title={s.sector}>{s.sector}</span>
                       <div className="flex-1 h-6 bg-secondary/30 rounded-md overflow-hidden relative">
                         <div
-                          className="h-full bg-accent/70 dark:bg-accent/50 rounded-md transition-all duration-500"
-                          style={{ width: `${barWidth}%` }}
+                          className="h-full bg-accent/70 dark:bg-accent/50 rounded-md transition-all duration-200"
+                          style={{ width: `${barWidth}%`, opacity: hoveredSectorBar === null ? 0.85 : hoveredSectorBar === i ? 1 : 0.35, transform: hoveredSectorBar === i ? 'scaleY(1.1)' : 'scaleY(1)', transformOrigin: 'center' }}
                         />
                         <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">
                           {'\u00A3'}{s.wallet.toFixed(1)}M
                         </span>
                       </div>
+                      {hoveredSectorBar === i && (
+                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1.5 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
+                          {s.sector}: {'\u00A3'}{s.wallet.toFixed(1)}M ({pct}% of total)
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -540,15 +559,35 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
               </CardHeader>
               <CardContent>
                 {ratingDistribution.length > 0 ? (
-                  <svg viewBox={`0 0 ${Math.max(ratingDistribution.length * 50, 200)} 180`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
+                  <svg viewBox={`0 0 ${Math.max(ratingDistribution.length * 50, 200)} 200`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
                     {ratingDistribution.map((r, i) => {
                       const barHeight = ratingMax > 0 ? (r.count / ratingMax) * 120 : 0
                       const x = i * 50 + 10
+                      const isHovered = hoveredRating === i
+                      const barOpacity = hoveredRating === null ? 0.7 : isHovered ? 1.0 : 0.4
                       return (
                         <g key={r.rating}>
-                          <rect x={x} y={140 - barHeight} width="30" height={barHeight} rx="4" ry="4" fill="var(--accent)" opacity="0.7" />
-                          <text x={x + 15} y={135 - barHeight} textAnchor="middle" className="fill-foreground text-[10px] font-mono font-semibold">{r.count}</text>
+                          <rect
+                            x={x} y={140 - barHeight} width="30" height={barHeight} rx="4" ry="4"
+                            fill="var(--accent)"
+                            opacity={barOpacity}
+                            className="transition-all duration-200"
+                            style={{ cursor: 'pointer' }}
+                            onMouseEnter={() => setHoveredRating(i)}
+                            onMouseLeave={() => setHoveredRating(null)}
+                          />
+                          {!isHovered && (
+                            <text x={x + 15} y={135 - barHeight} textAnchor="middle" className="fill-foreground text-[10px] font-mono font-semibold" style={{ transition: 'opacity 0.2s', opacity: hoveredRating === null ? 1 : 0.4 }}>{r.count}</text>
+                          )}
                           <text x={x + 15} y={158} textAnchor="middle" className="fill-muted-foreground text-[9px] font-mono">{r.rating}</text>
+                          {isHovered && (
+                            <g>
+                              <rect x={x + 15 - 55} y={140 - barHeight - 32} width={110} height={22} rx={6} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))" />
+                              <text x={x + 15} y={140 - barHeight - 21} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                                {r.rating}: {r.count} {r.count === 1 ? 'company' : 'companies'}
+                              </text>
+                            </g>
+                          )}
                         </g>
                       )
                     })}
@@ -574,7 +613,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                 {(() => {
                   const chartW = 420
                   const chartH = 200
-                  const pad = { top: 25, right: 25, bottom: 35, left: 45 }
+                  const pad = { top: 35, right: 25, bottom: 35, left: 45 }
                   const iw = chartW - pad.left - pad.right
                   const ih = chartH - pad.top - pad.bottom
                   const values = projectionData.map(d => d.value)
@@ -588,6 +627,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   // Grid lines
                   const gridCount = 4
                   const gridVals = Array.from({ length: gridCount + 1 }, (_, i) => minV + (maxV - minV) * (i / gridCount))
+                  const baselineY = scaleY(minV)
 
                   return (
                     <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
@@ -602,14 +642,53 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                       <path d={areaPath} fill="var(--accent)" opacity="0.08" />
                       {/* Line */}
                       <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                      {/* Data points + labels */}
-                      {projectionData.map((d, idx) => (
-                        <g key={idx}>
-                          <circle cx={scaleX(idx)} cy={scaleY(d.value)} r="4.5" fill="var(--accent)" stroke="var(--card)" strokeWidth="2" />
-                          <text x={scaleX(idx)} y={scaleY(d.value) - 10} textAnchor="middle" className="fill-foreground text-[9px] font-mono font-semibold">{d.value}M</text>
-                          <text x={scaleX(idx)} y={chartH - 10} textAnchor="middle" className="fill-muted-foreground text-[9px] font-sans">{d.month}</text>
-                        </g>
-                      ))}
+                      {/* Crosshair line for hovered point */}
+                      {hoveredProjection !== null && hoveredProjection < projectionData.length && (
+                        <line
+                          x1={scaleX(hoveredProjection)} y1={scaleY(projectionData[hoveredProjection].value)}
+                          x2={scaleX(hoveredProjection)} y2={baselineY}
+                          stroke="var(--accent)" strokeWidth="1" strokeDasharray="4,3" opacity="0.5"
+                        />
+                      )}
+                      {/* Data points */}
+                      {projectionData.map((d, idx) => {
+                        const isHovered = hoveredProjection === idx
+                        const pointOpacity = hoveredProjection === null ? 1 : isHovered ? 1 : 0.4
+                        const cx = scaleX(idx)
+                        const cy = scaleY(d.value)
+                        const tooltipText = `${d.month}: \u00A3${d.value}M`
+                        const tooltipW = 90
+                        return (
+                          <g key={idx}>
+                            {/* Invisible larger hit area */}
+                            <circle
+                              cx={cx} cy={cy} r="12" fill="transparent"
+                              style={{ cursor: 'pointer' }}
+                              onMouseEnter={() => setHoveredProjection(idx)}
+                              onMouseLeave={() => setHoveredProjection(null)}
+                            />
+                            {/* Visible circle */}
+                            <circle
+                              cx={cx} cy={cy}
+                              r={isHovered ? 7 : 4.5}
+                              fill="var(--accent)" stroke="var(--card)" strokeWidth="2"
+                              className="transition-all duration-200"
+                              style={{ opacity: pointOpacity, pointerEvents: 'none' }}
+                            />
+                            {/* Show label only for hovered point */}
+                            {isHovered && (
+                              <g>
+                                <rect x={cx - tooltipW / 2} y={cy - 32} width={tooltipW} height={22} rx={6} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))" />
+                                <text x={cx} y={cy - 21} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                                  {tooltipText}
+                                </text>
+                              </g>
+                            )}
+                            {/* Month labels always visible */}
+                            <text x={cx} y={chartH - 10} textAnchor="middle" className="fill-muted-foreground text-[9px] font-sans">{d.month}</text>
+                          </g>
+                        )
+                      })}
                     </svg>
                   )
                 })()}
@@ -649,15 +728,31 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  {sortedProducts.map(([product, count], i) => (
-                    <div key={i} className="flex items-center gap-3">
-                      <span className="text-xs font-sans text-foreground w-[180px] flex-shrink-0 truncate" title={product}>{product}</span>
-                      <div className="flex-1 h-5 bg-secondary/30 rounded-md overflow-hidden relative">
-                        <div className="h-full bg-accent/70 dark:bg-accent/50 rounded-md transition-all duration-500" style={{ width: `${(count / maxProd) * 100}%` }} />
-                        <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">{count} clients</span>
+                  {sortedProducts.map(([product, count], i) => {
+                    const pctOfClients = totalClients > 0 ? ((count / totalClients) * 100).toFixed(0) : '0'
+                    return (
+                      <div
+                        key={i}
+                        className="relative flex items-center gap-3 cursor-pointer"
+                        onMouseEnter={() => setHoveredProduct(i)}
+                        onMouseLeave={() => setHoveredProduct(null)}
+                      >
+                        <span className="text-xs font-sans text-foreground w-[180px] flex-shrink-0 truncate" title={product}>{product}</span>
+                        <div className="flex-1 h-5 bg-secondary/30 rounded-md overflow-hidden relative">
+                          <div
+                            className="h-full bg-accent/70 dark:bg-accent/50 rounded-md transition-all duration-200"
+                            style={{ width: `${(count / maxProd) * 100}%`, opacity: hoveredProduct === null ? 0.85 : hoveredProduct === i ? 1 : 0.35, transform: hoveredProduct === i ? 'scaleY(1.15)' : 'scaleY(1)', transformOrigin: 'center' }}
+                          />
+                          <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">{count} clients</span>
+                        </div>
+                        {hoveredProduct === i && (
+                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1.5 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
+                            {product}: {count} out of {totalClients} clients ({pctOfClients}%)
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                   {sortedProducts.length === 0 && <p className="text-sm text-muted-foreground font-sans">No product data available.</p>}
                 </CardContent>
               </Card>
@@ -675,12 +770,25 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   {sortedGaps.map(([product, count], i) => {
                     const maxGap = sortedGaps.length > 0 ? sortedGaps[0][1] : 1
                     return (
-                      <div key={i} className="flex items-center gap-3">
+                      <div
+                        key={i}
+                        className="relative flex items-center gap-3 cursor-pointer"
+                        onMouseEnter={() => setHoveredGap(i)}
+                        onMouseLeave={() => setHoveredGap(null)}
+                      >
                         <span className="text-xs font-sans text-foreground w-[180px] flex-shrink-0 truncate" title={product}>{product}</span>
                         <div className="flex-1 h-5 bg-secondary/30 rounded-md overflow-hidden relative">
-                          <div className="h-full bg-emerald-500/60 dark:bg-emerald-500/40 rounded-md transition-all duration-500" style={{ width: `${(count / maxGap) * 100}%` }} />
+                          <div
+                            className="h-full bg-emerald-500/60 dark:bg-emerald-500/40 rounded-md transition-all duration-200"
+                            style={{ width: `${(count / maxGap) * 100}%`, opacity: hoveredGap === null ? 0.85 : hoveredGap === i ? 1 : 0.35, transform: hoveredGap === i ? 'scaleY(1.15)' : 'scaleY(1)', transformOrigin: 'center' }}
+                          />
                           <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">{count} clients</span>
                         </div>
+                        {hoveredGap === i && (
+                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1.5 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
+                            {product}: {count} clients without this product
+                          </div>
+                        )}
                       </div>
                     )
                   })}
@@ -718,8 +826,16 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                     const wallet = c?.wallet_estimate_gbp_m ?? 0
                     const bankShare = c?.bank_share_est_pct ?? 0
                     const gap = c?.cross_sell_gap_gbp_m ?? 0
+                    const isHovered = hoveredBankShare === i
+                    const itemOpacity = hoveredBankShare === null ? 1 : isHovered ? 1 : 0.4
                     return (
-                      <div key={c?.id ?? i} className="space-y-1">
+                      <div
+                        key={c?.id ?? i}
+                        className="relative space-y-1 cursor-pointer"
+                        style={{ opacity: itemOpacity, transition: 'opacity 0.2s' }}
+                        onMouseEnter={() => setHoveredBankShare(i)}
+                        onMouseLeave={() => setHoveredBankShare(null)}
+                      >
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-sans text-foreground truncate max-w-[200px]">{c?.name ?? 'Unknown'}</span>
                           <div className="flex items-center gap-3 text-xs font-mono">
@@ -728,10 +844,15 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                             <span className="text-emerald-600 dark:text-emerald-400">+{'\u00A3'}{gap}M</span>
                           </div>
                         </div>
-                        <div className="w-full h-3 bg-secondary/30 rounded-full overflow-hidden flex">
-                          <div className="h-full bg-accent/80 rounded-l-full transition-all duration-500" style={{ width: `${bankShare}%` }} />
-                          <div className="h-full bg-emerald-400/40 dark:bg-emerald-500/30 transition-all duration-500" style={{ width: `${Math.min(100 - bankShare, (gap / wallet) * 100)}%` }} />
+                        <div className="w-full h-3 bg-secondary/30 rounded-full overflow-hidden flex" style={{ transform: isHovered ? 'scaleY(1.3)' : 'scaleY(1)', transformOrigin: 'center', transition: 'transform 0.2s' }}>
+                          <div className="h-full bg-accent/80 rounded-l-full transition-all duration-200" style={{ width: `${bankShare}%` }} />
+                          <div className="h-full bg-emerald-400/40 dark:bg-emerald-500/30 transition-all duration-200" style={{ width: `${Math.min(100 - bankShare, (gap / wallet) * 100)}%` }} />
                         </div>
+                        {isHovered && (
+                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1.5 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
+                            {c?.name ?? 'Unknown'}: {'\u00A3'}{wallet}M total, {bankShare}% captured, {'\u00A3'}{gap}M opportunity
+                          </div>
+                        )}
                       </div>
                     )
                   })}
@@ -763,8 +884,8 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   }))
 
                   const chartW = 480
-                  const chartH = 180
-                  const pad = { top: 20, right: 20, bottom: 35, left: 50 }
+                  const chartH = 200
+                  const pad = { top: 35, right: 20, bottom: 35, left: 50 }
                   const iw = chartW - pad.left - pad.right
                   const ih = chartH - pad.top - pad.bottom
                   const vals = dataPoints.map(d => d.value)
@@ -774,6 +895,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   const scaleY = (v: number) => pad.top + ih - ((v - minV) / (maxV - minV)) * ih
                   const linePath = dataPoints.map((d, idx) => `${idx === 0 ? 'M' : 'L'} ${scaleX(idx)} ${scaleY(d.value)}`).join(' ')
                   const areaPath = `${linePath} L ${scaleX(dataPoints.length - 1)} ${scaleY(minV)} L ${scaleX(0)} ${scaleY(minV)} Z`
+                  const baselineY = scaleY(minV)
 
                   return (
                     <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
@@ -789,13 +911,52 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                       })}
                       <path d={areaPath} fill="var(--accent)" opacity="0.08" />
                       <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                      {dataPoints.map((d, idx) => (
-                        <g key={idx}>
-                          <circle cx={scaleX(idx)} cy={scaleY(d.value)} r="4" fill="var(--accent)" stroke="var(--card)" strokeWidth="2" />
-                          {idx % 3 === 0 && <text x={scaleX(idx)} y={scaleY(d.value) - 10} textAnchor="middle" className="fill-foreground text-[8px] font-mono font-semibold">{d.value}M</text>}
-                          <text x={scaleX(idx)} y={chartH - 10} textAnchor="middle" className="fill-muted-foreground text-[8px] font-sans">{d.month}</text>
-                        </g>
-                      ))}
+                      {/* Crosshair line for hovered point */}
+                      {hoveredWalletPoint !== null && hoveredWalletPoint < dataPoints.length && (
+                        <line
+                          x1={scaleX(hoveredWalletPoint)} y1={scaleY(dataPoints[hoveredWalletPoint].value)}
+                          x2={scaleX(hoveredWalletPoint)} y2={baselineY}
+                          stroke="var(--accent)" strokeWidth="1" strokeDasharray="4,3" opacity="0.5"
+                        />
+                      )}
+                      {dataPoints.map((d, idx) => {
+                        const isHovered = hoveredWalletPoint === idx
+                        const pointOpacity = hoveredWalletPoint === null ? 1 : isHovered ? 1 : 0.4
+                        const cx = scaleX(idx)
+                        const cy = scaleY(d.value)
+                        const tooltipText = `${d.month}: \u00A3${d.value}M`
+                        const tooltipW = 100
+                        return (
+                          <g key={idx}>
+                            {/* Invisible larger hit area */}
+                            <circle
+                              cx={cx} cy={cy} r="12" fill="transparent"
+                              style={{ cursor: 'pointer' }}
+                              onMouseEnter={() => setHoveredWalletPoint(idx)}
+                              onMouseLeave={() => setHoveredWalletPoint(null)}
+                            />
+                            {/* Visible circle */}
+                            <circle
+                              cx={cx} cy={cy}
+                              r={isHovered ? 7 : 4}
+                              fill="var(--accent)" stroke="var(--card)" strokeWidth="2"
+                              className="transition-all duration-200"
+                              style={{ opacity: pointOpacity, pointerEvents: 'none' }}
+                            />
+                            {/* Tooltip for hovered point */}
+                            {isHovered && (
+                              <g>
+                                <rect x={cx - tooltipW / 2} y={cy - 32} width={tooltipW} height={22} rx={6} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))" />
+                                <text x={cx} y={cy - 21} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                                  {tooltipText}
+                                </text>
+                              </g>
+                            )}
+                            {/* Month labels always visible */}
+                            <text x={cx} y={chartH - 10} textAnchor="middle" className="fill-muted-foreground text-[8px] font-sans">{d.month}</text>
+                          </g>
+                        )
+                      })}
                     </svg>
                   )
                 })()}

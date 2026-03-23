@@ -142,13 +142,20 @@ function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; co
       'Z'
     ].join(' ')
 
-    return { pathD, color: getSectorHexColor(s.sector), sector: s.sector, percentage: s.percentage, wallet: s.wallet, count: s.count, index: i }
+    const midAngle = (startAngle + endAngle) / 2
+    const midRad = (midAngle * Math.PI) / 180
+    const tooltipX = cx + (outerRadius + 30) * Math.cos(midRad)
+    const tooltipY = cy + (outerRadius + 30) * Math.sin(midRad)
+    const explodeX = 5 * Math.cos(midRad)
+    const explodeY = 5 * Math.sin(midRad)
+
+    return { pathD, color: getSectorHexColor(s.sector), sector: s.sector, percentage: s.percentage, wallet: s.wallet, count: s.count, index: i, midAngle, tooltipX, tooltipY, explodeX, explodeY }
   })
 
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="relative">
-        <svg viewBox="0 0 200 200" width="220" height="220" className="drop-shadow-sm">
+        <svg viewBox="-40 -40 280 280" width="260" height="260" className="drop-shadow-sm">
           {arcs.map((arc) => (
             <path
               key={arc.index}
@@ -158,12 +165,46 @@ function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; co
               strokeWidth="1.5"
               className="transition-all duration-200 cursor-pointer"
               opacity={hoveredIndex === null || hoveredIndex === arc.index ? 1 : 0.4}
+              transform={hoveredIndex === arc.index ? `translate(${arc.explodeX}, ${arc.explodeY})` : ''}
               onMouseEnter={() => setHoveredIndex(arc.index)}
               onMouseLeave={() => setHoveredIndex(null)}
             />
           ))}
           <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground font-serif text-[13px] font-semibold">{`\u00A3${totalWalletValue}M`}</text>
           <text x={cx} y={cy + 10} textAnchor="middle" className="fill-muted-foreground font-sans text-[8px]">Total Wallet</text>
+          {hoveredIndex !== null && arcs[hoveredIndex] && (
+            <g className="pointer-events-none">
+              <rect
+                x={arcs[hoveredIndex].tooltipX - 72}
+                y={arcs[hoveredIndex].tooltipY - 20}
+                width={144}
+                height={38}
+                rx={6}
+                fill="var(--card)"
+                stroke="var(--border)"
+                strokeWidth={1}
+                filter="drop-shadow(0 2px 4px rgba(0,0,0,0.12))"
+              />
+              <text
+                x={arcs[hoveredIndex].tooltipX}
+                y={arcs[hoveredIndex].tooltipY - 4}
+                textAnchor="middle"
+                className="fill-foreground font-sans"
+                style={{ fontSize: '11px', fontWeight: 600 }}
+              >
+                {`${arcs[hoveredIndex].sector}: \u00A3${arcs[hoveredIndex].wallet}M (${arcs[hoveredIndex].percentage}%)`}
+              </text>
+              <text
+                x={arcs[hoveredIndex].tooltipX}
+                y={arcs[hoveredIndex].tooltipY + 12}
+                textAnchor="middle"
+                className="fill-muted-foreground font-sans"
+                style={{ fontSize: '9px' }}
+              >
+                {`${arcs[hoveredIndex].count} companies`}
+              </text>
+            </g>
+          )}
         </svg>
       </div>
 
@@ -236,6 +277,9 @@ function SkeletonDashboard() {
 
 // ── Portfolio Health Score (Enhanced Gauge + Multi-Metric) ──────────────────────────
 function PortfolioHealthScore({ companies, riskCompanies }: { companies: PortfolioCompany[]; riskCompanies: PortfolioCompany[] }) {
+  const [gaugeHovered, setGaugeHovered] = useState(false)
+  const [hoveredMetric, setHoveredMetric] = useState<number | null>(null)
+
   if (!Array.isArray(companies) || companies.length === 0) {
     return <p className="text-sm text-muted-foreground font-sans">No portfolio data available.</p>
   }
@@ -318,7 +362,13 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
     <div className="space-y-5">
       {/* Gauge Chart */}
       <div className="flex flex-col items-center">
-        <svg viewBox="0 0 240 155" className="w-full max-w-[280px] h-auto" preserveAspectRatio="xMidYMid meet">
+        <svg
+          viewBox="0 0 240 155"
+          className="w-full max-w-[280px] h-auto cursor-pointer"
+          preserveAspectRatio="xMidYMid meet"
+          onMouseEnter={() => setGaugeHovered(true)}
+          onMouseLeave={() => setGaugeHovered(false)}
+        >
           {/* Gradient definition */}
           <defs>
             <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -357,6 +407,39 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
           {/* Center score */}
           <text x={cx} y={cy + 30} textAnchor="middle" className="fill-foreground font-serif text-[32px] font-bold">{score}</text>
           <text x={cx} y={cy + 44} textAnchor="middle" className="fill-muted-foreground font-sans text-[9px] uppercase tracking-widest">/100</text>
+
+          {/* Gauge hover tooltip: needle tip tooltip + sub-scores overlay */}
+          {gaugeHovered && (
+            <g className="pointer-events-none">
+              {/* Tooltip near needle tip */}
+              <rect
+                x={needleEnd.x - 52}
+                y={needleEnd.y - 30}
+                width={104}
+                height={24}
+                rx={5}
+                fill="var(--card)"
+                stroke="var(--border)"
+                strokeWidth={1}
+                filter="drop-shadow(0 2px 4px rgba(0,0,0,0.12))"
+              />
+              <text
+                x={needleEnd.x}
+                y={needleEnd.y - 14}
+                textAnchor="middle"
+                className="fill-foreground font-sans"
+                style={{ fontSize: '10px', fontWeight: 600 }}
+              >
+                {`Score: ${score}/100 - ${label}`}
+              </text>
+
+              {/* Sub-score values around the gauge */}
+              <text x={24} y={cy + 46} textAnchor="start" className="fill-muted-foreground font-sans" style={{ fontSize: '8px' }}>{`Credit: ${creditScore}`}</text>
+              <text x={24} y={cy + 56} textAnchor="start" className="fill-muted-foreground font-sans" style={{ fontSize: '8px' }}>{`Leverage: ${leverageScore}`}</text>
+              <text x={cx + 58} y={cy + 46} textAnchor="start" className="fill-muted-foreground font-sans" style={{ fontSize: '8px' }}>{`Growth: ${growthScore}`}</text>
+              <text x={cx + 58} y={cy + 56} textAnchor="start" className="fill-muted-foreground font-sans" style={{ fontSize: '8px' }}>{`Diversity: ${diversificationScore}`}</text>
+            </g>
+          )}
         </svg>
 
         {/* Status badge */}
@@ -367,17 +450,27 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
       <div className="space-y-3">
         <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Health Dimensions</span>
         {subMetrics.map((metric, i) => (
-          <div key={i} className="space-y-1">
+          <div
+            key={i}
+            className="space-y-1 relative"
+            onMouseEnter={() => setHoveredMetric(i)}
+            onMouseLeave={() => setHoveredMetric(null)}
+          >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-sans text-muted-foreground">{metric.label}</span>
-              <span className="text-xs font-mono font-medium" style={{ color: metric.color }}>{metric.score}</span>
+              <span className={`text-xs font-sans text-muted-foreground transition-all duration-200 ${hoveredMetric === i ? 'scale-105 text-foreground font-medium' : ''}`} style={{ transformOrigin: 'left center' }}>{metric.label}</span>
+              <span className={`text-xs font-mono font-medium transition-all duration-200 ${hoveredMetric === i ? 'scale-110' : ''}`} style={{ color: metric.color, transformOrigin: 'right center' }}>{metric.score}</span>
             </div>
-            <div className="w-full h-2 bg-secondary/50 rounded-full overflow-hidden">
+            <div className={`w-full ${hoveredMetric === i ? 'h-3' : 'h-2'} bg-secondary/50 rounded-full overflow-hidden transition-all duration-200 cursor-pointer`}>
               <div
                 className="h-full rounded-full transition-all duration-700 ease-out"
                 style={{ width: `${metric.score}%`, backgroundColor: metric.color }}
               />
             </div>
+            {hoveredMetric === i && (
+              <div className="absolute -top-7 left-1/2 -translate-x-1/2 z-10 px-2 py-1 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
+                {metric.label}: {metric.score}/100
+              </div>
+            )}
           </div>
         ))}
       </div>
