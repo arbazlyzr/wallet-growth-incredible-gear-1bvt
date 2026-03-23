@@ -106,17 +106,17 @@ function getSectorHexColor(sector: string): string {
 function InfoTooltip({ text }: { text: string }) {
   const [show, setShow] = React.useState(false)
   return (
-    <span className="relative inline-flex ml-1.5">
+    <span className="relative inline-flex ml-1.5 z-20">
       <button
         onMouseEnter={() => setShow(true)}
         onMouseLeave={() => setShow(false)}
         onClick={() => setShow(!show)}
-        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors"
+        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors flex-shrink-0"
       >
         i
       </button>
       {show && (
-        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-50 w-56 p-2.5 rounded-lg bg-card border border-border shadow-lg text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
+        <div className="fixed z-[100] w-56 p-2.5 rounded-lg bg-card border border-border shadow-xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none" style={{ transform: 'translate(-50%, -100%)', marginTop: '-8px', left: '50%', bottom: 'auto', top: 'auto', position: 'absolute' }}>
           {text}
           <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-card border-r border-b border-border transform rotate-45 -mt-1" />
         </div>
@@ -188,9 +188,14 @@ function SectorPieChart({ data, totalWalletValue, portfolioCompanies }: { data: 
     : []
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex flex-col items-center gap-2">
       <div className="relative">
-        <svg viewBox="-40 -40 280 280" width="260" height="260" className="drop-shadow-sm">
+        <svg viewBox="-20 -20 240 240" width="240" height="240" className="drop-shadow-sm">
+          <defs>
+            <filter id="donutCenterShadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="1" stdDeviation="2" floodColor="rgba(0,0,0,0.18)" floodOpacity="1" />
+            </filter>
+          </defs>
           {arcs.map((arc) => (
             <path
               key={arc.index}
@@ -198,15 +203,16 @@ function SectorPieChart({ data, totalWalletValue, portfolioCompanies }: { data: 
               fill={arc.color}
               stroke="var(--card)"
               strokeWidth="1.5"
-              className="transition-all duration-200 cursor-pointer"
-              opacity={hoveredIndex === null || hoveredIndex === arc.index ? 1 : 0.4}
+              className="transition-all duration-300 cursor-pointer"
+              style={{ filter: hoveredIndex === arc.index ? 'brightness(1.12) saturate(1.15)' : 'none' }}
+              opacity={hoveredIndex === null ? 0.92 : hoveredIndex === arc.index ? 1 : 0.35}
               transform={hoveredIndex === arc.index ? `translate(${arc.explodeX}, ${arc.explodeY})` : ''}
               onMouseEnter={() => setHoveredIndex(arc.index)}
               onMouseLeave={() => setHoveredIndex(null)}
             />
           ))}
-          <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground font-serif text-[13px] font-semibold">{`\u00A3${totalWalletValue}M`}</text>
-          <text x={cx} y={cx + 10} textAnchor="middle" className="fill-muted-foreground font-sans text-[8px]">Total Wallet</text>
+          <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground font-serif text-[13px] font-semibold" filter="url(#donutCenterShadow)">{`\u00A3${totalWalletValue}M`}</text>
+          <text x={cx} y={cx + 10} textAnchor="middle" className="fill-muted-foreground font-sans text-[8px]" filter="url(#donutCenterShadow)">Total Wallet</text>
           {hoveredIndex !== null && arcs[hoveredIndex] && (
             <g className="pointer-events-none">
               <rect
@@ -247,16 +253,17 @@ function SectorPieChart({ data, totalWalletValue, portfolioCompanies }: { data: 
         {data.map((s, i) => (
           <div
             key={i}
-            className={`flex items-center gap-2 py-1 px-1.5 rounded-md cursor-pointer transition-all duration-150 ${hoveredIndex === i ? 'bg-secondary/60' : 'hover:bg-secondary/30'}`}
+            className={`flex items-center gap-2 py-1.5 px-2 rounded-md cursor-pointer transition-all duration-200 border-l-[3px] ${hoveredIndex === i ? 'bg-secondary/60 shadow-sm' : 'hover:bg-secondary/30'}`}
+            style={{ borderLeftColor: hoveredIndex === i || hoveredIndex === null ? getSectorHexColor(s.sector) : `${getSectorHexColor(s.sector)}50` }}
             onMouseEnter={() => setHoveredIndex(i)}
             onMouseLeave={() => setHoveredIndex(null)}
           >
             <div
-              className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
+              className={`w-2.5 h-2.5 rounded-sm flex-shrink-0 transition-transform duration-200 ${hoveredIndex === i ? 'scale-125' : ''}`}
               style={{ backgroundColor: getSectorHexColor(s.sector) }}
             />
             <div className="min-w-0 flex-1 flex items-center justify-between gap-1">
-              <span className="text-xs font-sans text-foreground truncate">{s.sector}</span>
+              <span className={`text-xs font-sans truncate transition-colors duration-200 ${hoveredIndex === i ? 'text-foreground font-medium' : 'text-foreground'}`}>{s.sector}</span>
               <div className="flex items-center gap-1.5 flex-shrink-0">
                 <span className="text-[10px] font-mono text-muted-foreground">{s.count}</span>
                 <span className={`text-[10px] font-mono font-medium ${getSectorTextColor(s.sector)}`}>{s.percentage}%</span>
@@ -352,9 +359,22 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
   let color = '#10b981'
   let label = 'Healthy'
   let labelBg = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-  if (score < 50) { color = '#ef4444'; label = 'At Risk'; labelBg = 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' }
-  else if (score < 65) { color = '#f59e0b'; label = 'Moderate'; labelBg = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' }
-  else if (score < 80) { color = '#3b82f6'; label = 'Good'; labelBg = 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400' }
+  let gradientFrom = '#34d399' // emerald-400
+  let gradientTo = '#059669'   // emerald-600
+  let glowColor = 'rgba(16,185,129,0.45)'
+  if (score < 45) {
+    color = '#ef4444'; label = 'At Risk'; labelBg = 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+    gradientFrom = '#f87171'; gradientTo = '#dc2626'; glowColor = 'rgba(239,68,68,0.45)'
+  } else if (score < 65) {
+    color = '#f59e0b'; label = 'Moderate'; labelBg = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+    gradientFrom = '#fbbf24'; gradientTo = '#d97706'; glowColor = 'rgba(245,158,11,0.4)'
+  } else if (score < 70) {
+    color = '#f59e0b'; label = 'Moderate'; labelBg = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+    gradientFrom = '#fbbf24'; gradientTo = '#d97706'; glowColor = 'rgba(245,158,11,0.4)'
+  } else if (score < 80) {
+    color = '#3b82f6'; label = 'Good'; labelBg = 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+    gradientFrom = '#34d399'; gradientTo = '#059669'; glowColor = 'rgba(16,185,129,0.45)'
+  }
 
   // SVG semicircular gauge
   const cx = 120
@@ -393,12 +413,23 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
     return { val, outer, inner, labelPos }
   })
 
+  // Helper to produce gradient string from a flat hex color
+  function barGradient(hex: string): string {
+    const gradients: Record<string, string> = {
+      '#10b981': 'linear-gradient(90deg, #34d399 0%, #059669 100%)',
+      '#f59e0b': 'linear-gradient(90deg, #fbbf24 0%, #d97706 100%)',
+      '#ef4444': 'linear-gradient(90deg, #f87171 0%, #dc2626 100%)',
+      '#3b82f6': 'linear-gradient(90deg, #60a5fa 0%, #2563eb 100%)',
+    }
+    return gradients[hex] || `linear-gradient(90deg, ${hex}, ${hex})`
+  }
+
   // Sub-metric bars
   const subMetrics = [
-    { label: 'Credit Quality', score: creditScore, color: creditScore >= 70 ? '#10b981' : creditScore >= 50 ? '#f59e0b' : '#ef4444' },
-    { label: 'Leverage Health', score: leverageScore, color: leverageScore >= 70 ? '#10b981' : leverageScore >= 50 ? '#f59e0b' : '#ef4444' },
-    { label: 'Growth Pipeline', score: growthScore, color: growthScore >= 70 ? '#10b981' : growthScore >= 50 ? '#3b82f6' : '#f59e0b' },
-    { label: 'Diversification', score: diversificationScore, color: diversificationScore >= 70 ? '#10b981' : diversificationScore >= 50 ? '#3b82f6' : '#f59e0b' },
+    { label: 'Credit Quality', score: creditScore, color: creditScore >= 70 ? '#10b981' : creditScore >= 50 ? '#f59e0b' : '#ef4444', tooltip: `Based on S&P ratings and outlook across ${total} companies. ${criticalCount} critical signals and ${negOutlookCount} negative outlooks reduce this score.` },
+    { label: 'Leverage Health', score: leverageScore, color: leverageScore >= 70 ? '#10b981' : leverageScore >= 50 ? '#f59e0b' : '#ef4444', tooltip: `Measures debt-to-EBITDA ratios. ${highLeverageCount} companies exceed 3.0x leverage threshold, reducing portfolio health.` },
+    { label: 'Growth Pipeline', score: growthScore, color: growthScore >= 70 ? '#10b981' : growthScore >= 50 ? '#3b82f6' : '#f59e0b', tooltip: `Scores opportunity signals and active deal pipeline. ${opportunityCount} growth opportunities and ${activeCount} active engagements contribute positively.` },
+    { label: 'Diversification', score: diversificationScore, color: diversificationScore >= 70 ? '#10b981' : diversificationScore >= 50 ? '#3b82f6' : '#f59e0b', tooltip: `Measures sector concentration risk. Portfolio spans ${new Set(companies.map(c => c?.sector ?? '')).size} sectors. Higher diversity reduces concentration risk.` },
   ]
 
   return (
@@ -412,7 +443,7 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
           onMouseEnter={() => setGaugeHovered(true)}
           onMouseLeave={() => setGaugeHovered(false)}
         >
-          {/* Gradient definition */}
+          {/* Gradient definitions */}
           <defs>
             <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
               <stop offset="0%" stopColor="#ef4444" />
@@ -420,8 +451,21 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
               <stop offset="60%" stopColor="#3b82f6" />
               <stop offset="100%" stopColor="#10b981" />
             </linearGradient>
+            <linearGradient id="healthScoreGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor={gradientFrom} />
+              <stop offset="100%" stopColor={gradientTo} />
+            </linearGradient>
             <filter id="gaugeShadow" x="-5%" y="-5%" width="110%" height="110%">
               <feDropShadow dx="0" dy="1" stdDeviation="2" floodOpacity="0.15" />
+            </filter>
+            <filter id="healthGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feFlood floodColor={glowColor} result="glowColor" />
+              <feComposite in="glowColor" in2="blur" operator="in" result="softGlow" />
+              <feMerge>
+                <feMergeNode in="softGlow" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
             </filter>
           </defs>
 
@@ -431,8 +475,8 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
           {/* Colored arc (gradient) */}
           <path d={bgArc} fill="none" stroke="url(#gaugeGrad)" strokeWidth="14" strokeLinecap="round" opacity="0.2" />
 
-          {/* Score arc */}
-          <path d={scoreArc} fill="none" stroke={color} strokeWidth="14" strokeLinecap="round" filter="url(#gaugeShadow)" className="transition-all duration-1000 ease-out" />
+          {/* Score arc with gradient and glow */}
+          <path d={scoreArc} fill="none" stroke="url(#healthScoreGradient)" strokeWidth="14" strokeLinecap="round" filter="url(#healthGlow)" className="transition-all duration-1000 ease-out" />
 
           {/* Tick marks */}
           {ticks.map((tick) => (
@@ -505,13 +549,14 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
             </div>
             <div className={`w-full ${hoveredMetric === i ? 'h-3' : 'h-2'} bg-secondary/50 rounded-full overflow-hidden transition-all duration-200 cursor-pointer`}>
               <div
-                className="h-full rounded-full transition-all duration-700 ease-out"
-                style={{ width: `${metric.score}%`, backgroundColor: metric.color }}
+                className="h-full rounded-full"
+                style={{ width: `${metric.score}%`, background: barGradient(metric.color), transition: 'width 0.7s ease-out, height 0.2s ease' }}
               />
             </div>
             {hoveredMetric === i && (
-              <div className="absolute -top-7 left-1/2 -translate-x-1/2 z-10 px-2 py-1 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
-                {metric.label}: {metric.score}/100
+              <div className="absolute -top-2 left-0 right-0 -translate-y-full z-10 px-3 py-2 rounded-lg bg-card border border-border shadow-xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
+                <span className="font-medium text-foreground block mb-0.5">{metric.label}: {metric.score}/100</span>
+                {metric.tooltip}
               </div>
             )}
           </div>
@@ -589,8 +634,8 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
         </div>
         <div className="flex items-center gap-1.5 pt-1">
           <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-          <span className="text-[10px] font-sans text-accent">AI Portfolio Agent</span>
-          <span className="text-[10px] font-sans text-muted-foreground">-- Composite score from credit, leverage, growth & diversification metrics</span>
+          <span className="text-[10px] font-sans text-accent">Score Methodology</span>
+          <span className="text-[10px] font-sans text-muted-foreground">Credit (35%), Leverage (20%), Growth (25%), Diversification (20%)</span>
         </div>
       </div>
     </div>
@@ -903,8 +948,8 @@ export default function DashboardSection({
                     {/* Agentic source tag */}
                     <div className="flex items-center gap-1.5 mt-2.5 ml-6">
                       <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-                      <span className="text-[10px] font-sans text-accent">AI Risk Agent</span>
-                      <span className="text-[10px] font-sans text-muted-foreground">via Internal Knowledge Base</span>
+                      <span className="text-[10px] font-sans text-accent">Continuous Monitoring</span>
+                      <span className="text-[10px] font-sans text-muted-foreground">Portfolio risk signals</span>
                       <RiArrowRightSLine className="w-3.5 h-3.5 text-muted-foreground ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
                     </div>
                   </div>
@@ -922,7 +967,7 @@ export default function DashboardSection({
             <CardTitle className="font-sans text-sm font-medium flex items-center gap-2">
               <RiPulseLine className="w-4 h-4 text-accent" />
               Live Portfolio Intelligence
-              <InfoTooltip text="Real-time intelligence feed combining AI risk alerts, opportunities, and portfolio signals" />
+              <InfoTooltip text="Live intelligence feed from risk monitoring, market signals, and portfolio analysis" />
               <span className="ml-2 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 <span className="text-[10px] font-sans text-emerald-600 dark:text-emerald-400 font-normal">Live</span>
@@ -947,8 +992,8 @@ export default function DashboardSection({
                       <div className="flex items-center justify-between mt-2.5">
                         <div className="flex items-center gap-1.5">
                           <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-                          <span className="text-[10px] font-sans text-accent">AI Agent</span>
-                          <span className="text-[10px] font-sans text-muted-foreground">{item.source || 'Internal KB'}</span>
+                          <span className="text-[10px] font-sans text-accent">Source</span>
+                          <span className="text-[10px] font-sans text-muted-foreground">{item.source || 'Portfolio Data'}</span>
                         </div>
                         {item.company && (
                           <button
@@ -1013,7 +1058,7 @@ export default function DashboardSection({
           <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
             <RiStarLine className="w-4 h-4 text-accent" />
             Actionable Opportunities
-            <InfoTooltip text="AI-prioritised opportunities merged from knowledge base analysis and portfolio cross-sell gaps" />
+            <InfoTooltip text="Opportunities ranked by revenue potential, wallet growth gaps, and market signals" />
             <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{unifiedOpportunities.length} opportunities</span>
           </CardTitle>
         </CardHeader>
@@ -1044,12 +1089,12 @@ export default function DashboardSection({
                         </button>
                       </div>
 
-                      {/* I Recommend */}
+                      {/* Recommendation */}
                       <div className="col-span-5">
-                        <span className="text-xs font-sans text-foreground block truncate" title={opp.title}>{opp.title}</span>
+                        <span className="text-xs font-sans text-foreground block line-clamp-2" title={opp.title}>{opp.title}</span>
                         <span className="text-[10px] font-mono text-accent">{opp.revenueEstimate}</span>
                         {opp.rationale && (
-                          <p className="text-[10px] font-sans text-muted-foreground mt-0.5 line-clamp-1">I recommend exploring this based on {opp.rationale}</p>
+                          <p className="text-[10px] font-sans text-muted-foreground mt-0.5 line-clamp-2">Consider {opp.rationale} -- this could strengthen your position and unlock new revenue</p>
                         )}
                       </div>
 
@@ -1112,8 +1157,8 @@ export default function DashboardSection({
             {unifiedOpportunities.length > 0 && (
               <div className="flex items-center gap-1.5 pt-3 mt-1 border-t border-border">
                 <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-                <span className="text-[10px] font-sans text-accent font-medium">AI Portfolio Agent</span>
-                <span className="text-[10px] font-sans text-muted-foreground">-- I identified these based on cross-sell gaps, wallet utilisation, and recent market signals</span>
+                <span className="text-[10px] font-sans text-accent font-medium">Ranked by Potential</span>
+                <span className="text-[10px] font-sans text-muted-foreground">Based on cross-sell gaps, wallet utilisation, and market signals</span>
               </div>
             )}
           </ScrollArea>

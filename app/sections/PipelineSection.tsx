@@ -261,7 +261,7 @@ export default function PipelineSection({ portfolioCompanies, onCompanyClick }: 
       <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
         <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
         <span className="text-[11px] font-sans text-foreground">
-          <span className="font-medium text-accent">AI Pipeline Agent</span>
+          <span className="font-medium text-accent">Pipeline Tracker</span>
           {' '}tracking {PIPELINE_DEALS.length} deals worth{' '}
           <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{'\u00A3'}{totalPipeline.toFixed(1)}M</span>
           {' '}across {STAGES.length} stages

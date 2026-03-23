@@ -5,7 +5,7 @@ import {
   RiCloseLine, RiLoader4Line, RiSparklingLine, RiFileCopyLine,
   RiArrowRightSLine, RiCheckDoubleLine, RiAlertLine, RiLightbulbLine,
   RiShieldCheckLine, RiLineChartLine, RiMailLine, RiCalendarLine,
-  RiContactsLine, RiFileTextLine
+  RiContactsLine, RiFileTextLine, RiDownloadLine, RiMailSendLine, RiEditLine
 } from 'react-icons/ri'
 import parseLLMJson from '@/lib/jsonParser'
 
@@ -37,37 +37,37 @@ const ACTION_CONFIG: Record<string, { title: string; icon: React.ReactNode; acce
     title: 'Opportunity Pitch Strategy',
     icon: <RiLineChartLine className="w-5 h-5" />,
     accentColor: 'text-emerald-600 dark:text-emerald-400',
-    description: 'AI-generated pitch strategy based on portfolio knowledge base and live market data',
+    description: 'Structured pitch strategy with key talking points and recommended products',
   },
   draft_email: {
     title: 'Outreach Email Draft',
     icon: <RiMailLine className="w-5 h-5" />,
     accentColor: 'text-blue-600 dark:text-blue-400',
-    description: 'Professional email draft enriched with live company intelligence',
+    description: 'Professional outreach email ready to send or edit',
   },
   generate_report: {
     title: 'Opportunity Report',
     icon: <RiFileTextLine className="w-5 h-5" />,
     accentColor: 'text-violet-600 dark:text-violet-400',
-    description: 'Comprehensive report combining internal KB data with real-time web research',
+    description: 'Comprehensive opportunity analysis with market context',
   },
   risk_report: {
     title: 'Risk Analysis Report',
     icon: <RiShieldCheckLine className="w-5 h-5" />,
     accentColor: 'text-red-600 dark:text-red-400',
-    description: 'AI-generated analysis from portfolio knowledge base',
+    description: 'Detailed risk assessment with mitigation recommendations',
   },
   suggest_actions: {
     title: 'Suggested RM Actions',
     icon: <RiLightbulbLine className="w-5 h-5" />,
     accentColor: 'text-amber-600 dark:text-amber-400',
-    description: 'AI-generated analysis from portfolio knowledge base',
+    description: 'Recommended next steps tailored to this client',
   },
   deep_risk: {
     title: 'Deep Risk Analysis',
     icon: <RiShieldCheckLine className="w-5 h-5" />,
     accentColor: 'text-red-600 dark:text-red-400',
-    description: 'Multi-factor risk assessment using credit, market and operational data',
+    description: 'Multi-factor risk assessment covering credit, market, and operational risk',
   },
   hedge_strategy: {
     title: 'Hedging & Risk Mitigation',
@@ -79,25 +79,25 @@ const ACTION_CONFIG: Record<string, { title: string; icon: React.ReactNode; acce
     title: 'Prospect Report',
     icon: <RiFileTextLine className="w-5 h-5" />,
     accentColor: 'text-blue-600 dark:text-blue-400',
-    description: 'AI-generated analysis from portfolio knowledge base',
+    description: 'Company profile and opportunity assessment',
   },
   identify_contacts: {
     title: 'Key Contacts & Approach',
     icon: <RiContactsLine className="w-5 h-5" />,
     accentColor: 'text-violet-600 dark:text-violet-400',
-    description: 'AI-generated analysis from portfolio knowledge base',
+    description: 'Key stakeholder mapping and engagement strategy',
   },
   schedule_meeting: {
     title: 'Meeting Preparation Brief',
     icon: <RiCalendarLine className="w-5 h-5" />,
     accentColor: 'text-emerald-600 dark:text-emerald-400',
-    description: 'AI-generated analysis from portfolio knowledge base',
+    description: 'Meeting agenda and discussion points',
   },
   draft_outreach: {
     title: 'Outreach Email Draft',
     icon: <RiMailLine className="w-5 h-5" />,
     accentColor: 'text-amber-600 dark:text-amber-400',
-    description: 'AI-generated analysis from portfolio knowledge base',
+    description: 'Professional outreach email ready to customise',
   },
 }
 
@@ -529,7 +529,7 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
     title: state.actionType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
     icon: <RiSparklingLine className="w-5 h-5" />,
     accentColor: 'text-accent',
-    description: 'AI-generated analysis from portfolio knowledge base',
+    description: 'Auto-generated analysis based on available data',
   }
 
   // Determine content to render
@@ -587,21 +587,11 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
               )}
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-                <span className="text-[10px] font-sans text-accent font-medium">AI Risk Agent + Web Research Agent</span>
-                <span className="text-[10px] font-sans text-muted-foreground">-- Multi-agent pipeline</span>
+                <span className="text-[10px] font-sans text-accent font-medium">Generated with live data</span>
               </div>
             </div>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {!state.loading && state.result && (
-              <button
-                onClick={() => copyToClipboard(state.result ?? '')}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
-                title="Copy to clipboard"
-              >
-                <RiFileCopyLine className="w-4 h-4" />
-              </button>
-            )}
             <button
               onClick={onClose}
               className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
@@ -615,13 +605,63 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
         </div>
         {!state.loading && (
           <div className="flex items-center justify-between px-5 py-3 border-t border-border flex-shrink-0">
-            <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">AI-Generated Content</span>
-            <button
-              onClick={onClose}
-              className="px-4 py-1.5 rounded-lg text-xs font-sans font-medium bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border"
-            >
-              Close
-            </button>
+            <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">Auto-Generated</span>
+            <div className="flex items-center gap-2">
+              {state.actionType === 'draft_email' && (
+                <>
+                  <button
+                    onClick={() => {
+                      const body = state.result ?? ''
+                      const subjectMatch = body.match(/subject[:\s]*(.+?)(?:\n|$)/i)
+                      const subject = subjectMatch ? subjectMatch[1].replace(/\*\*/g, '').trim() : `Regarding ${state.companyName}`
+                      window.open(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\*\*/g, ''))}`, '_blank')
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
+                  >
+                    <RiMailSendLine className="w-3.5 h-3.5" />
+                    Open in Email
+                  </button>
+                  <button
+                    onClick={() => copyToClipboard(state.result ?? '')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border"
+                  >
+                    <RiEditLine className="w-3.5 h-3.5" />
+                    Copy to Edit
+                  </button>
+                </>
+              )}
+              {(state.actionType === 'prepare_pitch' || state.actionType === 'generate_report' || state.actionType === 'risk_report' || state.actionType === 'prepare_report') && (
+                <button
+                  onClick={() => {
+                    const content = state.result ?? ''
+                    const blob = new Blob([content.replace(/\*\*/g, '')], { type: 'text/plain' })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = `${state.companyName.replace(/\s+/g, '_')}_${state.actionType}.txt`
+                    a.click()
+                    URL.revokeObjectURL(url)
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
+                >
+                  <RiDownloadLine className="w-3.5 h-3.5" />
+                  Export
+                </button>
+              )}
+              <button
+                onClick={() => copyToClipboard(state.result ?? '')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border"
+              >
+                <RiFileCopyLine className="w-3.5 h-3.5" />
+                Copy
+              </button>
+              <button
+                onClick={onClose}
+                className="px-4 py-1.5 rounded-lg text-xs font-sans font-medium bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border"
+              >
+                Close
+              </button>
+            </div>
           </div>
         )}
       </div>

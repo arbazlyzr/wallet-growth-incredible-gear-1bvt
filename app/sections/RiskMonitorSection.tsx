@@ -141,17 +141,17 @@ function parseAgentResponse(result: any) {
 function InfoTooltip({ text }: { text: string }) {
   const [show, setShow] = useState(false)
   return (
-    <span className="relative inline-flex ml-1.5">
+    <span className="relative inline-flex ml-1.5 z-20">
       <button
         onMouseEnter={() => setShow(true)}
         onMouseLeave={() => setShow(false)}
         onClick={() => setShow(!show)}
-        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors"
+        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors flex-shrink-0"
       >
         i
       </button>
       {show && (
-        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-50 w-56 p-2.5 rounded-lg bg-card border border-border shadow-lg text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
+        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-[100] w-56 p-2.5 rounded-lg bg-card border border-border shadow-xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
           {text}
           <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-card border-r border-b border-border transform rotate-45 -mt-1" />
         </div>
@@ -173,9 +173,12 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
   const rotation = 135 // start from bottom-left
 
   const scoreColor = score >= 70 ? 'text-red-500 dark:text-red-400' : score >= 45 ? 'text-amber-500 dark:text-amber-400' : 'text-emerald-500 dark:text-emerald-400'
-  const strokeColor = score >= 70 ? 'stroke-red-500 dark:stroke-red-400' : score >= 45 ? 'stroke-amber-500 dark:stroke-amber-400' : 'stroke-emerald-500 dark:stroke-emerald-400'
   const riskText = score >= 70 ? 'High Risk' : score >= 45 ? 'Moderate' : 'Low Risk'
   const glowColor = score >= 70 ? 'rgba(239,68,68,0.35)' : score >= 45 ? 'rgba(245,158,11,0.35)' : 'rgba(16,185,129,0.35)'
+
+  // Gradient color stops for the gauge arc
+  const gradientStart = score >= 70 ? '#f87171' : score >= 45 ? '#fbbf24' : '#34d399'
+  const gradientEnd = score >= 70 ? '#dc2626' : score >= 45 ? '#d97706' : '#059669'
 
   return (
     <div className="flex flex-col items-center">
@@ -190,12 +193,16 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
       >
         <defs>
           <filter id="gaugeGlow">
-            <feGaussianBlur stdDeviation="3" result="blur" />
+            <feGaussianBlur stdDeviation="4" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
+          <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={gradientStart} />
+            <stop offset="100%" stopColor={gradientEnd} />
+          </linearGradient>
         </defs>
         <circle
           cx={size / 2}
@@ -214,7 +221,7 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
           cy={size / 2}
           r={radius}
           fill="none"
-          className={strokeColor}
+          stroke="url(#gaugeGradient)"
           strokeWidth={strokeWidth}
           strokeDasharray={`${filledLength} ${circumference}`}
           strokeDashoffset={0}
@@ -224,7 +231,7 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
           opacity={hoveredGauge ? 1 : 0.9}
           filter={hoveredGauge ? 'url(#gaugeGlow)' : undefined}
         />
-        <text x={size / 2} y={size / 2 - 6} textAnchor="middle" className={`fill-current ${scoreColor} font-serif`} style={{ fontSize: '36px', fontWeight: 700 }}>
+        <text x={size / 2} y={size / 2 - 6} textAnchor="middle" className={`fill-current ${scoreColor} font-serif`} style={{ fontSize: '36px', fontWeight: 700, transition: 'all 0.3s ease' }}>
           {score}
         </text>
         <text x={size / 2} y={size / 2 + 16} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '11px' }}>
@@ -259,15 +266,23 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
 // ── Sub-score progress bar ──
 
 function SubScoreBar({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
-  const barColor = value >= 70 ? 'bg-red-500 dark:bg-red-400' : value >= 45 ? 'bg-amber-500 dark:bg-amber-400' : 'bg-emerald-500 dark:bg-emerald-400'
+  const gradientStart = value >= 70 ? '#f87171' : value >= 45 ? '#fbbf24' : '#34d399'
+  const gradientEnd = value >= 70 ? '#ef4444' : value >= 45 ? '#f59e0b' : '#10b981'
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 group">
       <div className="flex items-center gap-1.5 min-w-[130px]">
         {icon}
         <span className="text-xs font-sans text-muted-foreground">{label}</span>
       </div>
-      <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
-        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${value}%`, transition: 'width 0.5s ease-in-out' }} />
+      <div className="flex-1 h-2.5 bg-secondary rounded-full overflow-hidden">
+        <div
+          className="h-full rounded-full group-hover:opacity-100 opacity-90"
+          style={{
+            width: `${value}%`,
+            background: `linear-gradient(90deg, ${gradientStart}, ${gradientEnd})`,
+            transition: 'width 0.5s ease-in-out, opacity 0.2s ease',
+          }}
+        />
       </div>
       <span className="text-xs font-mono font-medium text-foreground w-8 text-right">{value}</span>
     </div>
@@ -298,6 +313,16 @@ function RatingDistributionChart({ companies }: { companies: any[] }) {
   return (
     <div className="overflow-x-auto">
       <svg width={chartWidth + 10} height={chartHeight} viewBox={`0 0 ${chartWidth + 10} ${chartHeight}`} className="overflow-visible">
+        <defs>
+          <linearGradient id="barGradIG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity={1} />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.5} />
+          </linearGradient>
+          <linearGradient id="barGradHY" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#f87171" stopOpacity={1} />
+            <stop offset="100%" stopColor="#f87171" stopOpacity={0.5} />
+          </linearGradient>
+        </defs>
         {/* IG/HY boundary line */}
         {(() => {
           const bx = (IG_BOUNDARY_INDEX + 1) * (barWidth + gap) - gap / 2 + 5
@@ -315,7 +340,7 @@ function RatingDistributionChart({ companies }: { companies: any[] }) {
           const x = i * (barWidth + gap) + 5
           const y = chartHeight - bottomPadding - barH
           const isIG = i <= IG_BOUNDARY_INDEX
-          const fillClass = isIG ? 'fill-accent' : 'fill-red-400 dark:fill-red-500'
+          const barFill = isIG ? 'url(#barGradIG)' : 'url(#barGradHY)'
           const isHovered = hoveredBar === i
           const dimmed = hoveredBar !== null && !isHovered
           const barOpacity = isHovered ? 1.0 : dimmed ? 0.4 : (count > 0 ? 0.85 : 0.15)
@@ -333,12 +358,17 @@ function RatingDistributionChart({ companies }: { companies: any[] }) {
                 y={isHovered ? y - 2 : y}
                 width={barWidth}
                 height={isHovered ? barH + 2 : barH}
-                rx={3}
-                className={fillClass}
+                rx={5}
+                fill={barFill}
                 opacity={barOpacity}
                 onMouseEnter={() => setHoveredBar(i)}
                 onMouseLeave={() => setHoveredBar(null)}
-                style={{ cursor: 'pointer', transition: 'all 0.2s ease' }}
+                style={{
+                  cursor: 'pointer',
+                  transition: 'all 0.2s ease',
+                  transformOrigin: `${x + barWidth / 2}px ${chartHeight - bottomPadding}px`,
+                  transform: isHovered ? 'scaleY(1.05)' : 'scaleY(1)',
+                }}
               />
               {count > 0 && !isHovered && (
                 <text x={x + barWidth / 2} y={y - 4} textAnchor="middle" className="fill-current text-foreground font-mono" style={{ fontSize: '9px', fontWeight: 600, pointerEvents: 'none' }}>{count}</text>
@@ -353,11 +383,11 @@ function RatingDistributionChart({ companies }: { companies: any[] }) {
                     y={tooltipY - tooltipHeight - 8}
                     width={tooltipWidth}
                     height={tooltipHeight}
-                    rx={6}
+                    rx={8}
                     fill="var(--card)"
                     stroke="var(--border)"
                     strokeWidth={1}
-                    filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
+                    filter="drop-shadow(0 4px 12px rgba(0,0,0,0.12))"
                   />
                   <text x={tooltipX} y={tooltipY - tooltipHeight / 2 - 8} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
                     {tooltipText}
@@ -734,7 +764,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
       <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
         <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
         <span className="text-[11px] font-sans text-foreground">
-          <span className="font-medium text-accent">AI Risk Agent</span>
+          <span className="font-medium text-accent">Risk Monitor</span>
           {' '}monitoring {companies.length} positions -- Portfolio risk score:{' '}
           <span className={`font-mono font-semibold ${portfolioRiskScore >= 70 ? 'text-red-600 dark:text-red-400' : portfolioRiskScore >= 45 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{portfolioRiskScore}/100</span>
           {watchListCompanies.length > 0 && (
@@ -888,8 +918,8 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
           {heatmapCompanies.length > 0 && (
             <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-border">
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-              <span className="text-[10px] font-sans text-accent font-medium">AI Risk Agent</span>
-              <span className="text-[10px] font-sans text-muted-foreground">-- Composite scoring: Credit 30% + Leverage 25% + Outlook 20% + Signal 25%</span>
+              <span className="text-[10px] font-sans text-accent font-medium">Continuous Monitoring</span>
+              <span className="text-[10px] font-sans text-muted-foreground">Scoring: Credit 30%, Leverage 25%, Outlook 20%, Signal 25%</span>
             </div>
           )}
         </CardContent>
@@ -1294,8 +1324,8 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
           {/* Agentic source */}
           <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-border">
             <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-            <span className="text-[10px] font-sans text-accent font-medium">AI Risk Agent</span>
-            <span className="text-[10px] font-sans text-muted-foreground">-- Continuous monitoring via Internal Knowledge Base</span>
+            <span className="text-[10px] font-sans text-accent font-medium">Continuous Monitoring</span>
+            <span className="text-[10px] font-sans text-muted-foreground">Portfolio risk signal tracking</span>
           </div>
         </CardContent>
       </Card>

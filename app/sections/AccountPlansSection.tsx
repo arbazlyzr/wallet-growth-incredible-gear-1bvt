@@ -68,11 +68,13 @@ function reviewStatus(dateStr: string): { label: string; color: string } {
 function KPIBar({ label, valueLabel, percentage, color }: {
   label: string; valueLabel: string; percentage: number; color: string
 }) {
-  const barBg = color === 'emerald' ? 'bg-emerald-500 dark:bg-emerald-400'
-    : color === 'blue' ? 'bg-blue-500 dark:bg-blue-400'
-    : color === 'violet' ? 'bg-violet-500 dark:bg-violet-400'
-    : color === 'amber' ? 'bg-amber-500 dark:bg-amber-400'
-    : 'bg-accent'
+  const gradientMap: Record<string, string> = {
+    emerald: 'linear-gradient(90deg, #34d399, #059669)',
+    blue: 'linear-gradient(90deg, #60a5fa, #2563eb)',
+    violet: 'linear-gradient(90deg, #a78bfa, #7c3aed)',
+    amber: 'linear-gradient(90deg, #fbbf24, #d97706)',
+  }
+  const gradient = gradientMap[color] ?? 'linear-gradient(90deg, var(--accent), var(--accent))'
   const textColor = color === 'emerald' ? 'text-emerald-600 dark:text-emerald-400'
     : color === 'blue' ? 'text-blue-600 dark:text-blue-400'
     : color === 'violet' ? 'text-violet-600 dark:text-violet-400'
@@ -85,8 +87,11 @@ function KPIBar({ label, valueLabel, percentage, color }: {
         <span className="text-sm font-sans text-foreground font-medium">{label}</span>
         <span className={`text-sm font-mono font-semibold ${textColor}`}>{valueLabel}</span>
       </div>
-      <div className="w-full h-3 bg-secondary/50 rounded-full overflow-hidden cursor-pointer hover:h-4 transition-all duration-200">
-        <div className={`h-full rounded-full transition-all duration-700 ease-out ${barBg}`} style={{ width: `${Math.min(percentage, 100)}%` }} />
+      <div className="w-full h-3 bg-secondary/50 rounded-full overflow-hidden cursor-pointer hover:h-4 transition-all duration-200 relative">
+        <div
+          className="h-full rounded-full transition-all duration-700 ease-out shadow-sm"
+          style={{ width: `${Math.min(percentage, 100)}%`, background: gradient }}
+        />
       </div>
     </div>
   )
@@ -96,17 +101,17 @@ function KPIBar({ label, valueLabel, percentage, color }: {
 function InfoTooltip({ text }: { text: string }) {
   const [show, setShow] = useState(false)
   return (
-    <span className="relative inline-flex ml-1.5">
+    <span className="relative inline-flex ml-1.5 z-20">
       <button
         onMouseEnter={() => setShow(true)}
         onMouseLeave={() => setShow(false)}
         onClick={() => setShow(!show)}
-        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors"
+        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors flex-shrink-0"
       >
         i
       </button>
       {show && (
-        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-50 w-56 p-2.5 rounded-lg bg-card border border-border shadow-lg text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
+        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-[100] w-56 p-2.5 rounded-lg bg-card border border-border shadow-xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
           {text}
           <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-card border-r border-b border-border transform rotate-45 -mt-1" />
         </div>
@@ -274,7 +279,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
       <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
         <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
         <span className="text-[11px] font-sans text-foreground">
-          <span className="font-medium text-accent">AI Portfolio Agent</span>
+          <span className="font-medium text-accent">Portfolio Analytics</span>
           {' '}managing {totalClients} accounts with{' '}
           <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{'\u00A3'}{totalWallet.toFixed(0)}M</span>
           {' '}total wallet --{' '}
@@ -528,25 +533,26 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   const barWidth = sectorWalletMax > 0 ? (s.wallet / sectorWalletMax) * 100 : 0
                   const sectorTotal = sectorWallet.reduce((sum, sw) => sum + sw.wallet, 0)
                   const pct = sectorTotal > 0 ? ((s.wallet / sectorTotal) * 100).toFixed(1) : '0'
+                  const isHovered = hoveredSectorBar === i
                   return (
                     <div
                       key={i}
-                      className="relative flex items-center gap-3 cursor-pointer"
+                      className={`relative flex items-center gap-3 cursor-pointer rounded-lg px-2 py-1 transition-all duration-200 ${isHovered ? 'border-l-[3px] border-l-accent bg-secondary/20' : 'border-l-[3px] border-l-transparent'}`}
                       onMouseEnter={() => setHoveredSectorBar(i)}
                       onMouseLeave={() => setHoveredSectorBar(null)}
                     >
                       <span className="text-xs font-sans text-foreground w-[120px] flex-shrink-0 truncate" title={s.sector}>{s.sector}</span>
-                      <div className="flex-1 h-6 bg-secondary/30 rounded-md overflow-hidden relative">
+                      <div className="flex-1 h-6 bg-secondary/30 rounded-lg overflow-hidden relative">
                         <div
-                          className="h-full bg-accent/70 dark:bg-accent/50 rounded-md transition-all duration-200"
-                          style={{ width: `${barWidth}%`, opacity: hoveredSectorBar === null ? 0.85 : hoveredSectorBar === i ? 1 : 0.35, transform: hoveredSectorBar === i ? 'scaleY(1.1)' : 'scaleY(1)', transformOrigin: 'center' }}
+                          className="h-full bg-accent/70 dark:bg-accent/50 rounded-lg transition-all duration-200"
+                          style={{ width: `${barWidth}%`, opacity: hoveredSectorBar === null ? 0.85 : isHovered ? 1 : 0.35, transform: isHovered ? 'scaleY(1.1)' : 'scaleY(1)', transformOrigin: 'center' }}
                         />
                         <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">
                           {'\u00A3'}{s.wallet.toFixed(1)}M
                         </span>
                       </div>
-                      {hoveredSectorBar === i && (
-                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1.5 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
+                      {isHovered && (
+                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-lg bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none" style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.12))' }}>
                           {s.sector}: {'\u00A3'}{s.wallet.toFixed(1)}M ({pct}% of total)
                         </div>
                       )}
@@ -600,19 +606,37 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
               <CardContent>
                 {ratingDistribution.length > 0 ? (
                   <svg viewBox={`0 0 ${Math.max(ratingDistribution.length * 50, 200)} 200`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
+                    <defs>
+                      <linearGradient id="ratingBarGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--accent)" stopOpacity="1" />
+                        <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.5" />
+                      </linearGradient>
+                      <filter id="ratingBarGlow">
+                        <feGaussianBlur stdDeviation="2" result="blur" />
+                        <feMerge>
+                          <feMergeNode in="blur" />
+                          <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                      </filter>
+                    </defs>
+                    {/* Subtle horizontal grid lines */}
+                    {[0, 0.25, 0.5, 0.75, 1].map((frac, gi) => {
+                      const gy = 140 - frac * 120
+                      return <line key={gi} x1="5" y1={gy} x2={ratingDistribution.length * 50 + 5} y2={gy} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="4,4" opacity="0.5" />
+                    })}
                     {ratingDistribution.map((r, i) => {
                       const barHeight = ratingMax > 0 ? (r.count / ratingMax) * 120 : 0
                       const x = i * 50 + 10
                       const isHovered = hoveredRating === i
-                      const barOpacity = hoveredRating === null ? 0.7 : isHovered ? 1.0 : 0.4
+                      const barOpacity = hoveredRating === null ? 0.85 : isHovered ? 1.0 : 0.35
                       return (
                         <g key={r.rating}>
                           <rect
-                            x={x} y={140 - barHeight} width="30" height={barHeight} rx="4" ry="4"
-                            fill="var(--accent)"
+                            x={x} y={140 - barHeight} width="30" height={barHeight} rx="5" ry="5"
+                            fill="url(#ratingBarGrad)"
                             opacity={barOpacity}
                             className="transition-all duration-200"
-                            style={{ cursor: 'pointer' }}
+                            style={{ cursor: 'pointer', filter: isHovered ? 'url(#ratingBarGlow)' : 'none' }}
                             onMouseEnter={() => setHoveredRating(i)}
                             onMouseLeave={() => setHoveredRating(null)}
                           />
@@ -622,8 +646,8 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                           <text x={x + 15} y={158} textAnchor="middle" className="fill-muted-foreground text-[9px] font-mono">{r.rating}</text>
                           {isHovered && (
                             <g>
-                              <rect x={x + 15 - 55} y={140 - barHeight - 32} width={110} height={22} rx={6} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))" />
-                              <text x={x + 15} y={140 - barHeight - 21} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                              <rect x={x + 15 - 60} y={140 - barHeight - 34} width={120} height={24} rx={8} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 4px 12px rgba(0,0,0,0.12))" />
+                              <text x={x + 15} y={140 - barHeight - 22} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
                                 {r.rating}: {r.count} {r.count === 1 ? 'company' : 'companies'}
                               </text>
                             </g>
@@ -632,7 +656,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                       )
                     })}
                     {/* Baseline */}
-                    <line x1="5" y1="140" x2={ratingDistribution.length * 50 + 5} y2="140" stroke="var(--border)" strokeWidth="1" />
+                    <line x1="5" y1="140" x2={ratingDistribution.length * 50 + 5} y2="140" stroke="var(--border)" strokeWidth="1.5" strokeLinecap="round" />
                   </svg>
                 ) : (
                   <p className="text-sm text-muted-foreground font-sans py-4 text-center">No rating data available.</p>
@@ -672,15 +696,30 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
 
                   return (
                     <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
+                      <defs>
+                        <linearGradient id="revenueAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.2" />
+                          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
+                        </linearGradient>
+                        <filter id="revDotGlow">
+                          <feGaussianBlur stdDeviation="3" result="blur" />
+                          <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                          </feMerge>
+                        </filter>
+                      </defs>
                       {/* Grid */}
                       {gridVals.map((v, i) => (
                         <g key={i}>
-                          <line x1={pad.left} y1={scaleY(v)} x2={chartW - pad.right} y2={scaleY(v)} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="3,3" />
+                          <line x1={pad.left} y1={scaleY(v)} x2={chartW - pad.right} y2={scaleY(v)} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="4,4" />
                           <text x={pad.left - 6} y={scaleY(v) + 3} textAnchor="end" className="fill-muted-foreground text-[9px] font-mono">{Math.round(v)}</text>
                         </g>
                       ))}
-                      {/* Area fill */}
-                      <path d={areaPath} fill="var(--accent)" opacity="0.08" />
+                      {/* Baseline */}
+                      <line x1={pad.left} y1={baselineY} x2={chartW - pad.right} y2={baselineY} stroke="var(--border)" strokeWidth="1" strokeLinecap="round" />
+                      {/* Area fill with gradient */}
+                      <path d={areaPath} fill="url(#revenueAreaGrad)" />
                       {/* Line */}
                       <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                       {/* Crosshair line for hovered point */}
@@ -688,7 +727,8 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                         <line
                           x1={scaleX(hoveredProjection)} y1={scaleY(projectionData[hoveredProjection].value)}
                           x2={scaleX(hoveredProjection)} y2={baselineY}
-                          stroke="var(--accent)" strokeWidth="1" strokeDasharray="4,3" opacity="0.5"
+                          stroke="var(--accent)" strokeWidth="1" strokeDasharray="4,4" opacity="0.5"
+                          strokeLinecap="round"
                         />
                       )}
                       {/* Data points */}
@@ -698,20 +738,24 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                         const cx = scaleX(idx)
                         const cy = scaleY(d.value)
                         const tooltipText = `${d.month}: \u00A3${d.value}M`
-                        const tooltipW = 90
+                        const tooltipW = 100
                         return (
                           <g key={idx}>
                             {/* Invisible larger hit area */}
                             <circle
-                              cx={cx} cy={cy} r="12" fill="transparent"
+                              cx={cx} cy={cy} r="14" fill="transparent"
                               style={{ cursor: 'pointer' }}
                               onMouseEnter={() => setHoveredProjection(idx)}
                               onMouseLeave={() => setHoveredProjection(null)}
                             />
+                            {/* Glow ring on hover */}
+                            {isHovered && (
+                              <circle cx={cx} cy={cy} r="10" fill="var(--accent)" opacity="0.15" filter="url(#revDotGlow)" style={{ pointerEvents: 'none' }} />
+                            )}
                             {/* Visible circle */}
                             <circle
                               cx={cx} cy={cy}
-                              r={isHovered ? 7 : 4.5}
+                              r={isHovered ? 7 : 5}
                               fill="var(--accent)" stroke="var(--card)" strokeWidth="2"
                               className="transition-all duration-200"
                               style={{ opacity: pointOpacity, pointerEvents: 'none' }}
@@ -719,8 +763,8 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                             {/* Show label only for hovered point */}
                             {isHovered && (
                               <g>
-                                <rect x={cx - tooltipW / 2} y={cy - 32} width={tooltipW} height={22} rx={6} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))" />
-                                <text x={cx} y={cy - 21} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                                <rect x={cx - tooltipW / 2} y={cy - 34} width={tooltipW} height={24} rx={8} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 4px 12px rgba(0,0,0,0.12))" />
+                                <text x={cx} y={cy - 22} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
                                   {tooltipText}
                                 </text>
                               </g>
@@ -772,23 +816,24 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                 <CardContent className="space-y-2">
                   {sortedProducts.map(([product, count], i) => {
                     const pctOfClients = totalClients > 0 ? ((count / totalClients) * 100).toFixed(0) : '0'
+                    const isHovered = hoveredProduct === i
                     return (
                       <div
                         key={i}
-                        className="relative flex items-center gap-3 cursor-pointer"
+                        className={`relative flex items-center gap-3 cursor-pointer rounded-lg px-2 py-1 transition-all duration-200 ${isHovered ? 'border-l-[3px] border-l-accent bg-secondary/20' : 'border-l-[3px] border-l-transparent'}`}
                         onMouseEnter={() => setHoveredProduct(i)}
                         onMouseLeave={() => setHoveredProduct(null)}
                       >
                         <span className="text-xs font-sans text-foreground w-[180px] flex-shrink-0 truncate" title={product}>{product}</span>
-                        <div className="flex-1 h-5 bg-secondary/30 rounded-md overflow-hidden relative">
+                        <div className="flex-1 h-5 bg-secondary/30 rounded-lg overflow-hidden relative">
                           <div
-                            className="h-full bg-accent/70 dark:bg-accent/50 rounded-md transition-all duration-200"
-                            style={{ width: `${(count / maxProd) * 100}%`, opacity: hoveredProduct === null ? 0.85 : hoveredProduct === i ? 1 : 0.35, transform: hoveredProduct === i ? 'scaleY(1.15)' : 'scaleY(1)', transformOrigin: 'center' }}
+                            className="h-full bg-accent/70 dark:bg-accent/50 rounded-lg transition-all duration-200"
+                            style={{ width: `${(count / maxProd) * 100}%`, opacity: hoveredProduct === null ? 0.85 : isHovered ? 1 : 0.35, transform: isHovered ? 'scaleY(1.15)' : 'scaleY(1)', transformOrigin: 'center' }}
                           />
                           <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">{count} clients</span>
                         </div>
-                        {hoveredProduct === i && (
-                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1.5 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
+                        {isHovered && (
+                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-lg bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none" style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.12))' }}>
                             {product}: {count} out of {totalClients} clients ({pctOfClients}%)
                           </div>
                         )}
@@ -812,23 +857,24 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                 <CardContent className="space-y-2">
                   {sortedGaps.map(([product, count], i) => {
                     const maxGap = sortedGaps.length > 0 ? sortedGaps[0][1] : 1
+                    const isHovered = hoveredGap === i
                     return (
                       <div
                         key={i}
-                        className="relative flex items-center gap-3 cursor-pointer"
+                        className={`relative flex items-center gap-3 cursor-pointer rounded-lg px-2 py-1 transition-all duration-200 ${isHovered ? 'border-l-[3px] border-l-emerald-500 bg-secondary/20' : 'border-l-[3px] border-l-transparent'}`}
                         onMouseEnter={() => setHoveredGap(i)}
                         onMouseLeave={() => setHoveredGap(null)}
                       >
                         <span className="text-xs font-sans text-foreground w-[180px] flex-shrink-0 truncate" title={product}>{product}</span>
-                        <div className="flex-1 h-5 bg-secondary/30 rounded-md overflow-hidden relative">
+                        <div className="flex-1 h-5 bg-secondary/30 rounded-lg overflow-hidden relative">
                           <div
-                            className="h-full bg-emerald-500/60 dark:bg-emerald-500/40 rounded-md transition-all duration-200"
-                            style={{ width: `${(count / maxGap) * 100}%`, opacity: hoveredGap === null ? 0.85 : hoveredGap === i ? 1 : 0.35, transform: hoveredGap === i ? 'scaleY(1.15)' : 'scaleY(1)', transformOrigin: 'center' }}
+                            className="h-full bg-emerald-500/60 dark:bg-emerald-500/40 rounded-lg transition-all duration-200"
+                            style={{ width: `${(count / maxGap) * 100}%`, opacity: hoveredGap === null ? 0.85 : isHovered ? 1 : 0.35, transform: isHovered ? 'scaleY(1.15)' : 'scaleY(1)', transformOrigin: 'center' }}
                           />
                           <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">{count} clients</span>
                         </div>
-                        {hoveredGap === i && (
-                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1.5 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
+                        {isHovered && (
+                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-lg bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none" style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.12))' }}>
                             {product}: {count} clients without this product
                           </div>
                         )}
@@ -875,7 +921,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                     return (
                       <div
                         key={c?.id ?? i}
-                        className="relative space-y-1 cursor-pointer"
+                        className={`relative space-y-1 cursor-pointer rounded-lg px-2 py-1.5 transition-all duration-200 ${isHovered ? 'border-l-[3px] border-l-accent bg-secondary/20' : 'border-l-[3px] border-l-transparent'}`}
                         style={{ opacity: itemOpacity, transition: 'opacity 0.2s' }}
                         onMouseEnter={() => setHoveredBankShare(i)}
                         onMouseLeave={() => setHoveredBankShare(null)}
@@ -888,12 +934,12 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                             <span className="text-emerald-600 dark:text-emerald-400">+{'\u00A3'}{gap}M</span>
                           </div>
                         </div>
-                        <div className="w-full h-3 bg-secondary/30 rounded-full overflow-hidden flex" style={{ transform: isHovered ? 'scaleY(1.3)' : 'scaleY(1)', transformOrigin: 'center', transition: 'transform 0.2s' }}>
-                          <div className="h-full bg-accent/80 rounded-l-full transition-all duration-200" style={{ width: `${bankShare}%` }} />
+                        <div className="w-full h-3 bg-secondary/30 rounded-lg overflow-hidden flex" style={{ transform: isHovered ? 'scaleY(1.3)' : 'scaleY(1)', transformOrigin: 'center', transition: 'transform 0.2s' }}>
+                          <div className="h-full bg-accent/80 rounded-l-lg transition-all duration-200" style={{ width: `${bankShare}%` }} />
                           <div className="h-full bg-emerald-400/40 dark:bg-emerald-500/30 transition-all duration-200" style={{ width: `${Math.min(100 - bankShare, (gap / wallet) * 100)}%` }} />
                         </div>
                         {isHovered && (
-                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2.5 py-1.5 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none">
+                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-lg bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none" style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.12))' }}>
                             {c?.name ?? 'Unknown'}: {'\u00A3'}{wallet}M total, {bankShare}% captured, {'\u00A3'}{gap}M opportunity
                           </div>
                         )}
@@ -944,24 +990,41 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
 
                   return (
                     <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
+                      <defs>
+                        <linearGradient id="walletAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.2" />
+                          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
+                        </linearGradient>
+                        <filter id="walletDotGlow">
+                          <feGaussianBlur stdDeviation="3" result="blur" />
+                          <feMerge>
+                            <feMergeNode in="blur" />
+                            <feMergeNode in="SourceGraphic" />
+                          </feMerge>
+                        </filter>
+                      </defs>
                       {[0, 0.25, 0.5, 0.75, 1].map((frac, i) => {
                         const y = pad.top + ih * (1 - frac)
                         const val = Math.round(minV + (maxV - minV) * frac)
                         return (
                           <g key={i}>
-                            <line x1={pad.left} y1={y} x2={chartW - pad.right} y2={y} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="3,3" />
+                            <line x1={pad.left} y1={y} x2={chartW - pad.right} y2={y} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="4,4" />
                             <text x={pad.left - 6} y={y + 3} textAnchor="end" className="fill-muted-foreground text-[8px] font-mono">{val}</text>
                           </g>
                         )
                       })}
-                      <path d={areaPath} fill="var(--accent)" opacity="0.08" />
+                      {/* Baseline */}
+                      <line x1={pad.left} y1={baselineY} x2={chartW - pad.right} y2={baselineY} stroke="var(--border)" strokeWidth="1" strokeLinecap="round" />
+                      {/* Area fill with gradient */}
+                      <path d={areaPath} fill="url(#walletAreaGrad)" />
                       <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                       {/* Crosshair line for hovered point */}
                       {hoveredWalletPoint !== null && hoveredWalletPoint < dataPoints.length && (
                         <line
                           x1={scaleX(hoveredWalletPoint)} y1={scaleY(dataPoints[hoveredWalletPoint].value)}
                           x2={scaleX(hoveredWalletPoint)} y2={baselineY}
-                          stroke="var(--accent)" strokeWidth="1" strokeDasharray="4,3" opacity="0.5"
+                          stroke="var(--accent)" strokeWidth="1" strokeDasharray="4,4" opacity="0.5"
+                          strokeLinecap="round"
                         />
                       )}
                       {dataPoints.map((d, idx) => {
@@ -970,20 +1033,24 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                         const cx = scaleX(idx)
                         const cy = scaleY(d.value)
                         const tooltipText = `${d.month}: \u00A3${d.value}M`
-                        const tooltipW = 100
+                        const tooltipW = 110
                         return (
                           <g key={idx}>
                             {/* Invisible larger hit area */}
                             <circle
-                              cx={cx} cy={cy} r="12" fill="transparent"
+                              cx={cx} cy={cy} r="14" fill="transparent"
                               style={{ cursor: 'pointer' }}
                               onMouseEnter={() => setHoveredWalletPoint(idx)}
                               onMouseLeave={() => setHoveredWalletPoint(null)}
                             />
+                            {/* Glow ring on hover */}
+                            {isHovered && (
+                              <circle cx={cx} cy={cy} r="10" fill="var(--accent)" opacity="0.15" filter="url(#walletDotGlow)" style={{ pointerEvents: 'none' }} />
+                            )}
                             {/* Visible circle */}
                             <circle
                               cx={cx} cy={cy}
-                              r={isHovered ? 7 : 4}
+                              r={isHovered ? 7 : 5}
                               fill="var(--accent)" stroke="var(--card)" strokeWidth="2"
                               className="transition-all duration-200"
                               style={{ opacity: pointOpacity, pointerEvents: 'none' }}
@@ -991,8 +1058,8 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                             {/* Tooltip for hovered point */}
                             {isHovered && (
                               <g>
-                                <rect x={cx - tooltipW / 2} y={cy - 32} width={tooltipW} height={22} rx={6} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))" />
-                                <text x={cx} y={cy - 21} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
+                                <rect x={cx - tooltipW / 2} y={cy - 34} width={tooltipW} height={24} rx={8} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 4px 12px rgba(0,0,0,0.12))" />
+                                <text x={cx} y={cy - 22} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
                                   {tooltipText}
                                 </text>
                               </g>

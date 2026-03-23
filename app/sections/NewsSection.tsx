@@ -29,7 +29,7 @@ const FREE_SOURCES = [
   'Companies House',
   'Bank of England',
   'UK Government',
-  'Internal KB',
+  'Portfolio Data',
   'Associated Press',
   'City A.M.',
   'Yahoo Finance',
@@ -443,8 +443,8 @@ ${formatInstruction}`
       <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
         <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
         <span className="text-[11px] font-sans text-foreground">
-          <span className="font-medium text-accent">AI Web Research Agent</span>
-          {' '}scanning free public sources for portfolio-relevant news -- {newsItems.length > 0 ? `${newsItems.length} articles found` : 'Querying sources'}
+          <span className="font-medium text-accent">Market Intelligence</span>
+          {' '}monitoring public sources for portfolio-relevant updates -- {newsItems.length > 0 ? `${newsItems.length} articles found` : 'Querying sources'}
           {selectedCompany && <span className="text-muted-foreground"> -- Filtered to {selectedCompany}</span>}
         </span>
       </div>
@@ -546,7 +546,7 @@ ${formatInstruction}`
           <div className="flex items-center gap-3 text-accent p-4 rounded-lg border border-accent/20 bg-accent/5">
             <RiLoader4Line className="w-5 h-5 animate-spin" />
             <div>
-              <p className="text-sm font-sans font-medium">AI Agent searching free news sources...</p>
+              <p className="text-sm font-sans font-medium">Searching free news sources...</p>
               <p className="text-xs font-sans text-muted-foreground mt-0.5">
                 Querying FCA, UK Finance, Companies House, Bank of England, Associated Press, City A.M.
               </p>
@@ -661,18 +661,16 @@ ${formatInstruction}`
                     </span>
                   )}
 
-                  {/* Read more link */}
-                  {item.url && item.url.length > 0 && (
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-auto inline-flex items-center gap-1 text-xs font-sans text-accent hover:underline"
-                    >
-                      Read more
-                      <RiExternalLinkLine className="w-3 h-3" />
-                    </a>
-                  )}
+                  {/* Read source link */}
+                  <a
+                    href={item.url && item.url.startsWith('http') ? item.url : `https://www.google.com/search?q=${encodeURIComponent(item.title + ' ' + (item.source || ''))}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-auto inline-flex items-center gap-1 text-xs font-sans text-accent hover:underline transition-colors"
+                  >
+                    Read Source
+                    <RiExternalLinkLine className="w-3 h-3" />
+                  </a>
                 </div>
               </CardContent>
             </Card>

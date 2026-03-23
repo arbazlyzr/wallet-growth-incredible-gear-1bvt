@@ -298,7 +298,7 @@ Return ONLY companies from the list above.`,
       <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15 mb-4">
         <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
         <span className="text-[11px] font-sans text-foreground">
-          <span className="font-medium text-accent">AI Prospect Agent</span>
+          <span className="font-medium text-accent">Growth Tracker</span>
           {' '}monitoring {companies.length} prospects across {allSectors.length} sectors --
           <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{'\u00A3'}{totalCrossSellGap.toFixed(0)}M</span>
           {' '}total growth opportunity
