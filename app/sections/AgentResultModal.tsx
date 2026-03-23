@@ -32,61 +32,72 @@ interface AgentResultModalProps {
 }
 
 // ── Action type display config ──
-const ACTION_CONFIG: Record<string, { title: string; icon: React.ReactNode; accentColor: string }> = {
+const ACTION_CONFIG: Record<string, { title: string; icon: React.ReactNode; accentColor: string; description: string }> = {
   prepare_pitch: {
     title: 'Opportunity Pitch Strategy',
     icon: <RiLineChartLine className="w-5 h-5" />,
     accentColor: 'text-emerald-600 dark:text-emerald-400',
+    description: 'AI-generated pitch strategy based on portfolio knowledge base and live market data',
   },
   draft_email: {
     title: 'Outreach Email Draft',
     icon: <RiMailLine className="w-5 h-5" />,
     accentColor: 'text-blue-600 dark:text-blue-400',
+    description: 'Professional email draft enriched with live company intelligence',
   },
   generate_report: {
     title: 'Opportunity Report',
     icon: <RiFileTextLine className="w-5 h-5" />,
     accentColor: 'text-violet-600 dark:text-violet-400',
+    description: 'Comprehensive report combining internal KB data with real-time web research',
   },
   risk_report: {
     title: 'Risk Analysis Report',
     icon: <RiShieldCheckLine className="w-5 h-5" />,
     accentColor: 'text-red-600 dark:text-red-400',
+    description: 'AI-generated analysis from portfolio knowledge base',
   },
   suggest_actions: {
     title: 'Suggested RM Actions',
     icon: <RiLightbulbLine className="w-5 h-5" />,
     accentColor: 'text-amber-600 dark:text-amber-400',
+    description: 'AI-generated analysis from portfolio knowledge base',
   },
   deep_risk: {
     title: 'Deep Risk Analysis',
     icon: <RiShieldCheckLine className="w-5 h-5" />,
     accentColor: 'text-red-600 dark:text-red-400',
+    description: 'Multi-factor risk assessment using credit, market and operational data',
   },
   hedge_strategy: {
-    title: 'Hedge & Mitigation Strategy',
-    icon: <RiLightbulbLine className="w-5 h-5" />,
+    title: 'Hedging & Risk Mitigation',
+    icon: <RiShieldCheckLine className="w-5 h-5" />,
     accentColor: 'text-amber-600 dark:text-amber-400',
+    description: 'Product-specific hedging strategies tailored to client risk profile',
   },
   prepare_report: {
     title: 'Prospect Report',
     icon: <RiFileTextLine className="w-5 h-5" />,
     accentColor: 'text-blue-600 dark:text-blue-400',
+    description: 'AI-generated analysis from portfolio knowledge base',
   },
   identify_contacts: {
     title: 'Key Contacts & Approach',
     icon: <RiContactsLine className="w-5 h-5" />,
     accentColor: 'text-violet-600 dark:text-violet-400',
+    description: 'AI-generated analysis from portfolio knowledge base',
   },
   schedule_meeting: {
     title: 'Meeting Preparation Brief',
     icon: <RiCalendarLine className="w-5 h-5" />,
     accentColor: 'text-emerald-600 dark:text-emerald-400',
+    description: 'AI-generated analysis from portfolio knowledge base',
   },
   draft_outreach: {
     title: 'Outreach Email Draft',
     icon: <RiMailLine className="w-5 h-5" />,
     accentColor: 'text-amber-600 dark:text-amber-400',
+    description: 'AI-generated analysis from portfolio knowledge base',
   },
 }
 
@@ -518,6 +529,7 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
     title: state.actionType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
     icon: <RiSparklingLine className="w-5 h-5" />,
     accentColor: 'text-accent',
+    description: 'AI-generated analysis from portfolio knowledge base',
   }
 
   // Determine content to render
@@ -570,6 +582,14 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
             <div className="min-w-0">
               <h2 className="font-serif text-sm font-medium text-foreground truncate">{config.title}</h2>
               <p className="text-xs font-sans text-muted-foreground truncate">{state.companyName}</p>
+              {config.description && (
+                <p className="text-xs font-sans text-muted-foreground mt-1.5">{config.description}</p>
+              )}
+              <div className="flex items-center gap-1.5 mt-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                <span className="text-[10px] font-sans text-accent font-medium">AI Risk Agent + Web Research Agent</span>
+                <span className="text-[10px] font-sans text-muted-foreground">-- Multi-agent pipeline</span>
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">

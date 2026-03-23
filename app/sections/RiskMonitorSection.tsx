@@ -706,6 +706,19 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
         </Button>
       </div>
 
+      {/* Agentic insight banner */}
+      <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
+        <span className="text-[11px] font-sans text-foreground">
+          <span className="font-medium text-accent">AI Risk Agent</span>
+          {' '}monitoring {companies.length} positions -- Portfolio risk score:{' '}
+          <span className={`font-mono font-semibold ${portfolioRiskScore >= 70 ? 'text-red-600 dark:text-red-400' : portfolioRiskScore >= 45 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{portfolioRiskScore}/100</span>
+          {watchListCompanies.length > 0 && (
+            <span className="text-muted-foreground"> -- {watchListCompanies.length} on watch list</span>
+          )}
+        </span>
+      </div>
+
       {/* ── Row 1: Risk Score Gauge (left) + Rating Distribution (right) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Risk Score Overview */}
@@ -836,6 +849,14 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
                   })}
                 </tbody>
               </table>
+            </div>
+          )}
+          {/* Agentic source */}
+          {heatmapCompanies.length > 0 && (
+            <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-border">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+              <span className="text-[10px] font-sans text-accent font-medium">AI Risk Agent</span>
+              <span className="text-[10px] font-sans text-muted-foreground">-- Composite scoring: Credit 30% + Leverage 25% + Outlook 20% + Signal 25%</span>
             </div>
           )}
         </CardContent>
@@ -1231,6 +1252,12 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
               })}
             </div>
           )}
+          {/* Agentic source */}
+          <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-border">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+            <span className="text-[10px] font-sans text-accent font-medium">AI Risk Agent</span>
+            <span className="text-[10px] font-sans text-muted-foreground">-- Continuous monitoring via Internal Knowledge Base</span>
+          </div>
         </CardContent>
       </Card>
 

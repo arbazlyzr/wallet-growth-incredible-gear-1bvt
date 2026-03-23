@@ -16,7 +16,8 @@ import {
   RiFlashlightFill, RiNewspaperLine,
   RiMailSendLine, RiFileTextLine, RiHeartPulseLine,
   RiCheckboxCircleLine, RiErrorWarningLine,
-  RiArrowDownLine
+  RiArrowDownLine,
+  RiBuilding2Line
 } from 'react-icons/ri'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
@@ -494,6 +495,62 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
           </div>
         </div>
       </div>
+
+      {/* Explainability Drill-Down */}
+      <div className="space-y-2">
+        <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Score Drivers</span>
+        <div className="space-y-1.5">
+          {criticalCount > 0 && (
+            <div className="flex items-start gap-2 p-2 rounded-lg bg-red-50/50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30">
+              <RiErrorWarningLine className="w-3.5 h-3.5 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="text-xs font-sans text-foreground font-medium">{criticalCount} critical signal{criticalCount > 1 ? 's' : ''} detected</p>
+                <p className="text-[10px] font-sans text-muted-foreground mt-0.5">
+                  {companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical').map(c => c?.name).join(', ')}
+                </p>
+              </div>
+            </div>
+          )}
+          {negOutlookCount > 0 && (
+            <div className="flex items-start gap-2 p-2 rounded-lg bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30">
+              <RiArrowDownLine className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="text-xs font-sans text-foreground font-medium">{negOutlookCount} negative outlook{negOutlookCount > 1 ? 's' : ''}</p>
+                <p className="text-[10px] font-sans text-muted-foreground mt-0.5">
+                  {companies.filter(c => (c?.rating_outlook ?? '').toLowerCase() === 'negative').map(c => c?.name).join(', ')}
+                </p>
+              </div>
+            </div>
+          )}
+          {highLeverageCount > 0 && (
+            <div className="flex items-start gap-2 p-2 rounded-lg bg-orange-50/50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/30">
+              <RiBarChartBoxLine className="w-3.5 h-3.5 text-orange-500 dark:text-orange-400 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="text-xs font-sans text-foreground font-medium">{highLeverageCount} high leverage position{highLeverageCount > 1 ? 's' : ''} (&gt;3.0x)</p>
+                <p className="text-[10px] font-sans text-muted-foreground mt-0.5">
+                  {companies.filter(c => (c?.leverage_ratio ?? 0) > 3.0).map(c => `${c?.name} (${c?.leverage_ratio?.toFixed(1)}x)`).join(', ')}
+                </p>
+              </div>
+            </div>
+          )}
+          {opportunityCount > 0 && (
+            <div className="flex items-start gap-2 p-2 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30">
+              <RiCheckboxCircleLine className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 mt-0.5 flex-shrink-0" />
+              <div>
+                <p className="text-xs font-sans text-foreground font-medium">{opportunityCount} growth opportunit{opportunityCount > 1 ? 'ies' : 'y'} identified</p>
+                <p className="text-[10px] font-sans text-muted-foreground mt-0.5">
+                  {companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'opportunity').map(c => c?.name).join(', ')}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 pt-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+          <span className="text-[10px] font-sans text-accent">AI Portfolio Agent</span>
+          <span className="text-[10px] font-sans text-muted-foreground">-- Composite score from credit, leverage, growth & diversification metrics</span>
+        </div>
+      </div>
     </div>
   )
 }
@@ -779,15 +836,22 @@ export default function DashboardSection({
                         <p className="text-sm font-sans text-foreground leading-snug line-clamp-2">{item.headline}</p>
                       </div>
                       <p className="text-[11px] font-sans text-muted-foreground mt-1 line-clamp-1">{item.impact}</p>
-                      {item.company && (
-                        <button
-                          onClick={() => onCompanyClick({ company_name: item.company, sector: item.sector })}
-                          className="inline-flex items-center gap-1 mt-2.5 text-xs font-sans text-accent hover:underline transition-colors"
-                        >
-                          Read more
-                          <RiArrowRightSLine className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                      <div className="flex items-center justify-between mt-2.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                          <span className="text-[10px] font-sans text-accent">AI Agent</span>
+                          <span className="text-[10px] font-sans text-muted-foreground">{item.source || 'Internal KB'}</span>
+                        </div>
+                        {item.company && (
+                          <button
+                            onClick={() => onCompanyClick({ company_name: item.company, sector: item.sector })}
+                            className="inline-flex items-center gap-1 text-xs font-sans text-accent hover:underline transition-colors"
+                          >
+                            Investigate
+                            <RiArrowRightSLine className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )
                 })}
@@ -835,6 +899,13 @@ export default function DashboardSection({
         />
       </div>
 
+      {/* Agentic data source indicator */}
+      <div className="flex items-center gap-2 px-1">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+        <span className="text-[10px] font-sans text-accent font-medium">Live Portfolio Analytics</span>
+        <span className="text-[10px] font-sans text-muted-foreground">-- Computed from 30-company knowledge base by AI Portfolio Agent</span>
+      </div>
+
       {/* ═══ 3. ACTIONABLE OPPORTUNITIES (Unified) ═══ */}
       <Card className="bg-card border-border">
         <CardHeader className="pb-2">
@@ -845,6 +916,18 @@ export default function DashboardSection({
           </CardTitle>
         </CardHeader>
         <CardContent className="px-5 pb-5">
+          {/* Agentic insight banner */}
+          {unifiedOpportunities.length > 0 && (
+            <div className="flex items-center gap-2 px-3 py-2 mb-3 rounded-lg bg-accent/5 border border-accent/15">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
+              <span className="text-[11px] font-sans text-foreground">
+                <span className="font-medium text-accent">AI Portfolio Agent</span>
+                {' '}identified {unifiedOpportunities.length} opportunities across {new Set(unifiedOpportunities.map(o => o.sector)).size} sectors with{' '}
+                <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{`\u00A3${unifiedOpportunities.reduce((s, o) => s + o.gap, 0).toFixed(0)}M`}</span>
+                {' '}total gap revenue
+              </span>
+            </div>
+          )}
           <ScrollArea className="max-h-[480px]">
             {/* Table header */}
             {unifiedOpportunities.length > 0 && (
@@ -1020,27 +1103,42 @@ export default function DashboardSection({
                 return (
                   <div
                     key={co?.id ?? i}
-                    className={`flex items-start gap-3 p-3 rounded-lg border ${isCritical ? 'border-red-200 bg-red-50/50 dark:border-red-900/30 dark:bg-red-900/10' : 'border-amber-200 bg-amber-50/50 dark:border-amber-900/30 dark:bg-amber-900/10'} hover:shadow-sm cursor-pointer transition-all`}
+                    className={`p-4 rounded-xl border ${isCritical ? 'border-red-200 bg-red-50/30 dark:border-red-900/40 dark:bg-red-950/20' : 'border-amber-200 bg-amber-50/30 dark:border-amber-900/40 dark:bg-amber-950/20'} hover:shadow-md cursor-pointer transition-all group`}
                     onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}
                   >
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${isCritical ? 'bg-red-100 dark:bg-red-900/30' : 'bg-amber-100 dark:bg-amber-900/30'}`}>
-                      {isCritical ? <RiErrorWarningLine className="w-4 h-4 text-red-600 dark:text-red-400" /> : <RiShieldCheckLine className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
+                    {/* Insight headline — the AI-generated risk is the PRIMARY content */}
+                    <div className="flex items-start gap-2 mb-2.5">
+                      {isCritical
+                        ? <RiErrorWarningLine className="w-4 h-4 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
+                        : <RiShieldCheckLine className="w-4 h-4 text-amber-500 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+                      }
+                      <p className="text-sm font-sans font-medium text-foreground leading-snug">
+                        {risks.length > 0 ? risks[0] : `${(co?.signal_type ?? 'Watch').charAt(0).toUpperCase() + (co?.signal_type ?? 'watch').slice(1)} signal detected — monitoring required`}
+                      </p>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-sm font-sans font-medium text-foreground">{co?.name ?? 'Unknown'}</span>
-                        <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${getSignalTypeStyle(co?.signal_type ?? '')}`}>
-                          {(co?.signal_type ?? '').charAt(0).toUpperCase() + (co?.signal_type ?? '').slice(1)}
-                        </span>
-                        <span className="text-[10px] font-mono text-muted-foreground">{co?.sp_rating ?? 'NR'} / {co?.rating_outlook ?? 'N/A'}</span>
-                      </div>
-                      {risks.length > 0 && (
-                        <p className="text-xs font-sans text-muted-foreground">{risks[0]}{risks.length > 1 ? ` (+${risks.length - 1} more)` : ''}</p>
+
+                    {/* Company + metadata as secondary tags */}
+                    <div className="flex items-center flex-wrap gap-2 ml-6">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-sans font-medium bg-card border border-border text-foreground shadow-sm">
+                        <RiBuilding2Line className="w-3 h-3 text-muted-foreground" />
+                        {co?.name ?? 'Unknown'}
+                      </span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${getSignalTypeStyle(co?.signal_type ?? '')}`}>
+                        {(co?.signal_type ?? '').charAt(0).toUpperCase() + (co?.signal_type ?? '').slice(1)}
+                      </span>
+                      <span className="text-[10px] font-mono text-muted-foreground">{co?.sp_rating ?? 'NR'} / {co?.rating_outlook ?? 'N/A'}</span>
+                      <span className="text-[10px] font-mono text-muted-foreground">{`\u00A3${co?.wallet_estimate_gbp_m ?? 0}M`}</span>
+                      {risks.length > 1 && (
+                        <span className="text-[10px] font-sans text-muted-foreground italic">+{risks.length - 1} more risk{risks.length - 1 > 1 ? 's' : ''}</span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <span className="text-xs font-mono text-foreground">{`\u00A3${co?.wallet_estimate_gbp_m ?? 0}M`}</span>
-                      <RiArrowRightSLine className="w-4 h-4 text-muted-foreground" />
+
+                    {/* Agentic source tag */}
+                    <div className="flex items-center gap-1.5 mt-2.5 ml-6">
+                      <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                      <span className="text-[10px] font-sans text-accent">AI Risk Agent</span>
+                      <span className="text-[10px] font-sans text-muted-foreground">via Internal Knowledge Base</span>
+                      <RiArrowRightSLine className="w-3.5 h-3.5 text-muted-foreground ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
                     </div>
                   </div>
                 )
