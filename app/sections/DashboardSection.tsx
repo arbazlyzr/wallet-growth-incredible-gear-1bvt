@@ -536,8 +536,8 @@ export default function DashboardSection({
 
   const closeModal = () => setModalState(INITIAL_MODAL_STATE)
 
-  if (loading) return <SkeletonDashboard />
-
+  // All derived values and useMemo hooks MUST be above any early returns
+  // to satisfy React's Rules of Hooks (consistent hook count every render)
   const hasData = Array.isArray(portfolioCompanies) && portfolioCompanies.length > 0
   const safeSectorData = Array.isArray(sectorData) ? sectorData : []
   const safeTopOps = Array.isArray(topOpportunities) ? topOpportunities : []
@@ -653,6 +653,9 @@ export default function DashboardSection({
 
     return opps
   }, [safeTopOps])
+
+  // Early returns AFTER all hooks
+  if (loading) return <SkeletonDashboard />
 
   if (!hasData && !dashboardData) {
     return (
