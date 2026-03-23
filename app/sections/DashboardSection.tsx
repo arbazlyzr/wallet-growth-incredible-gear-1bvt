@@ -20,6 +20,7 @@ import {
 } from 'react-icons/ri'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
+const WEB_RESEARCH_AGENT_ID = '69b8e4c461719483452b2061'
 
 interface DashboardSectionProps {
   dashboardData: any
@@ -452,7 +453,26 @@ export default function DashboardSection({
   const handleAgentAction = async (companyName: string, type: string, prompt: string) => {
     setModalState({ open: true, companyName, actionType: type, loading: true, result: null })
     try {
-      const result = await callAIAgent(prompt, RISK_AGENT_ID)
+      // Step 1: Fetch live company context via web search agent
+      const contextPrompt = `Search for the latest information about "${companyName}" from financial sources (Financial Times, Reuters, Bloomberg, Yahoo Finance, Companies House, FCA). Return a concise summary covering: recent news, financial performance, credit rating changes, M&A activity, regulatory filings, and market sentiment. Keep it under 300 words.`
+      let webContext = ''
+      try {
+        const contextResult = await callAIAgent(contextPrompt, WEB_RESEARCH_AGENT_ID)
+        const contextRaw = contextResult?.response?.result
+        if (typeof contextRaw === 'string') {
+          webContext = contextRaw
+        } else if (contextRaw && typeof contextRaw === 'object') {
+          webContext = (contextRaw as any)?.text ?? (contextRaw as any)?.answer ?? JSON.stringify(contextRaw)
+        }
+      } catch {
+        // Continue without web context if search fails
+      }
+
+      // Step 2: Generate the action output with enriched context
+      const enrichedPrompt = webContext
+        ? `LIVE COMPANY CONTEXT (from web search):\n${webContext}\n\n---\n\n${prompt}`
+        : prompt
+      const result = await callAIAgent(enrichedPrompt, RISK_AGENT_ID)
       const rawResult = result?.response?.result
       let text: string
       if (typeof rawResult === 'string') {
@@ -568,8 +588,37 @@ export default function DashboardSection({
       signalType: string
     }[] = []
 
-    // Primary source: portfolio companies sorted by gap
+    const seen = new Set<string>()
+
+    // Primary source: AI-generated opportunities (freshest data)
+    if (Array.isArray(aiTopOps)) {
+      aiTopOps.forEach((op: any) => {
+        const name = op?.company_name ?? op?.company ?? ''
+        if (!name || seen.has(name.toLowerCase())) return
+        seen.add(name.toLowerCase())
+        // Try to find matching portfolio company for enrichment
+        const match = Array.isArray(portfolioCompanies) ? portfolioCompanies.find(
+          (c: any) => (c?.name ?? '').toLowerCase() === name.toLowerCase()
+        ) : null
+        opps.push({
+          company: name,
+          sector: op?.sector ?? match?.sector ?? '',
+          title: op?.recommended_action ?? op?.justification ?? 'AI-identified opportunity',
+          rationale: op?.justification ?? op?.recommended_action ?? '',
+          confidence: op?.confidence ?? (match?.top_opportunities?.[0]?.confidence_pct),
+          revenueEstimate: op?.estimated_wallet ?? match?.top_opportunities?.[0]?.revenue_potential_gbp ?? '',
+          wallet: match?.wallet_estimate_gbp_m ?? 0,
+          gap: match?.cross_sell_gap_gbp_m ?? 0,
+          bankShare: match?.bank_share_est_pct ?? 0,
+          signalType: match?.signal_type ?? '',
+        })
+      })
+    }
+
+    // Secondary source: portfolio companies sorted by gap (fill remaining)
     safeTopOps.forEach(co => {
+      if (seen.has((co?.name ?? '').toLowerCase())) return
+      seen.add((co?.name ?? '').toLowerCase())
       const topOp = Array.isArray(co?.top_opportunities) && co.top_opportunities.length > 0 ? co.top_opportunities[0] : null
       opps.push({
         company: co?.name ?? 'Unknown',
@@ -586,7 +635,7 @@ export default function DashboardSection({
     })
 
     return opps
-  }, [safeTopOps])
+  }, [aiTopOps, safeTopOps, portfolioCompanies])
 
   // Early returns AFTER all hooks
   if (loading) return <SkeletonDashboard />
@@ -627,14 +676,6 @@ export default function DashboardSection({
             <div className="relative overflow-hidden group">
               <div className="flex gap-3 animate-scroll group-hover:[animation-play-state:paused]">
                 {[...newsItems, ...newsItems].map((item, i) => {
-                  const sourceColorMap: Record<string, string> = {
-                    'Financial Times': 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800',
-                    'Bloomberg': 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800',
-                    'Reuters': 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800',
-                    'Wall Street Journal': 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800',
-                    'Internal KB': 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800',
-                  }
-                  const sourceClass = sourceColorMap[item.source] || 'bg-accent/10 text-accent border-accent/20'
                   return (
                     <div
                       key={`news-${i}`}
@@ -647,10 +688,7 @@ export default function DashboardSection({
                         <RiNewspaperLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
                         <p className="text-sm font-sans text-foreground leading-snug line-clamp-2">{item.headline}</p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`inline-flex items-center text-[10px] font-sans font-medium px-1.5 py-0.5 rounded border ${sourceClass}`}>{item.source}</span>
-                        <span className="text-[10px] font-sans text-muted-foreground truncate">{item.impact}</span>
-                      </div>
+                      <p className="text-[11px] font-sans text-muted-foreground mt-1 line-clamp-1">{item.impact}</p>
                     </div>
                   )
                 })}

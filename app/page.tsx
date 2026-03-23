@@ -50,6 +50,15 @@ const NAV_ITEMS: { key: NavPage; label: string; icon: React.ReactNode }[] = [
   { key: 'news', label: 'News', icon: <RiNewspaperLine className="w-5 h-5" /> },
 ]
 
+type TopCategory = 'revenue' | 'portfolio' | 'pipeline' | 'risk_category'
+
+const TOP_CATEGORIES: { key: TopCategory; label: string; pages: NavPage[]; icon: React.ReactNode }[] = [
+  { key: 'revenue', label: 'Revenue', pages: ['dashboard', 'plans'], icon: <RiDashboardLine className="w-4 h-4" /> },
+  { key: 'portfolio', label: 'Portfolio', pages: ['client360', 'prospects'], icon: <RiUser3Line className="w-4 h-4" /> },
+  { key: 'pipeline', label: 'Pipeline', pages: ['pipeline', 'news'], icon: <RiKanbanView2 className="w-4 h-4" /> },
+  { key: 'risk_category', label: 'Risk', pages: ['risk'], icon: <RiShieldCheckLine className="w-4 h-4" /> },
+]
+
 const AGENTS = [
   { id: MANAGER_AGENT_ID, name: 'Dashboard Coordinator', purpose: `Orchestrates for ${RM_NAME}` },
   { id: PORTFOLIO_AGENT_ID, name: 'Portfolio Analyst', purpose: 'Portfolio analysis & metrics' },
@@ -371,6 +380,7 @@ function getSuggestedQuestions(page: NavPage, companyName?: string): string[] {
 
 export default function Page() {
   const [activePage, setActivePage] = useState<NavPage>('dashboard')
+  const [activeTopCategory, setActiveTopCategory] = useState<TopCategory>('revenue')
   const [dashboardData, setDashboardData] = useState<any>(null)
   const [loading, setLoading] = useState(false)
   const [selectedCompany, setSelectedCompany] = useState<any>(null)
@@ -416,6 +426,12 @@ export default function Page() {
     if (hour < 17) return `Good afternoon, ${RM_NAME}`
     return `Good evening, ${RM_NAME}`
   }, [])
+
+  // Sync top category with active page
+  const computedTopCategory = useMemo(() => {
+    const match = TOP_CATEGORIES.find(cat => cat.pages.includes(activePage))
+    return match?.key ?? 'revenue'
+  }, [activePage])
 
   // Auto-scroll chat
   useEffect(() => {
@@ -709,6 +725,44 @@ Generate dashboard insights with:
               </Button>
             </div>
           </header>
+
+          {/* Top Category Tabs */}
+          <div className="border-b border-border bg-card/80 backdrop-blur-sm px-4 sm:px-5 flex items-center gap-0 flex-shrink-0 overflow-x-auto" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}>
+            {TOP_CATEGORIES.map(cat => {
+              const isActive = computedTopCategory === cat.key
+              return (
+                <div key={cat.key} className="flex items-center">
+                  <button
+                    onClick={() => {
+                      setActiveTopCategory(cat.key)
+                      handleNavClick(cat.pages[0])
+                    }}
+                    className={`flex items-center gap-1.5 px-4 py-2 text-xs font-sans font-medium border-b-2 transition-colors whitespace-nowrap ${isActive ? 'border-accent text-accent' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'}`}
+                  >
+                    {cat.icon}
+                    {cat.label}
+                  </button>
+                  {isActive && cat.pages.length > 1 && (
+                    <div className="flex items-center gap-1 ml-1">
+                      {cat.pages.map(pageKey => {
+                        const navItem = NAV_ITEMS.find(n => n.key === pageKey)
+                        if (!navItem) return null
+                        return (
+                          <button
+                            key={pageKey}
+                            onClick={() => handleNavClick(pageKey)}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-sans font-medium transition-colors ${activePage === pageKey ? 'bg-accent/15 text-accent' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'}`}
+                          >
+                            {navItem.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
 
           {error && (
             <div className="mx-4 sm:mx-5 mt-2 p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-sm font-sans text-red-600 dark:text-red-400">

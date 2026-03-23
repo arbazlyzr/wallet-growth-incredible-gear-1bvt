@@ -238,7 +238,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
 
     // Auto-load all tabs after state resets have been flushed
     const timer = setTimeout(() => {
-      const topics = ['overview', 'opportunities', 'financials', 'ownership', 'news']
+      const topics = ['overview', 'opportunities', 'financials', 'news']
       topics.forEach(topic => {
         // Directly set loading and fire requests — don't rely on loadDeepDive's
         // closure-based guards which may see stale state
@@ -261,7 +261,6 @@ export default function Client360Section({ company, allData, rmAssignments, clie
       overview: `Search the knowledge base for a comprehensive overview of "${name}".\n\nUPLOADED FILES TO SEARCH:\n- companies.pdf, rm_portfolio.pdf, filings.pdf, client_products.pdf, trade_signals.pdf, uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 09_loan_agreements_contracts.txt\n\nProvide a comprehensive company overview including:\n1. Business description, sector positioning, and competitive landscape\n2. Current banking relationship status (products held, wallet share, RM assignment)\n3. Key strategic priorities and banking needs\n4. Recent filing activity and any notable corporate actions\n5. Trade signals and market positioning\n\nReturn structured data with: answer (comprehensive overview text), data_points (key metrics with metric, value, source fields), and recommendations (strategic actions with action, priority, rationale). The "source" field MUST be the specific file name or "Internal KB".`,
       opportunities: `Search the knowledge base for cross-sell and growth opportunities for "${name}".\n\nUPLOADED FILES TO SEARCH:\n- client_products.pdf, trade_signals.pdf, uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt\n\nAnalyze and return:\n1. Products NOT currently held by this client (cross-sell gaps)\n2. Revenue potential for each product gap with confidence assessment\n3. Competitive positioning - which banks currently service these needs\n4. Timing recommendations (upcoming events, contract renewals, annual review dates)\n5. Recommended approach strategy for each opportunity\n6. Risk factors that could impact deal success\n\nReturn structured data with: answer (detailed opportunities narrative), data_points (opportunity metrics with metric, value, source fields), and recommendations (specific actions with action, priority, rationale). The "source" field MUST be the specific file name or "Internal KB".`,
       financials: `Search the knowledge base first for internal financial data, then search these PRIORITY financial sources for the latest financial information about "${name}": Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com).\n\nINTERNAL KB FILES TO CHECK FIRST:\n- filings.pdf, client_products.pdf, companies.pdf, uk30_portfolio_companies.json\n\nTHEN SEARCH THE PRIORITY SOURCES FOR latest financial results, revenue, earnings, stock price, credit ratings, and analyst outlook for ${name}.\n\nCRITICAL: Return ALL data as structured data_points with metric, value, and source fields. The "source" field MUST be the SPECIFIC source name (e.g. "Financial Times", "Bloomberg", "Internal KB") - NEVER use generic labels like "web search".`,
-      ownership: `Look up the company "${name}" in the knowledge base.\n\nUPLOADED FILES TO SEARCH:\n- companies.pdf, rm_portfolio.pdf, filings.pdf, uk30_portfolio_companies.json\n\nReturn ALL ownership and governance data as structured data_points. The "source" field MUST be the specific file name or "Internal KB".`,
       news: `Search the knowledge base first for internal filing data, then search these PRIORITY financial sources for the latest news about "${name}": Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), City A.M. (cityam.com), Associated Press (apnews.com).\n\nReturn news_items with title, date, summary, source, and url. The "source" field MUST be the SPECIFIC publication name (e.g. "Financial Times", "Reuters", "Bloomberg") - NEVER "web search". Also return data_points and recommendations.`,
     }
     try {
@@ -284,7 +283,6 @@ export default function Client360Section({ company, allData, rmAssignments, clie
       overview: `Search the knowledge base for a comprehensive overview of "${companyName}".\n\nUPLOADED FILES TO SEARCH:\n- companies.pdf, rm_portfolio.pdf, filings.pdf, client_products.pdf, trade_signals.pdf, uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 09_loan_agreements_contracts.txt\n\nProvide a comprehensive company overview including:\n1. Business description, sector positioning, and competitive landscape\n2. Current banking relationship status (products held, wallet share, RM assignment)\n3. Key strategic priorities and banking needs\n4. Recent filing activity and any notable corporate actions\n5. Trade signals and market positioning\n\nReturn structured data with: answer (comprehensive overview text), data_points (key metrics with metric, value, source fields), and recommendations (strategic actions with action, priority, rationale). The "source" field MUST be the specific file name or "Internal KB".`,
       opportunities: `Search the knowledge base for cross-sell and growth opportunities for "${companyName}".\n\nUPLOADED FILES TO SEARCH:\n- client_products.pdf, trade_signals.pdf, uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt\n\nAnalyze and return:\n1. Products NOT currently held by this client (cross-sell gaps)\n2. Revenue potential for each product gap with confidence assessment\n3. Competitive positioning - which banks currently service these needs\n4. Timing recommendations (upcoming events, contract renewals, annual review dates)\n5. Recommended approach strategy for each opportunity\n6. Risk factors that could impact deal success\n\nReturn structured data with: answer (detailed opportunities narrative), data_points (opportunity metrics with metric, value, source fields), and recommendations (specific actions with action, priority, rationale). The "source" field MUST be the specific file name or "Internal KB".`,
       financials: `Search the knowledge base first for internal financial data, then search these PRIORITY financial sources for the latest financial information about "${companyName}": Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com).\n\nINTERNAL KB FILES TO CHECK FIRST:\n- filings.pdf, client_products.pdf, companies.pdf, uk30_portfolio_companies.json\n\nTHEN SEARCH THE PRIORITY SOURCES FOR latest financial results, revenue, earnings, stock price, credit ratings, and analyst outlook for ${companyName}.\n\nCRITICAL: Return ALL data as structured data_points with metric, value, and source fields. The "source" field MUST be the SPECIFIC source name (e.g. "Financial Times", "Bloomberg", "Internal KB") - NEVER use generic labels like "web search".`,
-      ownership: `Look up the company "${companyName}" in the knowledge base.\n\nUPLOADED FILES TO SEARCH:\n- companies.pdf, rm_portfolio.pdf, filings.pdf, uk30_portfolio_companies.json\n\nReturn ALL ownership and governance data as structured data_points. The "source" field MUST be the specific file name or "Internal KB".`,
       news: `Search the knowledge base first for internal filing data, then search these PRIORITY financial sources for the latest news about "${companyName}": Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), City A.M. (cityam.com), Associated Press (apnews.com).\n\nReturn news_items with title, date, summary, source, and url. The "source" field MUST be the SPECIFIC publication name (e.g. "Financial Times", "Reuters", "Bloomberg") - NEVER "web search". Also return data_points and recommendations.`,
     }
     try {
@@ -359,7 +357,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     { key: 'overview', label: 'Overview', icon: <RiBarChartBoxLine className="w-3.5 h-3.5" /> },
     { key: 'opportunities', label: 'Opportunities', icon: <RiLightbulbLine className="w-3.5 h-3.5" /> },
     { key: 'financials', label: 'Financials', icon: <RiLineChartLine className="w-3.5 h-3.5" /> },
-    { key: 'ownership', label: 'Ownership', icon: <RiTeamLine className="w-3.5 h-3.5" /> },
+    { key: 'activities', label: 'Activities', icon: <RiCalendarEventLine className="w-3.5 h-3.5" /> },
     { key: 'news', label: 'News', icon: <RiNewspaperLine className="w-3.5 h-3.5" /> },
   ]
 
@@ -930,6 +928,100 @@ export default function Client360Section({ company, allData, rmAssignments, clie
 
   // ── Deep-dive tab content (financials, ownership, news) ──
   const renderDeepDiveTab = (tab: string) => {
+    // ── Activities Tab (synthetic data) ──
+    if (tab === 'activities') {
+      const activitiesCompanyName = company?.company_name || company?.name || 'Company'
+      const activities = [
+        { type: 'meeting', title: `Annual Review Meeting with ${activitiesCompanyName}`, date: '2026-04-15', status: 'scheduled', detail: 'Q1 relationship review with CFO and Treasury team. Agenda: facility utilisation, new product opportunities, ESG-linked refinancing discussion.' },
+        { type: 'call', title: 'Treasury Check-in Call', date: '2026-03-28', status: 'scheduled', detail: 'Monthly treasury update call. Review cash flow forecasts and hedging strategy.' },
+        { type: 'event', title: 'Q1 2026 Earnings Release', date: '2026-04-22', status: 'upcoming', detail: 'Quarterly earnings announcement. Pre-position for potential credit facility discussions post-results.' },
+        { type: 'review', title: 'Credit Facility Covenant Review', date: '2026-03-15', status: 'completed', detail: 'Annual covenant compliance review completed. All financial covenants met. Leverage ratio within tolerance.' },
+        { type: 'meeting', title: 'ESG Strategy Workshop', date: '2026-03-10', status: 'completed', detail: 'Joint workshop with Sustainability team to explore ESG-linked lending opportunities and green bond advisory.' },
+        { type: 'call', title: 'Sector Update Briefing', date: '2026-03-05', status: 'completed', detail: 'Provided sector intelligence briefing covering market trends, peer analysis, and regulatory developments.' },
+        { type: 'contract', title: 'RCF Amendment Letter', date: '2026-02-28', status: 'completed', detail: 'Executed amendment to revolving credit facility extending maturity by 12 months with improved pricing.' },
+        { type: 'meeting', title: 'Board Presentation - Banking Relationship', date: '2026-02-14', status: 'completed', detail: 'Presented banking relationship overview to client Board. Discussed wallet growth strategy and new product offerings.' },
+      ]
+
+      const statusColor = (s: string) => {
+        if (s === 'scheduled') return 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800'
+        if (s === 'upcoming') return 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800'
+        if (s === 'completed') return 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800'
+        return 'bg-secondary text-muted-foreground border-border'
+      }
+
+      const typeIcon = (t: string) => {
+        if (t === 'meeting') return <RiTeamLine className="w-4 h-4 text-blue-500 dark:text-blue-400" />
+        if (t === 'call') return <RiContactsLine className="w-4 h-4 text-violet-500 dark:text-violet-400" />
+        if (t === 'event') return <RiCalendarEventLine className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+        if (t === 'review') return <RiShieldCheckLine className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+        if (t === 'contract') return <RiFileListLine className="w-4 h-4 text-accent" />
+        return <RiPulseLine className="w-4 h-4 text-muted-foreground" />
+      }
+
+      const upcoming = activities.filter(a => a.status !== 'completed')
+      const past = activities.filter(a => a.status === 'completed')
+
+      return (
+        <div className="space-y-6">
+          {/* Upcoming / Scheduled */}
+          <div>
+            <h3 className="font-serif text-sm font-medium text-foreground mb-3 flex items-center gap-2">
+              <RiCalendarEventLine className="w-4 h-4 text-accent" />
+              Upcoming Activities
+              <span className="text-xs font-sans text-muted-foreground font-normal ml-auto">{upcoming.length} items</span>
+            </h3>
+            <div className="space-y-2">
+              {upcoming.map((a, i) => (
+                <div key={i} className="flex items-start gap-3 p-3 rounded-lg border border-border bg-card hover:bg-secondary/20 transition-colors">
+                  <div className="w-8 h-8 rounded-lg bg-secondary/50 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    {typeIcon(a.type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-sm font-sans font-medium text-foreground">{a.title}</span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border flex-shrink-0 ${statusColor(a.status)}`}>
+                        {a.status.charAt(0).toUpperCase() + a.status.slice(1)}
+                      </span>
+                    </div>
+                    <p className="text-xs font-sans text-muted-foreground mb-1">{a.detail}</p>
+                    <span className="text-[10px] font-mono text-muted-foreground">{a.date}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Completed / Recent */}
+          <div>
+            <h3 className="font-serif text-sm font-medium text-foreground mb-3 flex items-center gap-2">
+              <RiCheckDoubleLine className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+              Recent Activity
+              <span className="text-xs font-sans text-muted-foreground font-normal ml-auto">{past.length} items</span>
+            </h3>
+            <div className="space-y-2">
+              {past.map((a, i) => (
+                <div key={i} className="flex items-start gap-3 p-3 rounded-lg border border-border/50 bg-secondary/10 hover:bg-secondary/20 transition-colors">
+                  <div className="w-8 h-8 rounded-lg bg-secondary/30 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    {typeIcon(a.type)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-sm font-sans font-medium text-foreground/80">{a.title}</span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border flex-shrink-0 ${statusColor(a.status)}`}>
+                        {a.status.charAt(0).toUpperCase() + a.status.slice(1)}
+                      </span>
+                    </div>
+                    <p className="text-xs font-sans text-muted-foreground mb-1">{a.detail}</p>
+                    <span className="text-[10px] font-mono text-muted-foreground">{a.date}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )
+    }
+
     const deepData = deepDiveData[tab]
     const isLoading = deepDiveLoading[tab]
 

@@ -247,7 +247,21 @@ ${formatInstruction}`
           sentiment: item?.sentiment ?? 'neutral',
         })).filter((item: NewsItem) => item.title.length > 0)
 
-        setNewsItems(normalized)
+        // Sort latest-first
+        const sorted = normalized.sort((a: NewsItem, b: NewsItem) => {
+          const dateRank = (d: string): number => {
+            if (!d) return -Infinity
+            const dl = d.toLowerCase()
+            if (dl === 'today') return Date.now()
+            if (dl === 'yesterday') return Date.now() - 86400000
+            if (dl === 'recent') return Date.now() - 172800000
+            const parsed = new Date(d).getTime()
+            return isNaN(parsed) ? -Infinity : parsed
+          }
+          return dateRank(b.date) - dateRank(a.date)
+        })
+
+        setNewsItems(sorted)
       }
     } catch {
       setNewsItems([])

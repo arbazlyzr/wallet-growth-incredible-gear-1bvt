@@ -21,7 +21,7 @@ interface AccountPlansSectionProps {
   prospectClients?: any[]
 }
 
-type TabKey = 'overview' | 'kpis' | 'analytics'
+type TabKey = 'overview' | 'kpis' | 'analytics' | 'products' | 'wallet' | 'strategy'
 
 // ── Signal color mapping ──
 function signalBadge(signalType: string, signalText: string) {
@@ -219,6 +219,9 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
     { key: 'overview', label: 'Overview', icon: <RiBarChartBoxLine className="w-4 h-4" /> },
     { key: 'kpis', label: 'KPIs & Performance', icon: <RiLineChartLine className="w-4 h-4" /> },
     { key: 'analytics', label: 'Analytics', icon: <RiPieChartLine className="w-4 h-4" /> },
+    { key: 'products', label: 'Product Exposure', icon: <RiBriefcaseLine className="w-4 h-4" /> },
+    { key: 'wallet', label: 'Wallet Share', icon: <RiPercentLine className="w-4 h-4" /> },
+    { key: 'strategy', label: 'Strategy', icon: <RiStarLine className="w-4 h-4" /> },
   ]
 
   return (
@@ -615,6 +618,250 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
           </div>
         </div>
       )}
+
+      {/* ════════════════════════════════════════════ */}
+      {/* ── PRODUCT EXPOSURE TAB ── */}
+      {/* ════════════════════════════════════════════ */}
+      {activeTab === 'products' && (() => {
+        // Build product frequency map
+        const productCounts: Record<string, number> = {}
+        const productGap: Record<string, number> = {}
+        safeCompanies.forEach(c => {
+          const prods = Array.isArray(c?.existing_products_likely) ? c.existing_products_likely : []
+          prods.forEach(p => { productCounts[p] = (productCounts[p] ?? 0) + 1 })
+          const notHeld = Array.isArray(c?.products_not_held) ? c.products_not_held : []
+          notHeld.forEach(p => { productGap[p] = (productGap[p] ?? 0) + 1 })
+        })
+        const sortedProducts = Object.entries(productCounts).sort((a, b) => b[1] - a[1])
+        const sortedGaps = Object.entries(productGap).sort((a, b) => b[1] - a[1])
+        const maxProd = sortedProducts.length > 0 ? sortedProducts[0][1] : 1
+
+        return (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+              {/* Current Product Penetration */}
+              <Card className="bg-card border-border">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
+                    <RiBriefcaseLine className="w-4 h-4 text-accent" />
+                    Product Penetration
+                    <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{sortedProducts.length} products</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {sortedProducts.map(([product, count], i) => (
+                    <div key={i} className="flex items-center gap-3">
+                      <span className="text-xs font-sans text-foreground w-[180px] flex-shrink-0 truncate" title={product}>{product}</span>
+                      <div className="flex-1 h-5 bg-secondary/30 rounded-md overflow-hidden relative">
+                        <div className="h-full bg-accent/70 dark:bg-accent/50 rounded-md transition-all duration-500" style={{ width: `${(count / maxProd) * 100}%` }} />
+                        <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">{count} clients</span>
+                      </div>
+                    </div>
+                  ))}
+                  {sortedProducts.length === 0 && <p className="text-sm text-muted-foreground font-sans">No product data available.</p>}
+                </CardContent>
+              </Card>
+
+              {/* Cross-Sell Gap (Products Not Held) */}
+              <Card className="bg-card border-border">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
+                    <RiFlashlightFill className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+                    Cross-Sell Opportunities
+                    <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Products not held</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {sortedGaps.map(([product, count], i) => {
+                    const maxGap = sortedGaps.length > 0 ? sortedGaps[0][1] : 1
+                    return (
+                      <div key={i} className="flex items-center gap-3">
+                        <span className="text-xs font-sans text-foreground w-[180px] flex-shrink-0 truncate" title={product}>{product}</span>
+                        <div className="flex-1 h-5 bg-secondary/30 rounded-md overflow-hidden relative">
+                          <div className="h-full bg-emerald-500/60 dark:bg-emerald-500/40 rounded-md transition-all duration-500" style={{ width: `${(count / maxGap) * 100}%` }} />
+                          <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">{count} clients</span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                  {sortedGaps.length === 0 && <p className="text-sm text-muted-foreground font-sans">No gap data available.</p>}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* ════════════════════════════════════════════ */}
+      {/* ── WALLET SHARE TAB ── */}
+      {/* ════════════════════════════════════════════ */}
+      {activeTab === 'wallet' && (() => {
+        const walletData = [...safeCompanies]
+          .sort((a, b) => (b?.wallet_estimate_gbp_m ?? 0) - (a?.wallet_estimate_gbp_m ?? 0))
+          .slice(0, 10)
+        const maxW = walletData.length > 0 ? (walletData[0]?.wallet_estimate_gbp_m ?? 1) : 1
+
+        return (
+          <div className="space-y-6">
+            {/* Wallet Share Waterfall */}
+            <Card className="bg-card border-border">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
+                  <RiPercentLine className="w-4 h-4 text-accent" />
+                  Bank Share vs Wallet Size
+                  <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Top 10 clients</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2.5">
+                  {walletData.map((c, i) => {
+                    const wallet = c?.wallet_estimate_gbp_m ?? 0
+                    const bankShare = c?.bank_share_est_pct ?? 0
+                    const gap = c?.cross_sell_gap_gbp_m ?? 0
+                    return (
+                      <div key={c?.id ?? i} className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-sans text-foreground truncate max-w-[200px]">{c?.name ?? 'Unknown'}</span>
+                          <div className="flex items-center gap-3 text-xs font-mono">
+                            <span className="text-muted-foreground">{'\u00A3'}{wallet}M</span>
+                            <span className="text-accent font-medium">{bankShare}%</span>
+                            <span className="text-emerald-600 dark:text-emerald-400">+{'\u00A3'}{gap}M</span>
+                          </div>
+                        </div>
+                        <div className="w-full h-3 bg-secondary/30 rounded-full overflow-hidden flex">
+                          <div className="h-full bg-accent/80 rounded-l-full transition-all duration-500" style={{ width: `${bankShare}%` }} />
+                          <div className="h-full bg-emerald-400/40 dark:bg-emerald-500/30 transition-all duration-500" style={{ width: `${Math.min(100 - bankShare, (gap / wallet) * 100)}%` }} />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="mt-4 pt-3 border-t border-border flex items-center gap-4 text-xs font-sans text-muted-foreground">
+                  <span className="flex items-center gap-1.5"><span className="w-3 h-2 rounded-sm bg-accent/80 inline-block" />Current Bank Share</span>
+                  <span className="flex items-center gap-1.5"><span className="w-3 h-2 rounded-sm bg-emerald-400/40 dark:bg-emerald-500/30 inline-block" />Growth Opportunity</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Wallet Forecast */}
+            <Card className="bg-card border-border">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
+                  <RiLineChartLine className="w-4 h-4 text-accent" />
+                  Wallet Growth Forecast
+                  <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">12-month projection</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {(() => {
+                  const currentWallet = totalWallet
+                  const gapCapture = totalGap * 0.35 // assume 35% gap capture
+                  const months = ['Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Jan', 'Feb', 'Mar']
+                  const dataPoints = months.map((m, idx) => ({
+                    month: m,
+                    value: Math.round((currentWallet + (gapCapture * ((idx + 1) / 12))) * 10) / 10
+                  }))
+
+                  const chartW = 480
+                  const chartH = 180
+                  const pad = { top: 20, right: 20, bottom: 35, left: 50 }
+                  const iw = chartW - pad.left - pad.right
+                  const ih = chartH - pad.top - pad.bottom
+                  const vals = dataPoints.map(d => d.value)
+                  const minV = Math.min(...vals) - 5
+                  const maxV = Math.max(...vals) + 5
+                  const scaleX = (idx: number) => pad.left + (idx / (dataPoints.length - 1)) * iw
+                  const scaleY = (v: number) => pad.top + ih - ((v - minV) / (maxV - minV)) * ih
+                  const linePath = dataPoints.map((d, idx) => `${idx === 0 ? 'M' : 'L'} ${scaleX(idx)} ${scaleY(d.value)}`).join(' ')
+                  const areaPath = `${linePath} L ${scaleX(dataPoints.length - 1)} ${scaleY(minV)} L ${scaleX(0)} ${scaleY(minV)} Z`
+
+                  return (
+                    <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
+                      {[0, 0.25, 0.5, 0.75, 1].map((frac, i) => {
+                        const y = pad.top + ih * (1 - frac)
+                        const val = Math.round(minV + (maxV - minV) * frac)
+                        return (
+                          <g key={i}>
+                            <line x1={pad.left} y1={y} x2={chartW - pad.right} y2={y} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="3,3" />
+                            <text x={pad.left - 6} y={y + 3} textAnchor="end" className="fill-muted-foreground text-[8px] font-mono">{val}</text>
+                          </g>
+                        )
+                      })}
+                      <path d={areaPath} fill="var(--accent)" opacity="0.08" />
+                      <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                      {dataPoints.map((d, idx) => (
+                        <g key={idx}>
+                          <circle cx={scaleX(idx)} cy={scaleY(d.value)} r="4" fill="var(--accent)" stroke="var(--card)" strokeWidth="2" />
+                          {idx % 3 === 0 && <text x={scaleX(idx)} y={scaleY(d.value) - 10} textAnchor="middle" className="fill-foreground text-[8px] font-mono font-semibold">{d.value}M</text>}
+                          <text x={scaleX(idx)} y={chartH - 10} textAnchor="middle" className="fill-muted-foreground text-[8px] font-sans">{d.month}</text>
+                        </g>
+                      ))}
+                    </svg>
+                  )
+                })()}
+              </CardContent>
+            </Card>
+          </div>
+        )
+      })()}
+
+      {/* ════════════════════════════════════════════ */}
+      {/* ── STRATEGY TAB ── */}
+      {/* ════════════════════════════════════════════ */}
+      {activeTab === 'strategy' && (() => {
+        const strategies = [
+          { title: 'ESG-Linked Lending Expansion', priority: 'High', status: 'Active', detail: 'Target 8 companies for ESG-linked RCF refinancing. Focus on companies with sustainability frameworks and upcoming facility maturities.', targets: safeCompanies.filter(c => Array.isArray(c?.products_not_held) && c.products_not_held.includes('ESG-Linked Loan')).map(c => c?.name).slice(0, 5) },
+          { title: 'Supply Chain Finance Deepening', priority: 'High', status: 'Active', detail: 'Expand SCF programmes across Consumer and Retail sectors. Target companies with large supplier networks and existing trade finance relationships.', targets: safeCompanies.filter(c => Array.isArray(c?.products_not_held) && c.products_not_held.includes('Supply Chain Finance')).map(c => c?.name).slice(0, 5) },
+          { title: 'Defence & Aerospace Growth', priority: 'Medium', status: 'Planning', detail: 'Capitalise on increased NATO spending and AUKUS programme. Expand export credit and trade finance capabilities for defence clients.', targets: safeCompanies.filter(c => c?.sector === 'Industrials').map(c => c?.name).slice(0, 3) },
+          { title: 'Green Bond Market Leadership', priority: 'High', status: 'Active', detail: 'Position as lead arranger for green bond issuances across Utilities and Real Estate sectors. Target companies with upcoming capex programmes.', targets: safeCompanies.filter(c => c?.sector === 'Utilities' || c?.sector === 'Real Estate').map(c => c?.name).slice(0, 4) },
+          { title: 'FX Hedging Wallet Growth', priority: 'Medium', status: 'Active', detail: 'Deepen FX hedging relationships with companies having significant non-GBP revenue exposure. Focus on USD, EUR, and emerging market currencies.', targets: safeCompanies.filter(c => Array.isArray(c?.products_not_held) && c.products_not_held.includes('FX Hedging')).map(c => c?.name).slice(0, 3) },
+        ]
+
+        const priorityColor = (p: string) => {
+          if (p === 'High') return 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800'
+          if (p === 'Medium') return 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800'
+          return 'bg-secondary text-muted-foreground border-border'
+        }
+        const statusColor = (s: string) => {
+          if (s === 'Active') return 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800'
+          if (s === 'Planning') return 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800'
+          return 'bg-secondary text-muted-foreground border-border'
+        }
+
+        return (
+          <div className="space-y-4">
+            <Card className="bg-card border-border">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
+                  <RiStarLine className="w-4 h-4 text-accent" />
+                  Strategic Initiatives
+                  <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{strategies.length} initiatives</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {strategies.map((s, i) => (
+                  <div key={i} className="p-4 rounded-lg border border-border bg-secondary/10 hover:bg-secondary/20 transition-colors">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-sm font-sans font-medium text-foreground">{s.title}</span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border ${priorityColor(s.priority)}`}>{s.priority}</span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusColor(s.status)}`}>{s.status}</span>
+                    </div>
+                    <p className="text-xs font-sans text-muted-foreground mb-2">{s.detail}</p>
+                    {s.targets.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide mr-1">Targets:</span>
+                        {s.targets.map((t, j) => (
+                          <span key={j} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-sans bg-accent/10 text-accent border border-accent/20">{t}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        )
+      })()}
     </div>
   )
 }
