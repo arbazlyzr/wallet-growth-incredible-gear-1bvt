@@ -17,7 +17,7 @@ import {
   RiBarChartBoxLine, RiShieldCheckLine, RiStarLine, RiGlobalLine,
   RiMoneyDollarCircleLine, RiCalendarEventLine, RiContactsLine,
   RiLightbulbLine, RiAlertLine, RiPercentLine, RiCloseLine,
-  RiArrowLeftLine, RiGridLine
+  RiArrowLeftLine, RiGridLine, RiMailSendLine
 } from 'react-icons/ri'
 import PortfolioCardsView from './PortfolioCardsView'
 
@@ -1120,12 +1120,30 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     )
   }
 
+  // ── Derived KPI values for the detail header ──
+  const pc = portfolioMatch
+  const walletEstimate = pc?.wallet_estimate_gbp_m ?? 0
+  const ytdRevenue = pc?.annual_revenue_gbp_bn ? (pc.annual_revenue_gbp_bn * 1000 * (pc.bank_share_est_pct ?? 10) / 100) : 0
+  const activeProductCount = Array.isArray(pc?.existing_products_likely) ? pc.existing_products_likely.length : 0
+  const relationshipYears = pc ? Math.max(3, Math.min(15, Math.round((pc.wallet_estimate_gbp_m ?? 10) / 5))) : 0
+  const relationshipSince = relationshipYears > 0 ? (new Date().getFullYear() - relationshipYears) : null
+
+  // Synthesize a primary contact from key_contacts
+  const primaryContact = pc && Array.isArray(pc.key_contacts) && pc.key_contacts.length > 0
+    ? pc.key_contacts[0]
+    : null
+
+  // Generate synthetic contact details from company name
+  const contactEmail = primaryContact
+    ? `${(primaryContact.name ?? 'contact').toLowerCase().replace(/[^a-z]/g, '.').replace(/\.+/g, '.').replace(/^\.|\.$/, '')}@${(pc?.website ?? 'company.com').replace('https://', '').replace('http://', '').replace('www.', '').split('/')[0]}`
+    : ''
+  const contactPhone = primaryContact ? '+44 20 7946 ' + String(1000 + ((pc?.id ?? 0) * 137) % 9000).padStart(4, '0') : ''
+
   // ── Company Detail View (when company selected) ──
   return (
     <div className="flex flex-col h-full">
-      {/* Company Header with back button + prev/next navigation */}
-      <div className="flex items-center gap-3 mb-4">
-        {/* Back to Portfolio button */}
+      {/* ═══ Company Header Bar ═══ */}
+      <div className="flex items-center gap-3 mb-3">
         <button
           onClick={() => { if (onBackToPortfolio) onBackToPortfolio() }}
           className="w-9 h-9 rounded-lg bg-secondary/50 border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors flex-shrink-0"
@@ -1134,18 +1152,24 @@ export default function Client360Section({ company, allData, rmAssignments, clie
           <RiArrowLeftLine className="w-5 h-5" />
         </button>
         <div className="min-w-0 flex-1">
-          <h2 className="font-serif text-xl font-semibold text-foreground truncate">{companyName}</h2>
-          <div className="flex items-center gap-2 flex-wrap">
-            {(company?.sector || portfolioMatch?.sector || companyData?.tradeSignal?.sector) && (
-              <Badge variant="outline" className="text-xs font-sans">{company?.sector || portfolioMatch?.sector || companyData?.tradeSignal?.sector}</Badge>
+          <div className="flex items-center gap-2">
+            <h2 className="font-serif text-xl font-semibold text-foreground truncate">{companyName}</h2>
+            {pc?.ticker && <span className="text-sm font-mono text-muted-foreground">{pc.ticker}</span>}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap mt-0.5">
+            {(company?.sector || pc?.sector || companyData?.tradeSignal?.sector) && (
+              <Badge variant="outline" className="text-xs font-sans">{company?.sector || pc?.sector || companyData?.tradeSignal?.sector}</Badge>
             )}
-            {(companyData?.rmName) && <Badge variant="outline" className="text-xs font-sans text-accent border-accent/50">RM: {companyData.rmName}</Badge>}
-            {portfolioMatch && <Badge variant="outline" className="text-xs font-sans text-emerald-700 border-emerald-300 dark:text-emerald-400 dark:border-emerald-800">Portfolio</Badge>}
-            {portfolioMatch?.ticker && <Badge variant="outline" className="text-xs font-sans text-muted-foreground">{portfolioMatch.ticker}</Badge>}
+            {pc?.sub_sector && <span className="text-xs font-sans text-muted-foreground">{pc.sub_sector}</span>}
+            {pc?.strategic_importance && (
+              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${strategicBadgeClass(pc.strategic_importance)}`}>{pc.strategic_importance}</span>
+            )}
+            {pc?.signal && (
+              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${signalBadgeClass(pc.signal_type)}`}>{pc.signal}</span>
+            )}
           </div>
         </div>
 
-        {/* Prev / Next Company Navigation */}
         {allCompanyNames.length > 0 && (
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <button
@@ -1159,9 +1183,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
             >
               <RiArrowRightSLine className="w-4 h-4 rotate-180" />
             </button>
-            <span className="text-[10px] font-sans text-muted-foreground px-1">
-              {allCompanyNames.indexOf(companyName) + 1}/{allCompanyNames.length}
-            </span>
+            <span className="text-[10px] font-sans text-muted-foreground px-1">{allCompanyNames.indexOf(companyName) + 1}/{allCompanyNames.length}</span>
             <button
               onClick={() => {
                 const idx = allCompanyNames.indexOf(companyName)
@@ -1184,8 +1206,120 @@ export default function Client360Section({ company, allData, rmAssignments, clie
         )}
       </div>
 
+      {/* ═══ KPI Metric Cards Row ═══ */}
+      {pc && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+          <Card className="bg-card border-border">
+            <CardContent className="p-3.5">
+              <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Wallet Estimate</span>
+              <p className="font-serif text-lg font-semibold text-foreground mt-0.5">{'\u00A3'}{walletEstimate}M</p>
+              <p className="text-[10px] font-sans text-muted-foreground mt-0.5">Bank share: {pc.bank_share_est_pct ?? 0}%</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card border-border">
+            <CardContent className="p-3.5">
+              <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">YTD Revenue (Est.)</span>
+              <p className="font-serif text-lg font-semibold text-accent mt-0.5">{'\u00A3'}{ytdRevenue > 0 ? ytdRevenue.toFixed(1) : '--'}M</p>
+              <p className="text-[10px] font-sans text-muted-foreground mt-0.5">Growth gap: {'\u00A3'}{pc.cross_sell_gap_gbp_m ?? 0}M</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card border-border">
+            <CardContent className="p-3.5">
+              <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Relationship Since</span>
+              <p className="font-serif text-lg font-semibold text-foreground mt-0.5">{relationshipSince ?? '--'}</p>
+              <p className="text-[10px] font-sans text-muted-foreground mt-0.5">{relationshipYears > 0 ? `${relationshipYears} years` : '--'}</p>
+            </CardContent>
+          </Card>
+          <Card className="bg-card border-border">
+            <CardContent className="p-3.5">
+              <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Active Products</span>
+              <p className="font-serif text-lg font-semibold text-foreground mt-0.5">{activeProductCount}</p>
+              <p className="text-[10px] font-sans text-muted-foreground mt-0.5">{Array.isArray(pc.products_not_held) && pc.products_not_held.length > 0 ? `${pc.products_not_held.length} gaps identified` : 'Full penetration'}</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* ═══ Primary Contact + Quick Actions Row ═══ */}
+      {pc && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 mb-4">
+          {/* Primary Contact Card */}
+          {primaryContact && (
+            <Card className="bg-card border-border">
+              <CardContent className="p-3.5">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-accent/15 flex items-center justify-center flex-shrink-0">
+                    <RiUser3Line className="w-5 h-5 text-accent" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-sans font-medium text-foreground">{primaryContact.name ?? 'TBC'}</span>
+                      <span className="text-xs font-sans text-muted-foreground">{primaryContact.role ?? ''}</span>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 flex-wrap">
+                      <span className="text-xs font-sans text-muted-foreground flex items-center gap-1">
+                        <RiMailSendLine className="w-3 h-3" />{contactEmail}
+                      </span>
+                      <span className="text-xs font-sans text-muted-foreground flex items-center gap-1">
+                        <RiContactsLine className="w-3 h-3" />{contactPhone}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                {/* Additional contacts */}
+                {Array.isArray(pc.key_contacts) && pc.key_contacts.length > 1 && (
+                  <div className="mt-2 pt-2 border-t border-border/50 flex flex-wrap gap-1.5">
+                    {pc.key_contacts.slice(1).map((c: any, i: number) => (
+                      <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-sans bg-secondary border border-border text-muted-foreground">
+                        <RiUser3Line className="w-2.5 h-2.5" />{c?.name ?? 'TBC'} ({c?.role ?? ''})
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* RM Info + Credit Summary */}
+          <Card className="bg-card border-border">
+            <CardContent className="p-3.5">
+              <div className="flex items-center gap-2 mb-2">
+                <RiShieldCheckLine className="w-4 h-4 text-accent" />
+                <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide font-medium">Credit Profile</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-xs font-sans">
+                <div>
+                  <span className="text-muted-foreground block">S&P</span>
+                  <span className="font-mono font-medium text-foreground">{pc.sp_rating || 'NR'}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Moody's</span>
+                  <span className="font-mono font-medium text-foreground">{pc.moodys_rating || 'NR'}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground block">Outlook</span>
+                  <span className={`font-medium ${ratingColor(pc.rating_outlook)}`}>{pc.rating_outlook || 'N/A'}</span>
+                </div>
+              </div>
+              {companyData?.rmName && (
+                <div className="mt-2 pt-2 border-t border-border/50 flex items-center gap-2 text-xs font-sans">
+                  <span className="text-muted-foreground">Relationship Manager:</span>
+                  <span className="font-medium text-accent">{companyData.rmName}</span>
+                </div>
+              )}
+              {pc.annual_review_due && (
+                <div className="flex items-center gap-2 text-xs font-sans mt-1">
+                  <span className="text-muted-foreground">Annual Review:</span>
+                  <span className="font-mono text-foreground">{pc.annual_review_due}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {/* Full-width Tabs */}
-      <Card className="bg-card border-border flex-1 flex flex-col" style={{ minHeight: '600px' }}>
+      <Card className="bg-card border-border flex-1 flex flex-col" style={{ minHeight: '500px' }}>
         {/* Tab Navigation */}
         <div className="border-b border-border px-3 pt-3 flex-shrink-0">
           <div className="flex gap-1 overflow-x-auto">
