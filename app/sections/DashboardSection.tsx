@@ -12,11 +12,11 @@ import {
   RiAlertLine, RiBarChartBoxLine, RiBriefcaseLine, RiGroupLine,
   RiPulseLine, RiStarLine, RiArrowRightSLine, RiShieldCheckLine,
   RiLineChartLine, RiStackLine,
-  RiFlashlightLine, RiEyeLine, RiPercentLine,
-  RiFlashlightFill, RiLoader4Line, RiNewspaperLine,
+  RiPercentLine,
+  RiFlashlightFill, RiNewspaperLine,
   RiMailSendLine, RiFileTextLine, RiHeartPulseLine,
   RiCheckboxCircleLine, RiErrorWarningLine,
-  RiArrowUpLine, RiArrowDownLine
+  RiArrowDownLine
 } from 'react-icons/ri'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
@@ -313,15 +313,6 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
     { label: 'Diversification', score: diversificationScore, color: diversificationScore >= 70 ? '#10b981' : diversificationScore >= 50 ? '#3b82f6' : '#f59e0b' },
   ]
 
-  // Signal distribution for mini bar chart
-  const signalDist = [
-    { label: 'Active', count: activeCount, color: 'bg-blue-500 dark:bg-blue-400', textColor: 'text-blue-600 dark:text-blue-400' },
-    { label: 'Opportunity', count: opportunityCount, color: 'bg-emerald-500 dark:bg-emerald-400', textColor: 'text-emerald-600 dark:text-emerald-400' },
-    { label: 'Watch', count: watchCount, color: 'bg-amber-500 dark:bg-amber-400', textColor: 'text-amber-600 dark:text-amber-400' },
-    { label: 'Critical', count: criticalCount, color: 'bg-red-500 dark:bg-red-400', textColor: 'text-red-600 dark:text-red-400' },
-  ].filter(s => s.count > 0)
-  const maxSignal = Math.max(...signalDist.map(s => s.count), 1)
-
   return (
     <div className="space-y-5">
       {/* Gauge Chart */}
@@ -390,23 +381,6 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
         ))}
       </div>
 
-      {/* Signal Distribution */}
-      <div className="space-y-2">
-        <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Signal Distribution</span>
-        {signalDist.map((sig, i) => (
-          <div key={i} className="flex items-center gap-3">
-            <span className="text-xs font-sans text-muted-foreground w-[72px] flex-shrink-0">{sig.label}</span>
-            <div className="flex-1 h-4 bg-secondary/30 rounded overflow-hidden relative">
-              <div
-                className={`h-full rounded transition-all duration-500 ${sig.color}`}
-                style={{ width: `${(sig.count / maxSignal) * 100}%` }}
-              />
-              <span className="absolute inset-0 flex items-center pl-2 text-[10px] font-mono text-foreground/80">{sig.count}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
       {/* Risk Indicator Row */}
       <div className="grid grid-cols-2 gap-2">
         <div className="p-2.5 rounded-lg border border-border bg-secondary/20">
@@ -424,34 +398,6 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
             <span className="text-base font-serif font-semibold text-foreground">{highLeverageCount}</span>
             <span className="text-xs font-sans text-muted-foreground">&gt;3.0x</span>
           </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ── News Feed Item ──────────────────────────
-function NewsFeedItem({ headline, source, impact, onClick }: { headline: string; source: string; impact: string; onClick?: () => void }) {
-  const sourceColorMap: Record<string, string> = {
-    'Financial Times': 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800',
-    'Bloomberg': 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800',
-    'Reuters': 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800',
-    'Wall Street Journal': 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800',
-    'Internal KB': 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800',
-  }
-  const sourceClass = sourceColorMap[source] || 'bg-accent/10 text-accent border-accent/20'
-
-  return (
-    <div
-      className="flex items-start gap-3 p-3 rounded-lg border border-border bg-secondary/20 hover:bg-secondary/40 cursor-pointer transition-colors"
-      onClick={onClick}
-    >
-      <RiNewspaperLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-sans text-foreground leading-snug">{headline}</p>
-        <div className="flex items-center gap-2 mt-1.5">
-          <span className={`inline-flex items-center text-[10px] font-sans font-medium px-1.5 py-0.5 rounded border ${sourceClass}`}>{source}</span>
-          <span className="text-xs font-sans text-muted-foreground">{impact}</span>
         </div>
       </div>
     </div>
@@ -479,122 +425,6 @@ function KPICard({ title, value, subtitle, icon, accentColor }: {
         )}
       </CardContent>
     </Card>
-  )
-}
-
-// ── Concentration Heatmap ──────────────────────────
-function ConcentrationHeatmap({ companies, onCompanyClick }: { companies: PortfolioCompany[]; onCompanyClick: (c: any) => void }) {
-  const PRODUCT_COLS = ['Trade Finance', 'FX Hedging', 'Credit Facility', 'Cash Management', 'ESG-Linked', 'Supply Chain']
-
-  function getProductLevel(co: PortfolioCompany, product: string): 'held' | 'gap' | 'need' | 'none' {
-    const existing = Array.isArray(co?.existing_products_likely) ? co.existing_products_likely : []
-    const notHeld = Array.isArray(co?.products_not_held) ? co.products_not_held : []
-    const needs = Array.isArray(co?.banking_needs) ? co.banking_needs : []
-    const pLower = product.toLowerCase()
-    if (existing.some(p => p.toLowerCase().includes(pLower) || pLower.split(' ').every(w => p.toLowerCase().includes(w)))) return 'held'
-    if (notHeld.some(p => p.toLowerCase().includes(pLower) || pLower.split(' ').every(w => p.toLowerCase().includes(w)))) return 'gap'
-    if (needs.some(n => n.toLowerCase().includes(pLower) || pLower.split(' ').every(w => n.toLowerCase().includes(w)))) return 'need'
-    return 'none'
-  }
-
-  function getCellStyle(co: PortfolioCompany, product: string): { bg: string; text: string; label: string } {
-    const level = getProductLevel(co, product)
-    const st = (co?.signal_type ?? '').toLowerCase()
-    const outlook = (co?.rating_outlook ?? '').toLowerCase()
-
-    if (level === 'held') {
-      if (st === 'critical' || outlook === 'negative') return { bg: 'bg-red-500 dark:bg-red-600', text: 'text-white', label: 'Crit' }
-      if (st === 'watch') return { bg: 'bg-amber-400 dark:bg-amber-500', text: 'text-amber-950 dark:text-amber-950', label: 'High' }
-      return { bg: 'bg-emerald-400 dark:bg-emerald-500', text: 'text-emerald-950 dark:text-emerald-950', label: 'Low' }
-    }
-    if (level === 'gap') {
-      return { bg: 'bg-yellow-300 dark:bg-yellow-500', text: 'text-yellow-900 dark:text-yellow-950', label: 'Gap' }
-    }
-    if (level === 'need') {
-      return { bg: 'bg-sky-200 dark:bg-sky-700', text: 'text-sky-800 dark:text-sky-100', label: 'Need' }
-    }
-    return { bg: 'bg-secondary/40', text: 'text-muted-foreground/40', label: '--' }
-  }
-
-  const sortedCompanies = useMemo(() => {
-    const signalOrder: Record<string, number> = { critical: 0, watch: 1, opportunity: 2, active: 3 }
-    return [...companies]
-      .sort((a, b) => {
-        const aOrder = signalOrder[(a?.signal_type ?? '').toLowerCase()] ?? 4
-        const bOrder = signalOrder[(b?.signal_type ?? '').toLowerCase()] ?? 4
-        if (aOrder !== bOrder) return aOrder - bOrder
-        return (b?.wallet_estimate_gbp_m ?? 0) - (a?.wallet_estimate_gbp_m ?? 0)
-      })
-      .slice(0, 12)
-  }, [companies])
-
-  function shortName(name: string): string {
-    const words = name.split(/\s+/)
-    if (words.length <= 2) return name
-    const filtered = words.filter(w => !['plc', 'ltd', 'limited', 'group', 'holdings', 'public'].includes(w.toLowerCase()))
-    return filtered.slice(0, 2).join(' ')
-  }
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-[10px] font-sans border-collapse">
-        <thead>
-          <tr>
-            <th className="text-left py-2 px-2 text-muted-foreground uppercase tracking-wider font-medium border-b border-border sticky left-0 bg-card z-10 min-w-[100px]">Company</th>
-            {PRODUCT_COLS.map(col => (
-              <th key={col} className="text-center py-2 px-1.5 text-muted-foreground uppercase tracking-wider font-medium border-b border-border whitespace-nowrap">{col.replace('Finance', 'Fin').replace('Management', 'Mgmt').replace('Facility', 'Fac').replace('Linked', 'Link').replace('Supply Chain', 'SCF')}</th>
-            ))}
-            <th className="text-center py-2 px-1.5 text-muted-foreground uppercase tracking-wider font-medium border-b border-border">Signal</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sortedCompanies.map((co, i) => {
-            const signalStyle = getSignalTypeStyle(co?.signal_type ?? '')
-            return (
-              <tr
-                key={co?.id ?? i}
-                className="hover:bg-secondary/30 transition-colors cursor-pointer"
-                onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}
-              >
-                <td className="py-1.5 px-2 font-medium text-foreground border-b border-border/50 sticky left-0 bg-card z-10 truncate max-w-[120px]" title={co?.name ?? ''}>
-                  {shortName(co?.name ?? 'Unknown')}
-                </td>
-                {PRODUCT_COLS.map(col => {
-                  const style = getCellStyle(co, col)
-                  return (
-                    <td key={col} className="py-1.5 px-1 border-b border-border/50 text-center">
-                      <span className={`inline-flex items-center justify-center w-full py-1 rounded text-[9px] font-mono font-semibold ${style.bg} ${style.text}`}>
-                        {style.label}
-                      </span>
-                    </td>
-                  )
-                })}
-                <td className="py-1.5 px-1 border-b border-border/50 text-center">
-                  <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium ${signalStyle}`}>
-                    {(co?.signal_type ?? '--').charAt(0).toUpperCase() + (co?.signal_type ?? '--').slice(1)}
-                  </span>
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-
-      <div className="flex items-center gap-3 mt-3 flex-wrap">
-        {[
-          { label: 'Held (At Risk)', bg: 'bg-red-500' },
-          { label: 'Held (Watch)', bg: 'bg-amber-400' },
-          { label: 'Held (Stable)', bg: 'bg-emerald-400' },
-          { label: 'Gap (Opportunity)', bg: 'bg-yellow-300' },
-          { label: 'Need', bg: 'bg-sky-200' },
-        ].map(item => (
-          <div key={item.label} className="flex items-center gap-1">
-            <span className={`w-3 h-2.5 rounded-sm ${item.bg}`} />
-            <span className="text-[10px] font-sans text-muted-foreground">{item.label}</span>
-          </div>
-        ))}
-      </div>
-    </div>
   )
 }
 
@@ -1034,21 +864,7 @@ export default function DashboardSection({
         </Card>
       </div>
 
-      {/* ═══ 5. PRODUCT CONCENTRATION HEATMAP ═══ */}
-      <Card className="bg-card border-border">
-        <CardHeader className="pb-2">
-          <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-            <RiBarChartBoxLine className="w-4 h-4 text-accent" />
-            Product Concentration
-            <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Product exposure by client -- Green = held, Yellow = gap (opportunity)</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-5 pb-5">
-          <ConcentrationHeatmap companies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []} onCompanyClick={onCompanyClick} />
-        </CardContent>
-      </Card>
-
-      {/* ═══ 6. AI RISK ALERTS (condensed, below the fold) ═══ */}
+      {/* ═══ 5. AI RISK ALERTS (condensed, below the fold) ═══ */}
       {safeRiskCompanies.length > 0 && (
         <Card className="bg-card border-border border-l-4 border-l-red-500 dark:border-l-red-700">
           <CardHeader className="pb-2">
