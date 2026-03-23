@@ -102,6 +102,54 @@ function getSectorHexColor(sector: string): string {
   return colors[sector] || '#6366f1'
 }
 
+// ── Generate varied, contextual first-person insight phrasing ──
+function generateAgenticInsight(opp: {
+  company: string; sector: string; rationale: string; gap: number;
+  bankShare: number; wallet: number; signalType: string; confidence?: number
+}): string {
+  const st = (opp.signalType ?? '').toLowerCase()
+  const hasLargeGap = opp.gap > 5
+  const hasLowShare = opp.bankShare < 25
+  const hasHighConfidence = (opp.confidence ?? 0) >= 70
+  const rationale = opp.rationale || 'this opportunity'
+
+  // Build varied phrases based on context
+  if (st === 'opportunity' && hasLargeGap) {
+    return `I see a strong expansion signal here -- ${rationale}. With a \u00A3${opp.gap}M gap, this is one of the highest-potential growth plays in your book.`
+  }
+  if (st === 'critical' || st === 'watch') {
+    return `Despite the elevated risk profile, there is a clear opportunity to deepen exposure through ${rationale}. Proactive engagement now could strengthen the relationship ahead of any downgrade.`
+  }
+  if (hasLowShare && hasLargeGap) {
+    return `At just ${opp.bankShare}% share of a \u00A3${opp.wallet}M wallet, we are significantly underweight here. ${rationale} -- this could be a meaningful share-of-wallet win.`
+  }
+  if (hasHighConfidence) {
+    return `High-conviction opportunity: ${rationale}. The data points are aligned across market signals, client needs, and product fit -- I would prioritise this for early outreach.`
+  }
+  if (opp.sector === 'Energy' || opp.sector === 'Utilities') {
+    return `The ${opp.sector.toLowerCase()} transition creates a natural opening -- ${rationale}. ESG-linked structures and green financing are increasingly in demand across this segment.`
+  }
+  if (opp.sector === 'Technology' || opp.sector === 'Healthcare') {
+    return `Growth-stage dynamics in ${opp.sector.toLowerCase()} favour expanded credit facilities. ${rationale} -- timing is strong given current capital allocation patterns.`
+  }
+  if (hasLargeGap) {
+    return `There is clear wallet headroom here -- \u00A3${opp.gap}M in untapped potential. ${rationale}, and early positioning would give us a first-mover advantage.`
+  }
+  if (hasLowShare) {
+    return `Our share sits at ${opp.bankShare}% -- well below where it should be for a client of this calibre. ${rationale} provides a natural entry point to build the relationship.`
+  }
+  // Default varied phrasings based on index-derived hash
+  const hash = (opp.company.length + opp.sector.length) % 5
+  const defaults = [
+    `Based on recent market activity, ${rationale}. The timing aligns well with their upcoming capital requirements.`,
+    `Portfolio analysis highlights a gap -- ${rationale}. Acting on this within the quarter would align with their planning cycle.`,
+    `Cross-referencing sector trends with client needs, ${rationale}. This represents a differentiated pitch versus competitor banks.`,
+    `Looking at their product mix and upcoming events, ${rationale}. A structured approach here could unlock incremental wallet share.`,
+    `Market signals suggest readiness -- ${rationale}. I would flag this for your next client conversation as a priority topic.`,
+  ]
+  return defaults[hash]
+}
+
 // ── InfoTooltip ──
 function InfoTooltip({ text }: { text: string }) {
   const [show, setShow] = React.useState(false)
@@ -1029,10 +1077,10 @@ export default function DashboardSection({
 
                       {/* Recommendation */}
                       <div className="col-span-5">
-                        <span className="text-xs font-sans text-foreground block line-clamp-2" title={opp.title}>{opp.title}</span>
+                        <span className="text-xs font-sans text-foreground block">{opp.title}</span>
                         <span className="text-[10px] font-mono text-accent">{opp.revenueEstimate}</span>
                         {opp.rationale && (
-                          <p className="text-[10px] font-sans text-muted-foreground mt-0.5 line-clamp-2">Consider {opp.rationale} -- this could strengthen your position and unlock new revenue</p>
+                          <p className="text-[10px] font-sans text-muted-foreground mt-0.5 leading-relaxed">{generateAgenticInsight(opp)}</p>
                         )}
                       </div>
 

@@ -779,6 +779,110 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
         </span>
       </div>
 
+      {/* ── Watch List ── */}
+      <Card className="bg-card border-border">
+        <CardHeader className="pb-2">
+          <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+            <RiFlagLine className="w-4 h-4 text-red-500 dark:text-red-400" />
+            Watch List
+            <InfoTooltip text="Companies with critical signals, watch signals, or negative rating outlook" />
+            {watchListCompanies.length > 0 && (
+              <Badge variant="outline" className="text-xs font-sans ml-1">{watchListCompanies.length}</Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-6 pb-6">
+          {watchListCompanies.length === 0 ? (
+            <div className="text-center py-8">
+              <RiShieldCheckLine className="w-10 h-10 text-emerald-500 dark:text-emerald-400 mx-auto mb-2" />
+              <p className="text-sm font-sans text-muted-foreground">No companies currently on watch list.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {watchListCompanies.map((c, i) => {
+                const st = (c?.signal_type ?? '').toLowerCase()
+                const isCritical = st === 'critical'
+                const borderAccent = isCritical ? 'border-l-red-500 dark:border-l-red-700' : st === 'watch' ? 'border-l-amber-400 dark:border-l-amber-600' : 'border-l-orange-400 dark:border-l-orange-600'
+                const risks = Array.isArray(c?.risks) ? c.risks : []
+                const topRisk = risks[0] ?? null
+                const signalBg = isCritical ? 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800' : st === 'watch' ? 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' : 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800'
+                const signalLabel = isCritical ? 'Critical' : st === 'watch' ? 'Watch' : (c?.signal_type ?? 'Flag')
+
+                return (
+                  <div key={c?.id ?? c?.name} className={`rounded-lg border border-border bg-card border-l-[3px] ${borderAccent} p-3 transform hover:scale-[1.01] hover:-translate-y-0.5 transition-all duration-200`} style={{ animationDelay: `${i * 100}ms` }}>
+                    {/* Company name + signal badge */}
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className="min-w-0">
+                        <h4 className="font-serif text-sm font-medium text-foreground truncate">{c?.name ?? 'Unknown'}</h4>
+                        <span className="text-[10px] font-sans text-muted-foreground">{c?.sector ?? ''}</span>
+                      </div>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border flex-shrink-0 ${signalBg}`}>
+                        {signalLabel}
+                      </span>
+                    </div>
+
+                    {/* Compact metrics row */}
+                    <div className="flex items-center gap-3 mb-2 text-xs font-sans">
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">Rating:</span>
+                        <span className="font-medium text-foreground">{c?.sp_rating ?? 'NR'}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">Lev:</span>
+                        <span className={`font-mono font-medium ${(c?.leverage_ratio ?? 0) > 3 ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>
+                          {c?.leverage_ratio != null ? `${c.leverage_ratio.toFixed(1)}x` : 'N/A'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">Outlook:</span>
+                        <span className={`font-medium ${(c?.rating_outlook ?? '').toLowerCase() === 'negative' ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>
+                          {c?.rating_outlook ?? 'N/A'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Top risk */}
+                    {topRisk && (
+                      <div className="flex items-start gap-1.5 mb-3">
+                        <RiAlertLine className="w-3 h-3 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
+                        <span className="text-[11px] font-sans text-muted-foreground line-clamp-2">{topRisk}</span>
+                      </div>
+                    )}
+
+                    {/* Action buttons */}
+                    <div className="flex items-center gap-1.5 pt-2 border-t border-border/50">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="font-sans text-xs text-accent h-7 px-2"
+                        onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}
+                      >
+                        <RiSearchEyeLine className="w-3 h-3 mr-1" />Investigate
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="font-sans text-xs text-red-600 dark:text-red-400 h-7 px-2"
+                        onClick={() => runAction(c, 'deep_risk')}
+                        disabled={modalState.loading}
+                      >
+                        <RiShieldCheckLine className="w-3 h-3 mr-1" />Risk AI
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {/* Agentic source */}
+          <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-border">
+            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+            <span className="text-[10px] font-sans text-accent font-medium">Continuous Monitoring</span>
+            <span className="text-[10px] font-sans text-muted-foreground">Portfolio risk signal tracking</span>
+          </div>
+        </CardContent>
+      </Card>
+
       {/* ── Row 1: Risk Score Gauge (left) + Rating Distribution (right) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Risk Score Overview */}
@@ -1225,110 +1329,6 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
           </CardContent>
         </Card>
       </div>
-
-      {/* ── Row 4: Watch List ── */}
-      <Card className="bg-card border-border">
-        <CardHeader className="pb-2">
-          <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-            <RiFlagLine className="w-4 h-4 text-red-500 dark:text-red-400" />
-            Watch List
-            <InfoTooltip text="Companies with critical signals, watch signals, or negative rating outlook" />
-            {watchListCompanies.length > 0 && (
-              <Badge variant="outline" className="text-xs font-sans ml-1">{watchListCompanies.length}</Badge>
-            )}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-6 pb-6">
-          {watchListCompanies.length === 0 ? (
-            <div className="text-center py-8">
-              <RiShieldCheckLine className="w-10 h-10 text-emerald-500 dark:text-emerald-400 mx-auto mb-2" />
-              <p className="text-sm font-sans text-muted-foreground">No companies currently on watch list.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {watchListCompanies.map((c, i) => {
-                const st = (c?.signal_type ?? '').toLowerCase()
-                const isCritical = st === 'critical'
-                const borderAccent = isCritical ? 'border-l-red-500 dark:border-l-red-700' : st === 'watch' ? 'border-l-amber-400 dark:border-l-amber-600' : 'border-l-orange-400 dark:border-l-orange-600'
-                const risks = Array.isArray(c?.risks) ? c.risks : []
-                const topRisk = risks[0] ?? null
-                const signalBg = isCritical ? 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800' : st === 'watch' ? 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' : 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800'
-                const signalLabel = isCritical ? 'Critical' : st === 'watch' ? 'Watch' : (c?.signal_type ?? 'Flag')
-
-                return (
-                  <div key={c?.id ?? c?.name} className={`rounded-lg border border-border bg-card border-l-[3px] ${borderAccent} p-3 transform hover:scale-[1.01] hover:-translate-y-0.5 transition-all duration-200`} style={{ animationDelay: `${i * 100}ms` }}>
-                    {/* Company name + signal badge */}
-                    <div className="flex items-start justify-between gap-2 mb-2">
-                      <div className="min-w-0">
-                        <h4 className="font-serif text-sm font-medium text-foreground truncate">{c?.name ?? 'Unknown'}</h4>
-                        <span className="text-[10px] font-sans text-muted-foreground">{c?.sector ?? ''}</span>
-                      </div>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border flex-shrink-0 ${signalBg}`}>
-                        {signalLabel}
-                      </span>
-                    </div>
-
-                    {/* Compact metrics row */}
-                    <div className="flex items-center gap-3 mb-2 text-xs font-sans">
-                      <div className="flex items-center gap-1">
-                        <span className="text-muted-foreground">Rating:</span>
-                        <span className="font-medium text-foreground">{c?.sp_rating ?? 'NR'}</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <span className="text-muted-foreground">Lev:</span>
-                        <span className={`font-mono font-medium ${(c?.leverage_ratio ?? 0) > 3 ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>
-                          {c?.leverage_ratio != null ? `${c.leverage_ratio.toFixed(1)}x` : 'N/A'}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <span className="text-muted-foreground">Outlook:</span>
-                        <span className={`font-medium ${(c?.rating_outlook ?? '').toLowerCase() === 'negative' ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>
-                          {c?.rating_outlook ?? 'N/A'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Top risk */}
-                    {topRisk && (
-                      <div className="flex items-start gap-1.5 mb-3">
-                        <RiAlertLine className="w-3 h-3 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
-                        <span className="text-[11px] font-sans text-muted-foreground line-clamp-2">{topRisk}</span>
-                      </div>
-                    )}
-
-                    {/* Action buttons */}
-                    <div className="flex items-center gap-1.5 pt-2 border-t border-border/50">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="font-sans text-xs text-accent h-7 px-2"
-                        onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}
-                      >
-                        <RiSearchEyeLine className="w-3 h-3 mr-1" />Investigate
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="font-sans text-xs text-red-600 dark:text-red-400 h-7 px-2"
-                        onClick={() => runAction(c, 'deep_risk')}
-                        disabled={modalState.loading}
-                      >
-                        <RiShieldCheckLine className="w-3 h-3 mr-1" />Risk AI
-                      </Button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-          {/* Agentic source */}
-          <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-border">
-            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-            <span className="text-[10px] font-sans text-accent font-medium">Continuous Monitoring</span>
-            <span className="text-[10px] font-sans text-muted-foreground">Portfolio risk signal tracking</span>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* Agent Result Modal */}
       <AgentResultModal state={modalState} onClose={closeModal} />

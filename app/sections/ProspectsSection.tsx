@@ -11,7 +11,7 @@ import { callAIAgent } from '@/lib/aiAgent'
 import parseLLMJson from '@/lib/jsonParser'
 import AgentResultModal, { type AgentModalState, INITIAL_MODAL_STATE } from './AgentResultModal'
 import {
-  RiSearchLine, RiLoader4Line, RiArrowDownSLine, RiArrowUpSLine,
+  RiSearchLine, RiLoader4Line,
   RiUserSearchLine, RiBuilding2Line, RiTeamLine, RiRefreshLine,
   RiLineChartLine, RiShieldCheckLine, RiBarChartBoxLine, RiFileTextLine,
   RiContactsLine, RiCalendarLine, RiMailLine, RiSparklingLine,
@@ -572,10 +572,18 @@ Return ONLY companies from the list above.`,
                       <RiMailLine className="w-3 h-3" />Outreach
                     </button>
                     <button
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors ml-auto"
-                      onClick={() => setExpanded(prev => ({ ...prev, [i]: !prev[i] }))}
+                      onClick={() => runAgentAction(c, 'identify_contacts')}
+                      disabled={modalState.loading}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-violet-50 text-violet-600 hover:bg-violet-100 dark:bg-violet-900/20 dark:text-violet-400 dark:hover:bg-violet-900/30 transition-colors border border-violet-200 dark:border-violet-800 disabled:opacity-50"
                     >
-                      {isExpanded ? <><RiArrowUpSLine className="w-3 h-3" />Less</> : <><RiArrowDownSLine className="w-3 h-3" />More</>}
+                      <RiContactsLine className="w-3 h-3" />Identify Contacts
+                    </button>
+                    <button
+                      onClick={() => runAgentAction(c, 'schedule_meeting')}
+                      disabled={modalState.loading}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-900/30 transition-colors border border-emerald-200 dark:border-emerald-800 disabled:opacity-50"
+                    >
+                      <RiCalendarLine className="w-3 h-3" />Schedule Meeting
                     </button>
                   </div>
 
@@ -678,24 +686,6 @@ Return ONLY companies from the list above.`,
                           <span className="text-[9px] font-sans text-muted-foreground uppercase tracking-wide block">Market Cap</span>
                           <p className="text-xs font-mono text-foreground mt-0.5">{c?.market_cap_gbp_bn ?? '--'}B</p>
                         </div>
-                      </div>
-
-                      {/* Extra action buttons */}
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          onClick={() => runAgentAction(c, 'identify_contacts')}
-                          disabled={modalState.loading}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-violet-50 text-violet-600 hover:bg-violet-100 dark:bg-violet-900/20 dark:text-violet-400 dark:hover:bg-violet-900/30 transition-colors border border-violet-200 dark:border-violet-800 disabled:opacity-50"
-                        >
-                          <RiContactsLine className="w-3 h-3" />Identify Contacts
-                        </button>
-                        <button
-                          onClick={() => runAgentAction(c, 'schedule_meeting')}
-                          disabled={modalState.loading}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-900/30 transition-colors border border-emerald-200 dark:border-emerald-800 disabled:opacity-50"
-                        >
-                          <RiCalendarLine className="w-3 h-3" />Schedule Meeting
-                        </button>
                       </div>
 
                       {/* AI ownership details */}
