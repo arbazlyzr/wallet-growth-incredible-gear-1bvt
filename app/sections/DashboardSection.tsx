@@ -779,29 +779,52 @@ export default function DashboardSection({
 
   return (
     <div className="space-y-6">
-      {/* ═══ 1. NEWS FEED (Top Priority) ═══ */}
+      {/* ═══ 1. LIVE PORTFOLIO INTELLIGENCE ═══ */}
       {newsItems.length > 0 && (
-        <Card className="bg-card border-border">
+        <Card className="bg-card border-border overflow-hidden">
           <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiNewspaperLine className="w-4 h-4 text-accent" />
-              Latest Portfolio Intelligence
+            <CardTitle className="font-sans text-sm font-medium flex items-center gap-2">
+              <RiPulseLine className="w-4 h-4 text-accent" />
+              Live Portfolio Intelligence
+              <span className="ml-2 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-[10px] font-sans text-emerald-600 dark:text-emerald-400 font-normal">Live</span>
+              </span>
               <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{newsItems.length} updates</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="px-5 pb-5">
-            <div className="space-y-2">
-              {newsItems.map((item, i) => (
-                <NewsFeedItem
-                  key={i}
-                  headline={item.headline}
-                  source={item.source}
-                  impact={item.impact}
-                  onClick={() => {
-                    if (item.company) onCompanyClick({ company_name: item.company, sector: item.sector })
-                  }}
-                />
-              ))}
+            <div className="relative overflow-hidden group">
+              <div className="flex gap-3 animate-scroll group-hover:[animation-play-state:paused]">
+                {[...newsItems, ...newsItems].map((item, i) => {
+                  const sourceColorMap: Record<string, string> = {
+                    'Financial Times': 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:border-rose-800',
+                    'Bloomberg': 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-400 dark:border-violet-800',
+                    'Reuters': 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800',
+                    'Wall Street Journal': 'bg-stone-100 text-stone-700 border-stone-200 dark:bg-stone-900/30 dark:text-stone-400 dark:border-stone-800',
+                    'Internal KB': 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800',
+                  }
+                  const sourceClass = sourceColorMap[item.source] || 'bg-accent/10 text-accent border-accent/20'
+                  return (
+                    <div
+                      key={`news-${i}`}
+                      className="min-w-[280px] max-w-[320px] flex-shrink-0 bg-secondary/20 border border-border rounded-xl p-4 hover:bg-secondary/40 hover:shadow-md cursor-pointer transition-all"
+                      onClick={() => {
+                        if (item.company) onCompanyClick({ company_name: item.company, sector: item.sector })
+                      }}
+                    >
+                      <div className="flex items-start gap-2 mb-2">
+                        <RiNewspaperLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
+                        <p className="text-sm font-sans text-foreground leading-snug line-clamp-2">{item.headline}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`inline-flex items-center text-[10px] font-sans font-medium px-1.5 py-0.5 rounded border ${sourceClass}`}>{item.source}</span>
+                        <span className="text-[10px] font-sans text-muted-foreground truncate">{item.impact}</span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           </CardContent>
         </Card>

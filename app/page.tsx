@@ -14,7 +14,7 @@ import {
   RiRefreshLine, RiLoader4Line, RiMenuLine, RiCloseLine, RiPulseLine,
   RiRobotLine, RiSendPlaneLine, RiChatSmile2Line, RiArrowRightSLine,
   RiGlobalLine, RiArrowLeftSLine, RiArrowRightLine,
-  RiSunLine, RiMoonLine, RiNewspaperLine
+  RiSunLine, RiMoonLine, RiNewspaperLine, RiKanbanView2
 } from 'react-icons/ri'
 
 import DashboardSection from './sections/DashboardSection'
@@ -23,6 +23,7 @@ import ProspectsSection from './sections/ProspectsSection'
 import RiskMonitorSection from './sections/RiskMonitorSection'
 import AccountPlansSection from './sections/AccountPlansSection'
 import NewsSection from './sections/NewsSection'
+import PipelineSection from './sections/PipelineSection'
 
 const MANAGER_AGENT_ID = '69b869aea4bc5b5556d8e19b'
 const PORTFOLIO_AGENT_ID = '69b8695e07a69b5a224179e0'
@@ -37,14 +38,15 @@ export const RM_NAME = 'Sarah Chen'
 export const RM_TITLE = 'Director, Energy & Natural Resources'
 export const RM_SECTORS = ['Energy', 'Mining', 'Utilities', 'Industrials']
 
-type NavPage = 'dashboard' | 'client360' | 'prospects' | 'risk' | 'plans' | 'news'
+type NavPage = 'dashboard' | 'client360' | 'prospects' | 'risk' | 'plans' | 'pipeline' | 'news'
 
 const NAV_ITEMS: { key: NavPage; label: string; icon: React.ReactNode }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: <RiDashboardLine className="w-5 h-5" /> },
   { key: 'client360', label: 'Client 360', icon: <RiUser3Line className="w-5 h-5" /> },
   { key: 'prospects', label: 'Prospects', icon: <RiSearchEyeLine className="w-5 h-5" /> },
-  { key: 'risk', label: 'Risk Monitor', icon: <RiShieldCheckLine className="w-5 h-5" /> },
+  { key: 'risk', label: 'Risk Profile', icon: <RiShieldCheckLine className="w-5 h-5" /> },
   { key: 'plans', label: 'Account Plans', icon: <RiFileTextLine className="w-5 h-5" /> },
+  { key: 'pipeline', label: 'Pipeline', icon: <RiKanbanView2 className="w-5 h-5" /> },
   { key: 'news', label: 'News', icon: <RiNewspaperLine className="w-5 h-5" /> },
 ]
 
@@ -602,31 +604,31 @@ Generate dashboard insights with:
         {/* ═══ Mobile sidebar overlay ═══ */}
         {sidebarMobileOpen && <div className="fixed inset-0 bg-black/50 z-30 lg:hidden" onClick={() => setSidebarMobileOpen(false)} />}
 
-        {/* ═══ LEFT SIDEBAR ═══ */}
+        {/* ═══ LEFT SIDEBAR (Charcoal Dark) ═══ */}
         <aside
           className={`
             fixed lg:relative inset-y-0 left-0 z-40
-            bg-card border-r border-border flex flex-col flex-shrink-0
+            bg-[hsl(var(--sidebar-background))] text-[hsl(var(--sidebar-foreground))] border-r border-[hsl(var(--sidebar-border))] flex flex-col flex-shrink-0
             transition-all duration-300 ease-in-out
             ${sidebarMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
             ${sidebarCollapsed ? 'w-16' : 'w-60'}
           `}
         >
           {/* Brand */}
-          <div className={`border-b border-border flex items-center ${sidebarCollapsed ? 'px-3 py-4 justify-center' : 'p-5 justify-between'}`}>
+          <div className={`border-b border-[hsl(var(--sidebar-border))] flex items-center ${sidebarCollapsed ? 'px-3 py-4 justify-center' : 'p-5 justify-between'}`}>
             {!sidebarCollapsed && (
               <div>
-                <h1 className="font-serif text-base font-medium text-foreground tracking-wide">RM Co-Pilot</h1>
-                <p className="text-[10px] font-sans text-accent tracking-widest uppercase mt-0.5">{RM_NAME}</p>
+                <h1 className="font-sans text-base font-semibold text-white tracking-tight">RM Co-Pilot</h1>
+                <p className="text-[10px] font-sans text-[hsl(var(--sidebar-primary))] tracking-widest uppercase mt-0.5">{RM_NAME}</p>
               </div>
             )}
             {sidebarCollapsed && (
-              <span className="font-serif text-lg font-bold text-accent">R</span>
+              <span className="font-sans text-lg font-bold text-[hsl(var(--sidebar-primary))]">R</span>
             )}
             {/* Collapse toggle (desktop only) */}
             <button
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="hidden lg:flex items-center justify-center w-6 h-6 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/50 transition-colors"
+              className="hidden lg:flex items-center justify-center w-6 h-6 rounded-md text-[hsl(var(--sidebar-foreground))]/60 hover:text-white hover:bg-[hsl(var(--sidebar-accent))] transition-colors"
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {sidebarCollapsed ? <RiArrowRightSLine className="w-4 h-4" /> : <RiArrowLeftSLine className="w-4 h-4" />}
@@ -634,7 +636,7 @@ Generate dashboard insights with:
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
+          <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
             <TooltipProvider delayDuration={200}>
               {NAV_ITEMS.map(item => (
                 <Tooltip key={item.key}>
@@ -643,7 +645,10 @@ Generate dashboard insights with:
                       onClick={() => handleNavClick(item.key)}
                       className={`w-full flex items-center gap-3 rounded-lg text-xs font-sans transition-colors
                         ${sidebarCollapsed ? 'justify-center px-2 py-2.5' : 'px-3 py-2.5'}
-                        ${activePage === item.key ? 'bg-accent/15 text-accent' : 'text-muted-foreground hover:text-foreground hover:bg-secondary/50'}`}
+                        ${activePage === item.key
+                          ? 'bg-[hsl(var(--sidebar-primary))]/15 text-[hsl(var(--sidebar-primary))]'
+                          : 'text-[hsl(var(--sidebar-foreground))]/70 hover:text-white hover:bg-[hsl(var(--sidebar-accent))]'
+                        }`}
                     >
                       {item.icon}
                       {!sidebarCollapsed && <span>{item.label}</span>}
@@ -657,43 +662,10 @@ Generate dashboard insights with:
             </TooltipProvider>
           </nav>
 
-          <Separator />
-
-          {/* Agent Status */}
-          {!sidebarCollapsed && (
-            <div className="p-4">
-              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">AI Agents</span>
-              <ScrollArea className="h-[160px] mt-2">
-                <div className="space-y-1.5 pr-2">
-                  {AGENTS.map(agent => (
-                    <div key={agent.id} className="flex items-center gap-2 py-1">
-                      <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${activeAgentId === agent.id ? 'bg-emerald-400 animate-pulse' : 'bg-muted-foreground/30'}`} />
-                      <div className="min-w-0">
-                        <p className="text-xs font-sans text-foreground truncate">{agent.name}</p>
-                        <p className="text-xs font-sans text-muted-foreground truncate">{agent.purpose}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
-            </div>
-          )}
-
-          {/* Collapsed: just show dots */}
-          {sidebarCollapsed && (
-            <div className="p-2 space-y-2 mb-2">
-              {AGENTS.slice(0, 4).map(agent => (
-                <div key={agent.id} className="flex justify-center" title={agent.name}>
-                  <div className={`w-2 h-2 rounded-full ${activeAgentId === agent.id ? 'bg-emerald-400 animate-pulse' : 'bg-muted-foreground/30'}`} />
-                </div>
-              ))}
-            </div>
-          )}
-
           {/* Mobile close */}
           <button
             onClick={() => setSidebarMobileOpen(false)}
-            className="lg:hidden absolute top-3 right-3 p-1 text-muted-foreground hover:text-foreground"
+            className="lg:hidden absolute top-3 right-3 p-1 text-[hsl(var(--sidebar-foreground))]/60 hover:text-white"
           >
             <RiCloseLine className="w-5 h-5" />
           </button>
@@ -782,6 +754,9 @@ Generate dashboard insights with:
               )}
               {activePage === 'plans' && (
                 <AccountPlansSection companies={[]} allData={effectiveData} portfolioCompanies={ACTIVE_CLIENTS} prospectClients={PROSPECT_CLIENTS} />
+              )}
+              {activePage === 'pipeline' && (
+                <PipelineSection portfolioCompanies={PORTFOLIO_COMPANIES} onCompanyClick={handleCompanyClick} />
               )}
               {activePage === 'news' && (
                 <NewsSection portfolioCompanies={PORTFOLIO_COMPANIES} onCompanyClick={handleCompanyClick} />

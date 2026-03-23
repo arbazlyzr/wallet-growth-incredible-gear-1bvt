@@ -78,6 +78,11 @@ function categoryBadgeClass(category: string): string {
   return 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-800'
 }
 
+// ── Shorten company display names ──
+function shortName(name: string): string {
+  return name.replace(/\s+(plc|Group|Holdings|Limited|Ltd)\.?/gi, '').trim()
+}
+
 // ── Interfaces ──
 interface NewsItem {
   title: string
@@ -156,6 +161,7 @@ export default function NewsSection({ portfolioCompanies, onCompanyClick }: News
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
   const [selectedSource, setSelectedSource] = useState<string>('all')
+  const [selectedCompany, setSelectedCompany] = useState<string | null>(null)
   const hasAutoLoaded = useRef(false)
 
   // ── Derive company names for client-specific queries ──
@@ -165,8 +171,10 @@ export default function NewsSection({ portfolioCompanies, onCompanyClick }: News
   }, [portfolioCompanies])
 
   // ── Build the agent prompt per tab ──
-  const buildPrompt = useCallback((tab: NewsTab): string => {
+  const buildPrompt = useCallback((tab: NewsTab, companyFilter?: string | null): string => {
     const sourceInstruction = `CRITICAL: Only use and cite FREE, publicly accessible sources. Prioritised sources: FCA (fca.org.uk), UK Finance (ukfinance.org.uk), Companies House (gov.uk/government/organisations/companies-house), Bank of England (bankofengland.co.uk), UK Government (gov.uk), Associated Press (apnews.com), City A.M. (cityam.com), Yahoo Finance (finance.yahoo.com), Google News. NEVER cite Bloomberg, Reuters premium, Financial Times paywall, or Wall Street Journal paywall content. In the "source" field, use the FULL source name (e.g. "FCA", "Bank of England").`
+
+    const companyFocus = companyFilter ? `\nFocus specifically on news about ${companyFilter}.` : ''
 
     const formatInstruction = `Return a JSON object with:
 - "news_items": array of objects, each with: "title" (string), "summary" (2-3 sentences), "source" (FULL source name), "category" (one of: Regulatory, Market Update, Sector News, Client Specific, Risk Alert, Banking & Finance), "date" (YYYY-MM-DD or relative like "Today", "Yesterday"), "url" (if available, otherwise empty string), "companies" (array of company names mentioned, empty array if none), "sector" (sector if applicable), "sentiment" (positive/negative/neutral), "relevance" (high/medium/low)
@@ -175,21 +183,21 @@ Return 8-12 news items.`
 
     switch (tab) {
       case 'clients':
-        return `Search for the latest news about these UK FTSE 100/250 portfolio companies: ${clientNames.slice(0, 15).join(', ')}. Focus on corporate actions, earnings, M&A activity, credit rating changes, regulatory filings, and material events affecting these specific companies.
+        return `Search for the latest news about these UK FTSE 100/250 portfolio companies: ${clientNames.slice(0, 15).join(', ')}. Focus on corporate actions, earnings, M&A activity, credit rating changes, regulatory filings, and material events affecting these specific companies.${companyFocus}
 
 ${sourceInstruction}
 
 ${formatInstruction}`
 
       case 'economy':
-        return `Search for the latest UK economy and macroeconomic news relevant to corporate banking. Focus on: Bank of England interest rate decisions, UK GDP data, inflation figures (CPI/RPI), UK Government fiscal policy, gilt yields, GBP exchange rates, UK employment data, housing market, consumer confidence, and business investment trends.
+        return `Search for the latest UK economy and macroeconomic news relevant to corporate banking. Focus on: Bank of England interest rate decisions, UK GDP data, inflation figures (CPI/RPI), UK Government fiscal policy, gilt yields, GBP exchange rates, UK employment data, housing market, consumer confidence, and business investment trends.${companyFocus}
 
 ${sourceInstruction}
 
 ${formatInstruction}`
 
       case 'sectors':
-        return `Search for the latest sector-specific news for these UK sectors: Energy (oil & gas, renewables), Mining (metals, commodities), Utilities (water, electricity), Industrials (defence, aerospace, manufacturing), Financial Services (banking, insurance, asset management), Healthcare (pharma, medtech), Technology (SaaS, telecoms), Real Estate (REITs, property), Retail (fashion, food), Consumer (FMCG). Focus on sector trends, regulatory changes, and market dynamics.
+        return `Search for the latest sector-specific news for these UK sectors: Energy (oil & gas, renewables), Mining (metals, commodities), Utilities (water, electricity), Industrials (defence, aerospace, manufacturing), Financial Services (banking, insurance, asset management), Healthcare (pharma, medtech), Technology (SaaS, telecoms), Real Estate (REITs, property), Retail (fashion, food), Consumer (FMCG). Focus on sector trends, regulatory changes, and market dynamics.${companyFocus}
 
 ${sourceInstruction}
 
@@ -200,7 +208,7 @@ ${formatInstruction}`
 1. Client-specific news for FTSE 100/250 companies (BP, Shell, AstraZeneca, Unilever, Vodafone, BAE Systems, National Grid, HSBC, Rio Tinto, Anglo American, etc.)
 2. UK macroeconomic updates (Bank of England, GDP, inflation, fiscal policy)
 3. Sector trends (Energy, Mining, Financial Services, Healthcare, Technology, etc.)
-4. Regulatory updates (FCA announcements, UK Finance publications, Companies House filings)
+4. Regulatory updates (FCA announcements, UK Finance publications, Companies House filings)${companyFocus}
 
 ${sourceInstruction}
 
@@ -209,11 +217,12 @@ ${formatInstruction}`
   }, [clientNames])
 
   // ── Fetch news from agent ──
-  const fetchNews = useCallback(async (tab?: NewsTab) => {
+  const fetchNews = useCallback(async (tab?: NewsTab, companyFilter?: string | null) => {
     const targetTab = tab ?? activeTab
+    const company = companyFilter !== undefined ? companyFilter : selectedCompany
     setLoading(true)
     try {
-      const prompt = buildPrompt(targetTab)
+      const prompt = buildPrompt(targetTab, company)
       const result = await callAIAgent(prompt, WEB_RESEARCH_AGENT_ID)
       const parsed = parseNewsResponse(result)
 
@@ -244,7 +253,7 @@ ${formatInstruction}`
       setNewsItems([])
     }
     setLoading(false)
-  }, [activeTab, buildPrompt])
+  }, [activeTab, buildPrompt, selectedCompany])
 
   // ── Auto-load on mount ──
   useEffect(() => {
@@ -259,8 +268,9 @@ ${formatInstruction}`
     setActiveTab(tab)
     setSelectedCategory('all')
     setSelectedSource('all')
+    setSelectedCompany(null)
     setSearchQuery('')
-    fetchNews(tab)
+    fetchNews(tab, null)
   }, [fetchNews])
 
   // ── Derive unique categories and sources from news items ──
@@ -433,6 +443,31 @@ ${formatInstruction}`
           </button>
         ))}
       </div>
+
+      {/* ── Company Filter Chips ── */}
+      {Array.isArray(portfolioCompanies) && portfolioCompanies.length > 0 && (
+        <div className="flex gap-1.5 overflow-x-auto pb-2" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+          <button
+            onClick={() => { setSelectedCompany(null); fetchNews(activeTab, null) }}
+            className={`px-2.5 py-1 rounded-full text-xs font-sans whitespace-nowrap cursor-pointer transition-colors border ${selectedCompany === null ? 'bg-accent text-white border-accent' : 'bg-secondary/30 text-muted-foreground border-border hover:border-accent/50 hover:text-foreground'}`}
+          >
+            All Companies
+          </button>
+          {portfolioCompanies.map((company: any, idx: number) => {
+            const name = company?.name ?? ''
+            if (!name) return null
+            return (
+              <button
+                key={idx}
+                onClick={() => { setSelectedCompany(name); fetchNews(activeTab, name) }}
+                className={`px-2.5 py-1 rounded-full text-xs font-sans whitespace-nowrap cursor-pointer transition-colors border ${selectedCompany === name ? 'bg-accent text-white border-accent' : 'bg-secondary/30 text-muted-foreground border-border hover:border-accent/50 hover:text-foreground'}`}
+              >
+                {shortName(name)}
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       {/* ── Filters Row ── */}
       <div className="flex items-center gap-3 flex-wrap">

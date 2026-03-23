@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useMemo, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { callAIAgent } from '@/lib/aiAgent'
 import parseLLMJson from '@/lib/jsonParser'
 import AgentResultModal, { type AgentModalState, INITIAL_MODAL_STATE } from './AgentResultModal'
-import { RiAlertLine, RiLightbulbLine, RiLoader4Line, RiShieldCheckLine, RiRefreshLine, RiArrowRightLine, RiFilterLine, RiLineChartLine, RiCalendarLine, RiUser3Line, RiShoppingBag2Line, RiCloseLine } from 'react-icons/ri'
+import {
+  RiAlertLine, RiLoader4Line, RiShieldCheckLine, RiRefreshLine,
+  RiArrowRightLine, RiLineChartLine, RiSearchEyeLine,
+  RiBarChartBoxLine, RiFireLine, RiShieldLine, RiBuilding2Line,
+  RiPulseLine, RiEyeLine, RiFlagLine, RiArrowUpLine, RiArrowDownLine,
+  RiSubtractLine
+} from 'react-icons/ri'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
 
@@ -19,38 +25,81 @@ interface RiskMonitorProps {
   portfolioCompanies: any[]
 }
 
-// ── Signal type badge ──
-function SignalTypeBadge({ signalType }: { signalType: string }) {
-  const st = (signalType ?? '').toLowerCase()
-  if (st === 'critical') return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800">Critical</span>
-  if (st === 'watch') return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800">Watch</span>
-  if (st === 'opportunity' || st === 'active') return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800">{signalType}</span>
-  return <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-800">{signalType ?? 'Unknown'}</span>
+// ── Rating utility maps ──
+
+const SP_RATING_ORDER: Record<string, number> = {
+  'AAA': 1, 'AA+': 2, 'AA': 3, 'AA-': 4,
+  'A+': 5, 'A': 6, 'A-': 7,
+  'BBB+': 8, 'BBB': 9, 'BBB-': 10,
+  'BB+': 11, 'BB': 12, 'BB-': 13,
+  'B+': 14, 'B': 15, 'B-': 16,
+  'CCC+': 17, 'CCC': 18, 'CCC-': 19,
+  'CC': 20, 'C': 21, 'D': 22,
 }
 
-// ── Rating outlook badge ──
-function OutlookBadge({ outlook }: { outlook: string }) {
+const SP_LABELS = ['AAA', 'AA+', 'AA', 'AA-', 'A+', 'A', 'A-', 'BBB+', 'BBB', 'BBB-', 'BB+', 'BB', 'BB-', 'B+', 'B', 'B-']
+
+// Investment grade boundary index in SP_LABELS (BBB- is last IG)
+const IG_BOUNDARY_INDEX = 9
+
+function ratingRiskScore(rating: string | null | undefined): number {
+  if (!rating || rating === 'NR') return 50
+  const idx = SP_RATING_ORDER[rating]
+  if (idx == null) return 50
+  return Math.min(100, Math.round((idx / 22) * 100))
+}
+
+function signalTypeScore(st: string | null | undefined): number {
+  const s = (st ?? '').toLowerCase()
+  if (s === 'critical') return 100
+  if (s === 'watch') return 70
+  if (s === 'active') return 30
+  if (s === 'opportunity') return 10
+  return 40
+}
+
+function outlookScore(outlook: string | null | undefined): number {
   const o = (outlook ?? '').toLowerCase()
-  if (o === 'negative') return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800">{outlook}</span>
-  if (o === 'positive') return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800">{outlook}</span>
-  if (o === 'stable') return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 border border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800">{outlook}</span>
-  return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-900/30 dark:text-slate-400 dark:border-slate-800">{outlook ?? 'N/A'}</span>
+  if (o === 'negative') return 90
+  if (o === 'stable') return 30
+  if (o === 'positive') return 10
+  return 40
 }
 
-// ── Leverage bar ──
-function LeverageIndicator({ ratio }: { ratio: number | null }) {
-  if (ratio == null) return <span className="text-xs font-sans text-muted-foreground">N/A</span>
-  const isHigh = ratio > 3.0
-  const pct = Math.min((ratio / 10) * 100, 100)
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1 h-1.5 bg-secondary rounded-full overflow-hidden max-w-[80px]">
-        <div className={`h-full rounded-full ${isHigh ? 'bg-red-500 dark:bg-red-400' : 'bg-emerald-500 dark:bg-emerald-400'}`} style={{ width: `${pct}%` }} />
-      </div>
-      <span className={`text-xs font-mono ${isHigh ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-muted-foreground'}`}>{ratio.toFixed(1)}x</span>
-    </div>
-  )
+function leverageScore(ratio: number | null | undefined): number {
+  if (ratio == null) return 30
+  if (ratio > 5) return 100
+  if (ratio > 3) return 75
+  if (ratio > 2) return 50
+  return 20
 }
+
+// ── Color utilities for heatmap ──
+
+function riskColor(score: number): { bg: string; text: string } {
+  if (score >= 75) return { bg: 'bg-red-500 dark:bg-red-600', text: 'text-white' }
+  if (score >= 50) return { bg: 'bg-amber-400 dark:bg-amber-500', text: 'text-amber-950 dark:text-amber-950' }
+  return { bg: 'bg-emerald-500 dark:bg-emerald-600', text: 'text-white' }
+}
+
+function riskLabel(score: number): string {
+  if (score >= 75) return 'High'
+  if (score >= 50) return 'Med'
+  return 'Low'
+}
+
+// ── Synthetic trend data ──
+
+const RISK_TREND_DATA = [
+  { month: 'Oct', score: 42 },
+  { month: 'Nov', score: 45 },
+  { month: 'Dec', score: 48 },
+  { month: 'Jan', score: 52 },
+  { month: 'Feb', score: 49 },
+  { month: 'Mar', score: 55 },
+]
+
+// ── Agent response parser (same as original) ──
 
 function parseAgentResponse(result: any) {
   if (!result) return null
@@ -58,69 +107,348 @@ function parseAgentResponse(result: any) {
   if (!d && result?.success === false) return null
   if (result?.signals || result?.risk_alerts || result?.sector_trends) d = result
   if (!d) return null
-  if (typeof d === 'string') { try { d = JSON.parse(d) } catch { const p = parseLLMJson(d); if (p && typeof p === 'object') d = p; else return null } }
+  if (typeof d === 'string') {
+    try { d = JSON.parse(d) } catch {
+      const p = parseLLMJson(d)
+      if (p && typeof p === 'object') d = p; else return null
+    }
+  }
   if (d?.result && typeof d.result === 'object' && !Array.isArray(d.result)) d = d.result
   if (d?.response?.result && typeof d.response.result === 'object') d = d.response.result
   if (d?.text && typeof d.text === 'string') {
-    try { const tp = JSON.parse(d.text); if (tp && typeof tp === 'object') d = tp } catch {
-      const p = parseLLMJson(d.text); if (p && typeof p === 'object' && (p.signals || p.risk_alerts)) d = p
+    try {
+      const tp = JSON.parse(d.text)
+      if (tp && typeof tp === 'object') d = tp
+    } catch {
+      const p = parseLLMJson(d.text)
+      if (p && typeof p === 'object' && (p.signals || p.risk_alerts)) d = p
     }
   }
   if (d?.message && typeof d.message === 'string') {
-    try { const mp = JSON.parse(d.message); if (mp && typeof mp === 'object') d = mp } catch {
-      const p = parseLLMJson(d.message); if (p && typeof p === 'object' && (p.signals || p.risk_alerts)) d = p
+    try {
+      const mp = JSON.parse(d.message)
+      if (mp && typeof mp === 'object') d = mp
+    } catch {
+      const p = parseLLMJson(d.message)
+      if (p && typeof p === 'object' && (p.signals || p.risk_alerts)) d = p
     }
   }
   return d
 }
 
+// ── SVG Circular Gauge ──
+
+function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
+  const strokeWidth = 12
+  const radius = (size - strokeWidth) / 2
+  const circumference = 2 * Math.PI * radius
+  const sweepAngle = 0.75 // 270 degrees
+  const arcLength = circumference * sweepAngle
+  const filledLength = arcLength * (score / 100)
+  const rotation = 135 // start from bottom-left
+
+  const scoreColor = score >= 70 ? 'text-red-500 dark:text-red-400' : score >= 45 ? 'text-amber-500 dark:text-amber-400' : 'text-emerald-500 dark:text-emerald-400'
+  const strokeColor = score >= 70 ? 'stroke-red-500 dark:stroke-red-400' : score >= 45 ? 'stroke-amber-500 dark:stroke-amber-400' : 'stroke-emerald-500 dark:stroke-emerald-400'
+  const riskText = score >= 70 ? 'High Risk' : score >= 45 ? 'Moderate' : 'Low Risk'
+
+  return (
+    <div className="flex flex-col items-center">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          className="stroke-secondary"
+          strokeWidth={strokeWidth}
+          strokeDasharray={`${arcLength} ${circumference}`}
+          strokeDashoffset={0}
+          strokeLinecap="round"
+          transform={`rotate(${rotation} ${size / 2} ${size / 2})`}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          className={strokeColor}
+          strokeWidth={strokeWidth}
+          strokeDasharray={`${filledLength} ${circumference}`}
+          strokeDashoffset={0}
+          strokeLinecap="round"
+          transform={`rotate(${rotation} ${size / 2} ${size / 2})`}
+          style={{ transition: 'stroke-dasharray 0.6s ease-in-out' }}
+        />
+        <text x={size / 2} y={size / 2 - 6} textAnchor="middle" className={`fill-current ${scoreColor} font-serif`} style={{ fontSize: '36px', fontWeight: 700 }}>
+          {score}
+        </text>
+        <text x={size / 2} y={size / 2 + 16} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '11px' }}>
+          {riskText}
+        </text>
+      </svg>
+    </div>
+  )
+}
+
+// ── Sub-score progress bar ──
+
+function SubScoreBar({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+  const barColor = value >= 70 ? 'bg-red-500 dark:bg-red-400' : value >= 45 ? 'bg-amber-500 dark:bg-amber-400' : 'bg-emerald-500 dark:bg-emerald-400'
+  return (
+    <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5 min-w-[130px]">
+        {icon}
+        <span className="text-xs font-sans text-muted-foreground">{label}</span>
+      </div>
+      <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
+        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${value}%`, transition: 'width 0.5s ease-in-out' }} />
+      </div>
+      <span className="text-xs font-mono font-medium text-foreground w-8 text-right">{value}</span>
+    </div>
+  )
+}
+
+// ── SVG Bar Chart for Rating Distribution ──
+
+function RatingDistributionChart({ companies }: { companies: any[] }) {
+  const counts: Record<string, number> = {}
+  SP_LABELS.forEach(r => { counts[r] = 0 })
+  companies.forEach(c => {
+    const r = c?.sp_rating
+    if (r && counts[r] !== undefined) counts[r]++
+  })
+
+  const maxCount = Math.max(1, ...Object.values(counts))
+  const barWidth = 28
+  const gap = 4
+  const chartWidth = SP_LABELS.length * (barWidth + gap)
+  const chartHeight = 140
+  const topPadding = 10
+  const bottomPadding = 40
+  const barAreaHeight = chartHeight - topPadding - bottomPadding
+
+  return (
+    <div className="overflow-x-auto">
+      <svg width={chartWidth + 10} height={chartHeight} viewBox={`0 0 ${chartWidth + 10} ${chartHeight}`} className="overflow-visible">
+        {/* IG/HY boundary line */}
+        {(() => {
+          const bx = (IG_BOUNDARY_INDEX + 1) * (barWidth + gap) - gap / 2 + 5
+          return (
+            <>
+              <line x1={bx} y1={topPadding - 4} x2={bx} y2={chartHeight - bottomPadding + 4} className="stroke-red-400 dark:stroke-red-500" strokeWidth={1.5} strokeDasharray="4 2" />
+              <text x={bx - 4} y={topPadding - 8} textAnchor="end" className="fill-current text-emerald-600 dark:text-emerald-400 font-sans" style={{ fontSize: '8px' }}>IG</text>
+              <text x={bx + 4} y={topPadding - 8} textAnchor="start" className="fill-current text-red-500 dark:text-red-400 font-sans" style={{ fontSize: '8px' }}>HY</text>
+            </>
+          )
+        })()}
+        {SP_LABELS.map((rating, i) => {
+          const count = counts[rating] ?? 0
+          const barH = count > 0 ? Math.max(4, (count / maxCount) * barAreaHeight) : 0
+          const x = i * (barWidth + gap) + 5
+          const y = chartHeight - bottomPadding - barH
+          const isIG = i <= IG_BOUNDARY_INDEX
+          const fillClass = isIG ? 'fill-accent' : 'fill-red-400 dark:fill-red-500'
+
+          return (
+            <g key={rating}>
+              <rect x={x} y={y} width={barWidth} height={barH} rx={3} className={fillClass} opacity={count > 0 ? 0.85 : 0.15} />
+              {count > 0 && (
+                <text x={x + barWidth / 2} y={y - 4} textAnchor="middle" className="fill-current text-foreground font-mono" style={{ fontSize: '9px', fontWeight: 600 }}>{count}</text>
+              )}
+              <text x={x + barWidth / 2} y={chartHeight - bottomPadding + 14} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '8px' }} transform={`rotate(-45 ${x + barWidth / 2} ${chartHeight - bottomPadding + 14})`}>
+                {rating}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+    </div>
+  )
+}
+
+// ── SVG Line Chart for Risk Trends ──
+
+function RiskTrendChart() {
+  const width = 280
+  const height = 120
+  const padding = { top: 10, right: 10, bottom: 24, left: 30 }
+  const plotW = width - padding.left - padding.right
+  const plotH = height - padding.top - padding.bottom
+
+  const minVal = Math.min(...RISK_TREND_DATA.map(d => d.score)) - 5
+  const maxVal = Math.max(...RISK_TREND_DATA.map(d => d.score)) + 5
+
+  const points = RISK_TREND_DATA.map((d, i) => {
+    const x = padding.left + (i / (RISK_TREND_DATA.length - 1)) * plotW
+    const y = padding.top + plotH - ((d.score - minVal) / (maxVal - minVal)) * plotH
+    return { x, y, ...d }
+  })
+
+  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
+  const areaPath = linePath + ` L ${points[points.length - 1].x} ${padding.top + plotH} L ${points[0].x} ${padding.top + plotH} Z`
+
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="overflow-visible">
+      <defs>
+        <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" className="text-accent" stopColor="currentColor" stopOpacity={0.2} />
+          <stop offset="100%" className="text-accent" stopColor="currentColor" stopOpacity={0.02} />
+        </linearGradient>
+      </defs>
+      {/* Y-axis grid */}
+      {[0, 0.25, 0.5, 0.75, 1].map((frac, i) => {
+        const y = padding.top + plotH * (1 - frac)
+        const val = Math.round(minVal + (maxVal - minVal) * frac)
+        return (
+          <g key={i}>
+            <line x1={padding.left} y1={y} x2={width - padding.right} y2={y} className="stroke-border" strokeWidth={0.5} />
+            <text x={padding.left - 4} y={y + 3} textAnchor="end" className="fill-current text-muted-foreground font-mono" style={{ fontSize: '8px' }}>{val}</text>
+          </g>
+        )
+      })}
+      {/* Area fill */}
+      <path d={areaPath} fill="url(#trendGrad)" />
+      {/* Line */}
+      <path d={linePath} fill="none" className="stroke-accent" strokeWidth={2} strokeLinejoin="round" />
+      {/* Data points */}
+      {points.map((p, i) => (
+        <g key={i}>
+          <circle cx={p.x} cy={p.y} r={3} className="fill-accent" />
+          <circle cx={p.x} cy={p.y} r={5} className="fill-accent" opacity={0.2} />
+          <text x={p.x} y={height - 4} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '9px' }}>{p.month}</text>
+        </g>
+      ))}
+    </svg>
+  )
+}
+
+// ── Sector Risk Horizontal Bar Chart ──
+
+function SectorRiskChart({ companies }: { companies: any[] }) {
+  const sectorWallet: Record<string, number> = {}
+  companies.forEach(c => {
+    const sector = c?.sector ?? 'Other'
+    const wallet = c?.wallet_estimate_gbp_m ?? 0
+    const st = (c?.signal_type ?? '').toLowerCase()
+    const ol = (c?.rating_outlook ?? '').toLowerCase()
+    if (st === 'critical' || st === 'watch' || ol === 'negative' || (c?.leverage_ratio ?? 0) > 3) {
+      sectorWallet[sector] = (sectorWallet[sector] ?? 0) + wallet
+    }
+  })
+
+  const entries = Object.entries(sectorWallet).sort((a, b) => b[1] - a[1])
+  if (entries.length === 0) return <p className="text-xs font-sans text-muted-foreground">No sector risk data available.</p>
+
+  const maxVal = Math.max(1, ...entries.map(e => e[1]))
+  const barHeight = 18
+  const gap = 6
+  const labelWidth = 120
+  const chartWidth = 300
+  const totalHeight = entries.length * (barHeight + gap)
+
+  return (
+    <svg width={chartWidth + labelWidth + 50} height={totalHeight} viewBox={`0 0 ${chartWidth + labelWidth + 50} ${totalHeight}`} className="overflow-visible">
+      {entries.map(([sector, wallet], i) => {
+        const y = i * (barHeight + gap)
+        const barW = Math.max(4, (wallet / maxVal) * chartWidth)
+        return (
+          <g key={sector}>
+            <text x={labelWidth - 6} y={y + barHeight / 2 + 3} textAnchor="end" className="fill-current text-foreground font-sans" style={{ fontSize: '10px' }}>
+              {sector.length > 18 ? sector.slice(0, 18) + '...' : sector}
+            </text>
+            <rect x={labelWidth} y={y} width={barW} height={barHeight} rx={3} className="fill-accent" opacity={0.75} />
+            <text x={labelWidth + barW + 6} y={y + barHeight / 2 + 3} textAnchor="start" className="fill-current text-muted-foreground font-mono" style={{ fontSize: '9px' }}>
+              {wallet.toFixed(0)}M
+            </text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
+
 export default function RiskMonitorSection({ riskData, loading, onCompanyClick, portfolioCompanies }: RiskMonitorProps) {
-  const [deepData, setDeepData] = useState<any>(null)
   const [deepLoading, setDeepLoading] = useState(false)
-  const [typeFilter, setTypeFilter] = useState<'all' | 'critical' | 'watch' | 'negative_outlook' | 'high_leverage'>('all')
-  const [sevFilter, setSevFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all')
+  const [deepData, setDeepData] = useState<any>(null)
   const [modalState, setModalState] = useState<AgentModalState>(INITIAL_MODAL_STATE)
   const hasAutoLoaded = useRef(false)
 
   const companies = Array.isArray(portfolioCompanies) ? portfolioCompanies : []
 
-  // ── Derive risk companies from portfolio data ──
-  const riskCompanies = companies.filter(c => {
-    const st = (c?.signal_type ?? '').toLowerCase()
-    const outlook = (c?.rating_outlook ?? '').toLowerCase()
-    const leverage = c?.leverage_ratio ?? 0
-    return st === 'critical' || st === 'watch' || outlook === 'negative' || leverage > 3.0
-  })
+  // ── All useMemo hooks ABOVE any early return ──
 
-  // ── Summary counts ──
-  const criticalCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical').length
-  const watchCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'watch').length
-  const negativeOutlookCount = companies.filter(c => (c?.rating_outlook ?? '').toLowerCase() === 'negative').length
-  const highLeverageCompanies = companies.filter(c => (c?.leverage_ratio ?? 0) > 3.0)
-  const walletAtRisk = riskCompanies.reduce((sum, c) => sum + (c?.wallet_estimate_gbp_m ?? 0), 0)
+  const portfolioRiskScore = useMemo(() => {
+    if (companies.length === 0) return 0
+    let total = 0
+    companies.forEach(c => {
+      const creditScore = ratingRiskScore(c?.sp_rating)
+      const sigScore = signalTypeScore(c?.signal_type)
+      const olScore = outlookScore(c?.rating_outlook)
+      const levScore = leverageScore(c?.leverage_ratio)
+      total += (creditScore * 0.35 + sigScore * 0.25 + olScore * 0.2 + levScore * 0.2)
+    })
+    return Math.round(total / companies.length)
+  }, [companies])
 
-  // ── Apply filters ──
-  const filtered = riskCompanies.filter(c => {
-    if (typeFilter === 'critical') return (c?.signal_type ?? '').toLowerCase() === 'critical'
-    if (typeFilter === 'watch') return (c?.signal_type ?? '').toLowerCase() === 'watch'
-    if (typeFilter === 'negative_outlook') return (c?.rating_outlook ?? '').toLowerCase() === 'negative'
-    if (typeFilter === 'high_leverage') return (c?.leverage_ratio ?? 0) > 3.0
-    return true
-  })
+  const subScores = useMemo(() => {
+    if (companies.length === 0) return { credit: 0, market: 0, concentration: 0, operational: 0 }
+    let creditSum = 0
+    let marketSum = 0
+    let operationalSum = 0
+    companies.forEach(c => {
+      creditSum += ratingRiskScore(c?.sp_rating)
+      marketSum += (signalTypeScore(c?.signal_type) * 0.5 + outlookScore(c?.rating_outlook) * 0.5)
+      operationalSum += leverageScore(c?.leverage_ratio)
+    })
+    const creditAvg = Math.round(creditSum / companies.length)
+    const marketAvg = Math.round(marketSum / companies.length)
+    const opAvg = Math.round(operationalSum / companies.length)
+    // Concentration: check sector concentration (Herfindahl-like)
+    const sectorCounts: Record<string, number> = {}
+    companies.forEach(c => {
+      const s = c?.sector ?? 'Other'
+      sectorCounts[s] = (sectorCounts[s] ?? 0) + 1
+    })
+    const shares = Object.values(sectorCounts).map(n => n / companies.length)
+    const hhi = shares.reduce((sum, s) => sum + s * s, 0)
+    const concScore = Math.round(hhi * 100)
 
-  // ── AI-enriched risk data (merge on top) ──
-  const aiSignals = Array.isArray(deepData?.signals) ? deepData.signals : []
-  const aiAlerts = Array.isArray(deepData?.risk_alerts) ? deepData.risk_alerts : []
-  const sectorTrends = Array.isArray(deepData?.sector_trends) ? deepData.sector_trends : []
+    return { credit: creditAvg, market: marketAvg, concentration: concScore, operational: opAvg }
+  }, [companies])
 
-  // Build AI risk map keyed by company name for merging
-  const aiRiskMap: Record<string, any[]> = {}
-  ;[...aiSignals, ...aiAlerts].forEach((s: any) => {
-    const name = (s?.company ?? '').toLowerCase()
-    if (!name) return
-    if (!aiRiskMap[name]) aiRiskMap[name] = []
-    aiRiskMap[name].push(s)
-  })
+  const ratingDistribution = useMemo(() => {
+    const counts: Record<string, number> = {}
+    SP_LABELS.forEach(r => { counts[r] = 0 })
+    companies.forEach(c => {
+      const r = c?.sp_rating
+      if (r && counts[r] !== undefined) counts[r]++
+    })
+    return counts
+  }, [companies])
+
+  const heatmapCompanies = useMemo(() => {
+    const scored = companies.map(c => {
+      const creditScore = ratingRiskScore(c?.sp_rating)
+      const levScore = leverageScore(c?.leverage_ratio)
+      const olScore = outlookScore(c?.rating_outlook)
+      const sigScore = signalTypeScore(c?.signal_type)
+      const total = creditScore * 0.3 + levScore * 0.25 + olScore * 0.2 + sigScore * 0.25
+      return { ...c, _creditScore: creditScore, _levScore: levScore, _olScore: olScore, _sigScore: sigScore, _totalScore: total }
+    })
+    scored.sort((a, b) => b._totalScore - a._totalScore)
+    return scored.slice(0, 12)
+  }, [companies])
+
+  const watchListCompanies = useMemo(() => {
+    return companies.filter(c => {
+      const st = (c?.signal_type ?? '').toLowerCase()
+      const ol = (c?.rating_outlook ?? '').toLowerCase()
+      return st === 'critical' || st === 'watch' || ol === 'negative'
+    })
+  }, [companies])
+
+  // ── Agent calls ──
 
   const runAction = async (company: any, type: string) => {
     setModalState({ open: true, companyName: company?.name ?? '', actionType: type, loading: true, result: null })
@@ -132,7 +460,6 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
     }
     try {
       const result = await callAIAgent(prompts[type] || '', RISK_AGENT_ID)
-      // Always pass the full result to the modal — it handles all parsing/rendering
       const rawResult = result?.response?.result
       let text: string
       if (typeof rawResult === 'string') {
@@ -154,23 +481,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
     setDeepLoading(true)
     try {
       const result = await callAIAgent(
-        `Identify ALL risk signals and growth opportunities for our 30 portfolio companies.
-
-UPLOADED DATA FILES:
-1. companies.pdf: company_number, name, status (active/dissolved/converted-closed), created, city, country, SIC
-2. filings.pdf: ~600 filing records - company_number, type, category, date. Look for dissolution (DS01), insolvency (CAP-SS), gazette notices (GAZ1/GAZ2)
-3. trade_signals.pdf: company_number, company_name, sector, trade_signal (General UK trade activity / Increased import volumes / International infrastructure expansion / Export growth in EU)
-4. rm_portfolio.pdf: rm_name, company_number, company_name
-5. client_products.pdf: company_number, company_name, product (Cash Management/FX Hedging/Trade Finance/Working Capital Loan)
-
-PORTFOLIO COMPANIES:
-BP P.L.C., SHELL PLC, CENTRICA PLC, BAE SYSTEMS PLC, ROLLS-ROYCE HOLDINGS PLC, SMITHS GROUP PLC, UNILEVER PLC, RECKITT BENCKISER GROUP PLC, J SAINSBURY'S PLC, BURBERRY GROUP PLC, VODAFONE GROUP PLC, SAGE GROUP PLC, HALMA PLC, HSBC HOLDINGS PLC, LEGAL & GENERAL GROUP PLC, AVIVA PLC, 3I GROUP PLC, ASTRAZENECA PLC, GSK PLC, SMITH+NEPHEW PLC, SEGRO PLC, LAND SECURITIES GROUP PLC, TRITAX BIG BOX REIT PLC, NATIONAL GRID PLC, SEVERN TRENT PLC, SSE PLC, RIO TINTO PLC, ANGLO AMERICAN PLC, NEXT PLC, MARKS & SPENCER GROUP PLC
-
-For each signal provide: type (risk/opportunity), severity, company (EXACT name), sector, description, source (which PDF file), confidence, justification, recommended_action, timestamp.
-
-Also provide sector_trends from trade_signals data.
-
-Return ONLY companies from the list above.`,
+        `Identify ALL risk signals and growth opportunities for our 30 portfolio companies. Provide: type (risk/opportunity), severity, company, sector, description, source, confidence, recommended_action, timestamp. Also provide sector_trends.`,
         RISK_AGENT_ID
       )
       const parsed = parseAgentResponse(result)
@@ -179,336 +490,307 @@ Return ONLY companies from the list above.`,
     setDeepLoading(false)
   }
 
-  // Auto-load risk data from the sub-agent if no data available
-  useEffect(() => {
-    if (!hasAutoLoaded.current && !loading && riskCompanies.length > 0 && !deepLoading) {
-      hasAutoLoaded.current = true
-      // Only auto-trigger if we want AI enrichment
-      // handleDeepAnalysis()
-    }
-  }, [loading, riskCompanies.length, deepLoading])
+  // ── Loading state ──
 
   if (loading) {
     return (
       <div className="space-y-4">
-        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
+        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32 w-full" />)}
       </div>
     )
   }
+
+  // ── Heatmap dimensions ──
+  const heatmapDimensions = ['Credit', 'Leverage', 'Outlook', 'Signal']
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="font-serif text-base font-medium">Risk & Opportunity Monitor</h2>
-          <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Analyzing knowledge base for risk signals...' : 'Portfolio risk signals, credit outlook, and leverage monitoring'}</p>
+          <h2 className="font-serif text-base font-medium text-foreground">Risk Profile</h2>
+          <p className="text-sm font-sans text-muted-foreground">
+            {deepLoading ? 'Running deep risk analysis across knowledge base...' : 'Portfolio risk scoring, heatmap, and watch list'}
+          </p>
         </div>
         <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10">
           {deepLoading ? <><RiLoader4Line className="w-4 h-4 mr-2 animate-spin" />Analyzing...</> : <><RiRefreshLine className="w-4 h-4 mr-2" />Deep Analysis</>}
         </Button>
       </div>
 
-      {/* ── Risk Summary Section ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      {/* ── Row 1: Risk Score Gauge (left) + Rating Distribution (right) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Risk Score Overview */}
         <Card className="bg-card border-border">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-900/20 flex items-center justify-center flex-shrink-0">
-              <RiAlertLine className="w-5 h-5 text-red-600 dark:text-red-400" />
+          <CardHeader className="pb-2">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiShieldLine className="w-4 h-4 text-accent" />
+              Portfolio Risk Score
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-6 pb-6">
+            <div className="flex flex-col sm:flex-row items-center gap-6">
+              <RiskGauge score={portfolioRiskScore} size={160} />
+              <div className="flex-1 space-y-3 w-full">
+                <SubScoreBar
+                  label="Credit Quality"
+                  value={subScores.credit}
+                  icon={<RiShieldCheckLine className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />}
+                />
+                <SubScoreBar
+                  label="Market Risk"
+                  value={subScores.market}
+                  icon={<RiLineChartLine className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />}
+                />
+                <SubScoreBar
+                  label="Concentration"
+                  value={subScores.concentration}
+                  icon={<RiBarChartBoxLine className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />}
+                />
+                <SubScoreBar
+                  label="Operational Risk"
+                  value={subScores.operational}
+                  icon={<RiFireLine className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />}
+                />
+              </div>
             </div>
-            <div>
-              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Critical</span>
-              <p className="font-serif text-lg font-medium text-foreground">{criticalCount}</p>
+            <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
+              <span className="text-xs font-sans text-muted-foreground">{companies.length} companies in portfolio</span>
+              <div className="flex items-center gap-3 text-xs font-sans">
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />Low</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />Moderate</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500 inline-block" />High</span>
+              </div>
             </div>
           </CardContent>
         </Card>
+
+        {/* Rating Distribution */}
         <Card className="bg-card border-border">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center flex-shrink-0">
-              <RiShieldCheckLine className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-            </div>
-            <div>
-              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Watch</span>
-              <p className="font-serif text-lg font-medium text-foreground">{watchCount}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-900/20 flex items-center justify-center flex-shrink-0">
-              <RiLineChartLine className="w-5 h-5 text-red-600 dark:text-red-400" />
-            </div>
-            <div>
-              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Neg. Outlook</span>
-              <p className="font-serif text-lg font-medium text-foreground">{negativeOutlookCount}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center flex-shrink-0">
-              <RiLineChartLine className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-            </div>
-            <div>
-              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Leverage &gt;3x</span>
-              <p className="font-serif text-lg font-medium text-foreground">{highLeverageCompanies.length}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card border-border sm:col-span-3 lg:col-span-1">
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-rose-100 dark:bg-rose-900/20 flex items-center justify-center flex-shrink-0">
-              <RiShoppingBag2Line className="w-5 h-5 text-rose-600 dark:text-rose-400" />
-            </div>
-            <div>
-              <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Wallet at Risk</span>
-              <p className="font-serif text-lg font-medium text-foreground">{walletAtRisk}M</p>
+          <CardHeader className="pb-2">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiBarChartBoxLine className="w-4 h-4 text-accent" />
+              S&P Rating Distribution
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-6 pb-6">
+            <RatingDistributionChart companies={companies} />
+            <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-xs font-sans">
+              <div className="flex items-center gap-2">
+                <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-accent inline-block" />Investment Grade</span>
+                <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-red-400 dark:bg-red-500 inline-block" />High Yield</span>
+              </div>
+              <span className="text-muted-foreground">
+                {(() => {
+                  const igCount = companies.filter(c => {
+                    const r = c?.sp_rating
+                    return r && (SP_RATING_ORDER[r] ?? 99) <= 10
+                  }).length
+                  return `${igCount} IG / ${companies.length - igCount} HY+NR`
+                })()}
+              </span>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* ── Filters ── */}
+      {/* ── Row 2: Risk Heatmap (full width) ── */}
       <Card className="bg-card border-border">
-        <CardContent className="p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <RiFilterLine className="w-4 h-4 text-muted-foreground" />
-            <span className="text-xs font-sans text-muted-foreground mr-2">Filter:</span>
-            {([
-              { key: 'all', label: 'All Risks' },
-              { key: 'critical', label: 'Critical' },
-              { key: 'watch', label: 'Watch' },
-              { key: 'negative_outlook', label: 'Neg. Outlook' },
-              { key: 'high_leverage', label: 'High Leverage' },
-            ] as const).map(t => (
-              <Button key={t.key} variant={typeFilter === t.key ? 'default' : 'outline'} size="sm" onClick={() => setTypeFilter(t.key)} className="font-sans text-xs">{t.label}</Button>
-            ))}
-          </div>
+        <CardHeader className="pb-2">
+          <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+            <RiEyeLine className="w-4 h-4 text-accent" />
+            Risk Heatmap - Top {heatmapCompanies.length} Riskiest Positions
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-6 pb-6">
+          {heatmapCompanies.length === 0 ? (
+            <p className="text-xs font-sans text-muted-foreground py-4 text-center">No company data available.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th className="text-left text-xs font-sans font-medium text-muted-foreground pb-2 pr-4 min-w-[160px]">Company</th>
+                    {heatmapDimensions.map(dim => (
+                      <th key={dim} className="text-center text-xs font-sans font-medium text-muted-foreground pb-2 px-2 min-w-[70px]">{dim}</th>
+                    ))}
+                    <th className="text-center text-xs font-sans font-medium text-muted-foreground pb-2 px-2 min-w-[60px]">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {heatmapCompanies.map((c, i) => {
+                    const scores = [c._creditScore, c._levScore, c._olScore, c._sigScore]
+                    return (
+                      <tr key={c?.id ?? c?.name ?? i} className="border-t border-border/50">
+                        <td className="py-1.5 pr-4">
+                          <button
+                            onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}
+                            className="text-xs font-sans font-medium text-foreground hover:text-accent transition-colors text-left truncate max-w-[160px] block"
+                          >
+                            {c?.name ?? 'Unknown'}
+                          </button>
+                        </td>
+                        {scores.map((score, j) => {
+                          const colors = riskColor(score)
+                          return (
+                            <td key={j} className="py-1.5 px-1 text-center">
+                              <span className={`inline-flex items-center justify-center w-full py-1 rounded text-[10px] font-mono font-medium ${colors.bg} ${colors.text}`}>
+                                {riskLabel(score)}
+                              </span>
+                            </td>
+                          )
+                        })}
+                        <td className="py-1.5 px-1 text-center">
+                          <span className="text-xs font-mono font-semibold text-foreground">{Math.round(c._totalScore)}</span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* ── Sector Trends (from AI analysis) - shown first ── */}
-      {sectorTrends.length > 0 && (
-        <Card className="bg-card border-border border-l-4 border-l-accent">
-          <CardHeader className="pb-3">
+      {/* ── Row 3: Sector Risk (left) + Risk Trends (right) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Sector Risk Exposure */}
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiLightbulbLine className="w-4 h-4 text-accent" />
-              AI Sector Trends
+              <RiBuilding2Line className="w-4 h-4 text-accent" />
+              Sector Wallet-at-Risk
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-6 pb-6 overflow-x-auto">
+            <SectorRiskChart companies={companies} />
+          </CardContent>
+        </Card>
+
+        {/* Risk Trends */}
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiPulseLine className="w-4 h-4 text-accent" />
+              Portfolio Risk Trend (6M)
             </CardTitle>
           </CardHeader>
           <CardContent className="px-6 pb-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {sectorTrends.map((st: any, i: number) => (
-                <div key={i} className="p-3 rounded-lg border border-border bg-secondary/30">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="text-sm font-sans font-medium text-foreground">{st?.sector ?? 'Unknown'}</span>
-                    <Badge variant="outline" className="text-xs font-sans">{st?.trend ?? ''}</Badge>
-                  </div>
-                  <p className="text-xs font-sans text-muted-foreground">{st?.details ?? st?.impact ?? ''}</p>
-                </div>
-              ))}
+            <div className="flex justify-center">
+              <RiskTrendChart />
+            </div>
+            <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-xs font-sans text-muted-foreground">
+              <span>Score range: 0 (low) - 100 (high)</span>
+              <div className="flex items-center gap-1">
+                {RISK_TREND_DATA[RISK_TREND_DATA.length - 1].score > RISK_TREND_DATA[RISK_TREND_DATA.length - 2].score
+                  ? <><RiArrowUpLine className="w-3 h-3 text-red-500" /><span className="text-red-500 dark:text-red-400">Rising</span></>
+                  : RISK_TREND_DATA[RISK_TREND_DATA.length - 1].score < RISK_TREND_DATA[RISK_TREND_DATA.length - 2].score
+                    ? <><RiArrowDownLine className="w-3 h-3 text-emerald-500" /><span className="text-emerald-500 dark:text-emerald-400">Declining</span></>
+                    : <><RiSubtractLine className="w-3 h-3 text-muted-foreground" /><span>Stable</span></>
+                }
+              </div>
             </div>
           </CardContent>
         </Card>
-      )}
-
-      {/* ── Risk Company Cards ── */}
-      <div>
-        {filtered.length === 0 && (
-          <div className="text-center py-12">
-            <RiShieldCheckLine className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground font-sans">{deepLoading ? 'Analyzing knowledge base for risk signals...' : 'No companies match current filters.'}</p>
-          </div>
-        )}
-        <div className="space-y-4 pr-2">
-          {filtered.map((c: any) => {
-            const st = (c?.signal_type ?? '').toLowerCase()
-            const isCritical = st === 'critical'
-            const isWatch = st === 'watch'
-            const isNegOutlook = (c?.rating_outlook ?? '').toLowerCase() === 'negative'
-            const isHighLev = (c?.leverage_ratio ?? 0) > 3.0
-            const borderColor = isCritical ? 'border-l-red-500 dark:border-l-red-700' : isNegOutlook ? 'border-l-red-400 dark:border-l-red-800' : isWatch ? 'border-l-amber-400 dark:border-l-amber-700' : 'border-l-amber-300 dark:border-l-amber-800'
-            const risks = Array.isArray(c?.risks) ? c.risks : []
-            const contacts = Array.isArray(c?.key_contacts) ? c.key_contacts : []
-            const products = Array.isArray(c?.existing_products_likely) ? c.existing_products_likely : []
-            const aiInsights = aiRiskMap[(c?.name ?? '').toLowerCase()] ?? []
-
-            return (
-              <Card key={c?.id ?? c?.name} className={`group bg-card border-border border-l-[3px] ${borderColor}`}>
-                <CardContent className="p-5">
-                  {/* Row 1: Company identity + Signal */}
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-3">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="font-serif font-medium text-sm text-foreground">{c?.name ?? 'Unknown Company'}</h3>
-                        {c?.ticker && <span className="text-xs font-mono text-muted-foreground">{c.ticker}</span>}
-                      </div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant="outline" className="text-xs font-sans">{c?.sector ?? ''}</Badge>
-                        {c?.sub_sector && <span className="text-xs font-sans text-muted-foreground">{c.sub_sector}</span>}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {c?.signal && <Badge variant="outline" className="text-xs font-sans">{c.signal}</Badge>}
-                      <SignalTypeBadge signalType={c?.signal_type ?? ''} />
-                    </div>
-                  </div>
-
-                  {/* Row 2: Credit Ratings + Outlook + Leverage */}
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mb-3 p-3 rounded-lg bg-secondary/30 border border-border">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-sans text-muted-foreground">S&P:</span>
-                      <span className="text-xs font-sans font-medium text-foreground">{c?.sp_rating ?? 'NR'}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-sans text-muted-foreground">Moody&apos;s:</span>
-                      <span className="text-xs font-sans font-medium text-foreground">{c?.moodys_rating ?? 'NR'}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-sans text-muted-foreground">Fitch:</span>
-                      <span className="text-xs font-sans font-medium text-foreground">{c?.fitch_rating ?? 'NR'}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-sans text-muted-foreground">Outlook:</span>
-                      <OutlookBadge outlook={c?.rating_outlook ?? ''} />
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-sans text-muted-foreground">Leverage:</span>
-                      <LeverageIndicator ratio={c?.leverage_ratio ?? null} />
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-sans text-muted-foreground">Wallet:</span>
-                      <span className="text-xs font-mono font-medium text-foreground">{c?.wallet_estimate_gbp_m ?? 0}M</span>
-                    </div>
-                  </div>
-
-                  {/* AI-enriched insights (shown first) */}
-                  {aiInsights.length > 0 && (
-                    <div className="mb-3 p-2.5 rounded-lg bg-accent/5 border border-accent/20">
-                      <span className="text-xs font-sans text-accent uppercase tracking-wide">AI Analysis</span>
-                      <div className="mt-1 space-y-1.5">
-                        {aiInsights.map((ai: any, j: number) => (
-                          <div key={j} className="text-xs font-sans">
-                            <p className="text-foreground">{ai?.description ?? ''}</p>
-                            {ai?.recommended_action && <p className="text-accent mt-0.5">{ai.recommended_action}</p>}
-                            {ai?.source && <span className="text-muted-foreground">Source: {ai.source}</span>}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Risks list */}
-                  {risks.length > 0 && (
-                    <div className="mb-3">
-                      <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide">Risks</span>
-                      <div className="mt-1 space-y-1">
-                        {risks.map((r: string, j: number) => (
-                          <div key={j} className="flex items-start gap-2">
-                            <RiAlertLine className="w-3.5 h-3.5 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
-                            <span className="text-xs font-sans text-muted-foreground">{r}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Products at risk + Contacts + Review date */}
-                  <div className="flex flex-col sm:flex-row gap-4 text-xs font-sans">
-                    {products.length > 0 && (
-                      <div className="flex-1 min-w-0">
-                        <span className="text-muted-foreground uppercase tracking-wide flex items-center gap-1 mb-1">
-                          <RiShoppingBag2Line className="w-3 h-3" />Products at Risk
-                        </span>
-                        <div className="flex flex-wrap gap-1">
-                          {products.slice(0, 4).map((p: string, j: number) => (
-                            <span key={j} className="inline-flex px-1.5 py-0.5 rounded bg-secondary/50 text-muted-foreground border border-border">{p}</span>
-                          ))}
-                          {products.length > 4 && <span className="inline-flex px-1.5 py-0.5 rounded bg-secondary/50 text-muted-foreground border border-border">+{products.length - 4}</span>}
-                        </div>
-                      </div>
-                    )}
-                    {contacts.length > 0 && (
-                      <div className="min-w-0">
-                        <span className="text-muted-foreground uppercase tracking-wide flex items-center gap-1 mb-1">
-                          <RiUser3Line className="w-3 h-3" />Key Contacts
-                        </span>
-                        <div className="space-y-0.5">
-                          {contacts.slice(0, 2).map((ct: any, j: number) => (
-                            <p key={j} className="text-foreground">{ct?.name ?? ''} <span className="text-muted-foreground">({ct?.role ?? ''})</span></p>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                    {c?.annual_review_due && (
-                      <div className="min-w-0">
-                        <span className="text-muted-foreground uppercase tracking-wide flex items-center gap-1 mb-1">
-                          <RiCalendarLine className="w-3 h-3" />Annual Review
-                        </span>
-                        <p className="text-foreground">{c.annual_review_due}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Footer: RM notes + Investigate */}
-                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-border">
-                    {c?.rm_notes && <p className="text-xs font-sans text-muted-foreground italic flex-1 mr-2 line-clamp-2">{c.rm_notes}</p>}
-                    <Button variant="ghost" size="sm" className="font-sans text-xs text-accent flex-shrink-0" onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}>
-                      <RiArrowRightLine className="w-3 h-3 mr-1" />Investigate
-                    </Button>
-                  </div>
-
-                  {/* Agentic Action Buttons */}
-                  <div className="mt-2 pt-2 border-t border-border/50 flex flex-wrap gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                    <button onClick={() => runAction(c, 'deep_risk')} disabled={modalState.loading} className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-sans bg-red-50 text-red-700 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/30 transition-colors border border-red-200 dark:border-red-800/50 disabled:opacity-50">
-                      <RiShieldCheckLine className="w-3 h-3" />Deep Risk Analysis
-                    </button>
-                    <button onClick={() => runAction(c, 'hedge_strategy')} disabled={modalState.loading} className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-sans bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:hover:bg-amber-900/30 transition-colors border border-amber-200 dark:border-amber-800/50 disabled:opacity-50">
-                      <RiLightbulbLine className="w-3 h-3" />Hedge Strategy
-                    </button>
-                    <button onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })} className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-sans bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/30 transition-colors border border-blue-200 dark:border-blue-800/50">
-                      <RiArrowRightLine className="w-3 h-3" />View 360
-                    </button>
-                  </div>
-
-                  {/* Agent result now shown in modal */}
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
       </div>
 
-      {/* ── High Leverage Watch List ── */}
-      {highLeverageCompanies.length > 0 && typeFilter === 'all' && (
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiLineChartLine className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              High Leverage Watch List (&gt;3.0x)
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-6 pb-6">
-            <div className="space-y-2">
-              {highLeverageCompanies.map((c: any) => (
-                <div key={c?.id ?? c?.name} className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-secondary/20">
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm font-sans font-medium text-foreground">{c?.name ?? ''}</span>
-                    <Badge variant="outline" className="text-xs font-sans">{c?.sector ?? ''}</Badge>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <LeverageIndicator ratio={c?.leverage_ratio ?? null} />
-                    <span className="text-xs font-sans text-muted-foreground">{c?.sp_rating ?? 'NR'}</span>
-                    <Button variant="ghost" size="sm" className="font-sans text-xs text-accent" onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}>
-                      <RiArrowRightLine className="w-3 h-3" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
+      {/* ── Row 4: Watch List ── */}
+      <Card className="bg-card border-border">
+        <CardHeader className="pb-2">
+          <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+            <RiFlagLine className="w-4 h-4 text-red-500 dark:text-red-400" />
+            Watch List
+            {watchListCompanies.length > 0 && (
+              <Badge variant="outline" className="text-xs font-sans ml-1">{watchListCompanies.length}</Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-6 pb-6">
+          {watchListCompanies.length === 0 ? (
+            <div className="text-center py-8">
+              <RiShieldCheckLine className="w-10 h-10 text-emerald-500 dark:text-emerald-400 mx-auto mb-2" />
+              <p className="text-sm font-sans text-muted-foreground">No companies currently on watch list.</p>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {watchListCompanies.map((c) => {
+                const st = (c?.signal_type ?? '').toLowerCase()
+                const isCritical = st === 'critical'
+                const borderAccent = isCritical ? 'border-l-red-500 dark:border-l-red-700' : st === 'watch' ? 'border-l-amber-400 dark:border-l-amber-600' : 'border-l-orange-400 dark:border-l-orange-600'
+                const risks = Array.isArray(c?.risks) ? c.risks : []
+                const topRisk = risks[0] ?? null
+                const signalBg = isCritical ? 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800' : st === 'watch' ? 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800' : 'bg-orange-100 text-orange-700 border-orange-200 dark:bg-orange-900/30 dark:text-orange-400 dark:border-orange-800'
+                const signalLabel = isCritical ? 'Critical' : st === 'watch' ? 'Watch' : (c?.signal_type ?? 'Flag')
+
+                return (
+                  <div key={c?.id ?? c?.name} className={`rounded-lg border border-border bg-card border-l-[3px] ${borderAccent} p-3`}>
+                    {/* Company name + signal badge */}
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <div className="min-w-0">
+                        <h4 className="font-serif text-sm font-medium text-foreground truncate">{c?.name ?? 'Unknown'}</h4>
+                        <span className="text-[10px] font-sans text-muted-foreground">{c?.sector ?? ''}</span>
+                      </div>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border flex-shrink-0 ${signalBg}`}>
+                        {signalLabel}
+                      </span>
+                    </div>
+
+                    {/* Compact metrics row */}
+                    <div className="flex items-center gap-3 mb-2 text-xs font-sans">
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">Rating:</span>
+                        <span className="font-medium text-foreground">{c?.sp_rating ?? 'NR'}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">Lev:</span>
+                        <span className={`font-mono font-medium ${(c?.leverage_ratio ?? 0) > 3 ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>
+                          {c?.leverage_ratio != null ? `${c.leverage_ratio.toFixed(1)}x` : 'N/A'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">Outlook:</span>
+                        <span className={`font-medium ${(c?.rating_outlook ?? '').toLowerCase() === 'negative' ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>
+                          {c?.rating_outlook ?? 'N/A'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Top risk */}
+                    {topRisk && (
+                      <div className="flex items-start gap-1.5 mb-3">
+                        <RiAlertLine className="w-3 h-3 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
+                        <span className="text-[11px] font-sans text-muted-foreground line-clamp-2">{topRisk}</span>
+                      </div>
+                    )}
+
+                    {/* Action buttons */}
+                    <div className="flex items-center gap-1.5 pt-2 border-t border-border/50">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="font-sans text-xs text-accent h-7 px-2"
+                        onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}
+                      >
+                        <RiSearchEyeLine className="w-3 h-3 mr-1" />Investigate
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="font-sans text-xs text-red-600 dark:text-red-400 h-7 px-2"
+                        onClick={() => runAction(c, 'deep_risk')}
+                        disabled={modalState.loading}
+                      >
+                        <RiShieldCheckLine className="w-3 h-3 mr-1" />Risk AI
+                      </Button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Agent Result Modal */}
       <AgentResultModal state={modalState} onClose={closeModal} />
