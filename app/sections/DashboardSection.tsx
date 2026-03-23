@@ -679,16 +679,22 @@ export default function DashboardSection({
                   return (
                     <div
                       key={`news-${i}`}
-                      className="min-w-[280px] max-w-[320px] flex-shrink-0 bg-secondary/20 border border-border rounded-xl p-4 hover:bg-secondary/40 hover:shadow-md cursor-pointer transition-all"
-                      onClick={() => {
-                        if (item.company) onCompanyClick({ company_name: item.company, sector: item.sector })
-                      }}
+                      className="min-w-[280px] max-w-[320px] flex-shrink-0 bg-secondary/20 border border-border rounded-xl p-4 hover:bg-secondary/40 hover:shadow-md transition-all"
                     >
                       <div className="flex items-start gap-2 mb-2">
                         <RiNewspaperLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
                         <p className="text-sm font-sans text-foreground leading-snug line-clamp-2">{item.headline}</p>
                       </div>
                       <p className="text-[11px] font-sans text-muted-foreground mt-1 line-clamp-1">{item.impact}</p>
+                      {item.company && (
+                        <button
+                          onClick={() => onCompanyClick({ company_name: item.company, sector: item.sector })}
+                          className="inline-flex items-center gap-1 mt-2.5 text-xs font-sans text-accent hover:underline transition-colors"
+                        >
+                          Read more
+                          <RiArrowRightSLine className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   )
                 })}
