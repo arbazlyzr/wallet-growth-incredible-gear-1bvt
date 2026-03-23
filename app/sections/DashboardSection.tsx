@@ -18,7 +18,8 @@ import {
   RiCheckboxCircleLine, RiErrorWarningLine,
   RiArrowDownLine,
   RiBuilding2Line,
-  RiInformationLine
+  RiInformationLine,
+  RiExternalLinkLine
 } from 'react-icons/ri'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
@@ -106,7 +107,7 @@ function getSectorHexColor(sector: string): string {
 function InfoTooltip({ text }: { text: string }) {
   const [show, setShow] = React.useState(false)
   return (
-    <span className="relative inline-flex ml-1.5 z-20">
+    <span className="relative inline-flex ml-1.5" style={{ zIndex: show ? 100 : 20 }}>
       <button
         onMouseEnter={() => setShow(true)}
         onMouseLeave={() => setShow(false)}
@@ -116,7 +117,7 @@ function InfoTooltip({ text }: { text: string }) {
         i
       </button>
       {show && (
-        <div className="fixed z-[100] w-56 p-2.5 rounded-lg bg-card border border-border shadow-xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none" style={{ transform: 'translate(-50%, -100%)', marginTop: '-8px', left: '50%', bottom: 'auto', top: 'auto', position: 'absolute' }}>
+        <div className="absolute left-1/2 bottom-full mb-2 w-56 p-2.5 rounded-lg bg-card border border-border shadow-2xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none" style={{ transform: 'translateX(-50%)', zIndex: 9999 }}>
           {text}
           <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-card border-r border-b border-border transform rotate-45 -mt-1" />
         </div>
@@ -125,13 +126,14 @@ function InfoTooltip({ text }: { text: string }) {
   )
 }
 
-// ── SVG Pie Chart Component (with company hover) ──
+// ── SVG Pie Chart Component (with drill-down and sector comparisons) ──
 function SectorPieChart({ data, totalWalletValue, portfolioCompanies }: { data: { sector: string; count: number; wallet: number; percentage: number }[]; totalWalletValue: number; portfolioCompanies?: PortfolioCompany[] }) {
   const [hoveredIndex, setHoveredIndex] = React.useState<number | null>(null)
-  const cx = 100
-  const cy = 100
-  const outerRadius = 90
-  const innerRadius = 55
+  const [expandedSector, setExpandedSector] = React.useState<string | null>(null)
+  const cx = 90
+  const cy = 90
+  const outerRadius = 80
+  const innerRadius = 50
 
   if (data.length === 0) return <p className="text-sm text-muted-foreground font-sans">No sector data available.</p>
 
@@ -169,115 +171,127 @@ function SectorPieChart({ data, totalWalletValue, portfolioCompanies }: { data: 
 
     const midAngle = (startAngle + endAngle) / 2
     const midRad = (midAngle * Math.PI) / 180
-    const tooltipX = cx + (outerRadius + 30) * Math.cos(midRad)
-    const tooltipY = cy + (outerRadius + 30) * Math.sin(midRad)
-    const explodeX = 5 * Math.cos(midRad)
-    const explodeY = 5 * Math.sin(midRad)
+    const explodeX = 4 * Math.cos(midRad)
+    const explodeY = 4 * Math.sin(midRad)
 
-    return { pathD, color: getSectorHexColor(s.sector), sector: s.sector, percentage: s.percentage, wallet: s.wallet, count: s.count, index: i, midAngle, tooltipX, tooltipY, explodeX, explodeY }
+    return { pathD, color: getSectorHexColor(s.sector), sector: s.sector, percentage: s.percentage, wallet: s.wallet, count: s.count, index: i, explodeX, explodeY }
   })
 
-  // Get company names for hovered sector
-  const hoveredSectorCompanies = hoveredIndex !== null && arcs[hoveredIndex]
-    ? (Array.isArray(portfolioCompanies)
-      ? portfolioCompanies
-          .filter(c => (c?.sector ?? '') === arcs[hoveredIndex].sector)
-          .map(c => c?.name ?? '')
-          .filter(Boolean)
-      : [])
-    : []
+  // Get companies for a given sector
+  const getCompaniesInSector = (sector: string) => {
+    if (!Array.isArray(portfolioCompanies)) return []
+    return portfolioCompanies
+      .filter(c => (c?.sector ?? '') === sector)
+      .map(c => ({ name: c?.name ?? '', wallet: c?.wallet_estimate_gbp_m ?? 0, bankShare: c?.bank_share_est_pct ?? 0, gap: c?.cross_sell_gap_gbp_m ?? 0 }))
+      .sort((a, b) => b.wallet - a.wallet)
+  }
+
+  const maxCount = data.length > 0 ? Math.max(...data.map(s => s.count)) : 1
 
   return (
-    <div className="flex flex-col items-center gap-2">
-      <div className="relative">
-        <svg viewBox="-20 -20 240 240" width="240" height="240" className="drop-shadow-sm">
-          <defs>
-            <filter id="donutCenterShadow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="1" stdDeviation="2" floodColor="rgba(0,0,0,0.18)" floodOpacity="1" />
-            </filter>
-          </defs>
-          {arcs.map((arc) => (
-            <path
-              key={arc.index}
-              d={arc.pathD}
-              fill={arc.color}
-              stroke="var(--card)"
-              strokeWidth="1.5"
-              className="transition-all duration-300 cursor-pointer"
-              style={{ filter: hoveredIndex === arc.index ? 'brightness(1.12) saturate(1.15)' : 'none' }}
-              opacity={hoveredIndex === null ? 0.92 : hoveredIndex === arc.index ? 1 : 0.35}
-              transform={hoveredIndex === arc.index ? `translate(${arc.explodeX}, ${arc.explodeY})` : ''}
-              onMouseEnter={() => setHoveredIndex(arc.index)}
-              onMouseLeave={() => setHoveredIndex(null)}
-            />
-          ))}
-          <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground font-serif text-[13px] font-semibold" filter="url(#donutCenterShadow)">{`\u00A3${totalWalletValue}M`}</text>
-          <text x={cx} y={cx + 10} textAnchor="middle" className="fill-muted-foreground font-sans text-[8px]" filter="url(#donutCenterShadow)">Total Wallet</text>
-          {hoveredIndex !== null && arcs[hoveredIndex] && (
-            <g className="pointer-events-none">
-              <rect
-                x={arcs[hoveredIndex].tooltipX - 72}
-                y={arcs[hoveredIndex].tooltipY - 20}
-                width={144}
-                height={38}
-                rx={6}
-                fill="var(--card)"
-                stroke="var(--border)"
-                strokeWidth={1}
-                filter="drop-shadow(0 2px 4px rgba(0,0,0,0.12))"
+    <div className="space-y-3">
+      {/* Chart + Legend side by side */}
+      <div className="flex items-start gap-4">
+        {/* Donut Chart - Compact */}
+        <div className="flex-shrink-0">
+          <svg viewBox="-10 -10 200 200" width="180" height="180" className="drop-shadow-sm">
+            {arcs.map((arc) => (
+              <path
+                key={arc.index}
+                d={arc.pathD}
+                fill={arc.color}
+                stroke="var(--card)"
+                strokeWidth="1.5"
+                className="transition-all duration-300 cursor-pointer"
+                style={{ filter: hoveredIndex === arc.index ? 'brightness(1.12) saturate(1.15)' : 'none' }}
+                opacity={hoveredIndex === null ? 0.92 : hoveredIndex === arc.index ? 1 : 0.3}
+                transform={hoveredIndex === arc.index ? `translate(${arc.explodeX}, ${arc.explodeY})` : ''}
+                onMouseEnter={() => setHoveredIndex(arc.index)}
+                onMouseLeave={() => setHoveredIndex(null)}
+                onClick={() => setExpandedSector(expandedSector === arc.sector ? null : arc.sector)}
               />
-              <text
-                x={arcs[hoveredIndex].tooltipX}
-                y={arcs[hoveredIndex].tooltipY - 4}
-                textAnchor="middle"
-                className="fill-foreground font-sans"
-                style={{ fontSize: '11px', fontWeight: 600 }}
+            ))}
+            <text x={cx} y={cy - 4} textAnchor="middle" className="fill-foreground font-serif text-[13px] font-semibold">{`\u00A3${totalWalletValue}M`}</text>
+            <text x={cx} y={cy + 9} textAnchor="middle" className="fill-muted-foreground font-sans text-[7px]">Total Wallet</text>
+          </svg>
+        </div>
+
+        {/* Legend with Mini Bars */}
+        <div className="flex-1 space-y-1.5 min-w-0">
+          {data.map((s, i) => {
+            const isHovered = hoveredIndex === i
+            const isExpanded = expandedSector === s.sector
+            const barWidth = maxCount > 0 ? (s.count / maxCount) * 100 : 0
+            return (
+              <div
+                key={i}
+                className={`rounded-lg px-2 py-1.5 cursor-pointer transition-all duration-200 ${isHovered || isExpanded ? 'bg-secondary/40' : 'hover:bg-secondary/20'}`}
+                onMouseEnter={() => setHoveredIndex(i)}
+                onMouseLeave={() => setHoveredIndex(null)}
+                onClick={() => setExpandedSector(isExpanded ? null : s.sector)}
               >
-                {`${arcs[hoveredIndex].sector}: \u00A3${arcs[hoveredIndex].wallet}M (${arcs[hoveredIndex].percentage}%)`}
-              </text>
-              <text
-                x={arcs[hoveredIndex].tooltipX}
-                y={arcs[hoveredIndex].tooltipY + 12}
-                textAnchor="middle"
-                className="fill-muted-foreground font-sans"
-                style={{ fontSize: '9px' }}
-              >
-                {`${arcs[hoveredIndex].count} companies`}
-              </text>
-            </g>
-          )}
-        </svg>
+                <div className="flex items-center gap-2">
+                  <div
+                    className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
+                    style={{ backgroundColor: getSectorHexColor(s.sector), transform: isHovered ? 'scale(1.2)' : 'scale(1)', transition: 'transform 0.2s' }}
+                  />
+                  <span className={`text-xs font-sans truncate flex-1 ${isHovered ? 'text-foreground font-medium' : 'text-foreground'}`}>{s.sector}</span>
+                  <span className="text-[10px] font-mono text-muted-foreground flex-shrink-0">{s.count}</span>
+                  <span className={`text-[10px] font-mono font-medium flex-shrink-0 ${getSectorTextColor(s.sector)}`}>{s.percentage}%</span>
+                  <span className="text-[10px] font-mono text-muted-foreground flex-shrink-0">{`\u00A3${s.wallet}M`}</span>
+                </div>
+                {/* Mini horizontal bar showing company count proportion */}
+                <div className="mt-1 h-1 bg-secondary/30 rounded-full overflow-hidden ml-4">
+                  <div className="h-full rounded-full transition-all duration-300" style={{ width: `${barWidth}%`, backgroundColor: getSectorHexColor(s.sector), opacity: isHovered ? 1 : 0.6 }} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
       </div>
 
-      <div className="w-full grid grid-cols-2 gap-x-4 gap-y-2">
-        {data.map((s, i) => (
-          <div
-            key={i}
-            className={`flex items-center gap-2 py-1.5 px-2 rounded-md cursor-pointer transition-all duration-200 border-l-[3px] ${hoveredIndex === i ? 'bg-secondary/60 shadow-sm' : 'hover:bg-secondary/30'}`}
-            style={{ borderLeftColor: hoveredIndex === i || hoveredIndex === null ? getSectorHexColor(s.sector) : `${getSectorHexColor(s.sector)}50` }}
-            onMouseEnter={() => setHoveredIndex(i)}
-            onMouseLeave={() => setHoveredIndex(null)}
-          >
-            <div
-              className={`w-2.5 h-2.5 rounded-sm flex-shrink-0 transition-transform duration-200 ${hoveredIndex === i ? 'scale-125' : ''}`}
-              style={{ backgroundColor: getSectorHexColor(s.sector) }}
-            />
-            <div className="min-w-0 flex-1 flex items-center justify-between gap-1">
-              <span className={`text-xs font-sans truncate transition-colors duration-200 ${hoveredIndex === i ? 'text-foreground font-medium' : 'text-foreground'}`}>{s.sector}</span>
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <span className="text-[10px] font-mono text-muted-foreground">{s.count}</span>
-                <span className={`text-[10px] font-mono font-medium ${getSectorTextColor(s.sector)}`}>{s.percentage}%</span>
+      {/* Expanded Sector Drill-Down */}
+      {expandedSector && (() => {
+        const sectorCompanies = getCompaniesInSector(expandedSector)
+        if (sectorCompanies.length === 0) return null
+        const maxSectorWallet = sectorCompanies.length > 0 ? sectorCompanies[0].wallet : 1
+        return (
+          <div className="p-3 rounded-lg border border-accent/20 bg-accent/5">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: getSectorHexColor(expandedSector) }} />
+                <span className="text-xs font-sans font-medium text-foreground">{expandedSector}</span>
+                <span className="text-[10px] font-sans text-muted-foreground">{sectorCompanies.length} companies</span>
               </div>
+              <button onClick={() => setExpandedSector(null)} className="text-[10px] font-sans text-muted-foreground hover:text-foreground transition-colors">Close</button>
+            </div>
+            <div className="space-y-1.5">
+              {sectorCompanies.map((comp, ci) => (
+                <div key={ci} className="flex items-center gap-2">
+                  <span className="text-xs font-sans text-foreground min-w-[120px] truncate">{comp.name}</span>
+                  <div className="flex-1 h-2 bg-secondary/30 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full transition-all duration-300" style={{ width: `${maxSectorWallet > 0 ? (comp.wallet / maxSectorWallet) * 100 : 0}%`, backgroundColor: getSectorHexColor(expandedSector), opacity: 0.7 }} />
+                  </div>
+                  <span className="text-[10px] font-mono text-foreground flex-shrink-0">{`\u00A3${comp.wallet}M`}</span>
+                  <span className="text-[10px] font-mono text-muted-foreground flex-shrink-0">{comp.bankShare}%</span>
+                </div>
+              ))}
             </div>
           </div>
-        ))}
-      </div>
+        )
+      })()}
 
-      {/* Hovered sector company names */}
-      {hoveredIndex !== null && arcs[hoveredIndex] && hoveredSectorCompanies.length > 0 && (
-        <div className="w-full px-2 py-2 rounded-lg bg-secondary/30 border border-border">
-          <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">Companies in {arcs[hoveredIndex].sector}:</span>
-          <p className="text-xs font-sans text-foreground mt-0.5">{hoveredSectorCompanies.join(', ')}</p>
+      {/* Hovered sector quick info */}
+      {hoveredIndex !== null && arcs[hoveredIndex] && !expandedSector && (
+        <div className="px-3 py-2 rounded-lg bg-secondary/30 border border-border">
+          <div className="flex items-center gap-2">
+            <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: arcs[hoveredIndex].color }} />
+            <span className="text-xs font-sans font-medium text-foreground">{arcs[hoveredIndex].sector}</span>
+            <span className="text-[10px] font-sans text-muted-foreground ml-auto">Click to drill down</span>
+          </div>
+          <p className="text-xs font-sans text-muted-foreground mt-0.5">
+            {arcs[hoveredIndex].count} companies | {`\u00A3${arcs[hoveredIndex].wallet}M`} wallet | {arcs[hoveredIndex].percentage}% of portfolio
+          </p>
         </div>
       )}
     </div>
@@ -325,10 +339,11 @@ function SkeletonDashboard() {
   )
 }
 
-// ── Portfolio Health Score (Enhanced Gauge + Multi-Metric) ──────────────────────────
+// ── Portfolio Health Score (Enhanced Gauge + Radial Sub-Scores + Expandable Drivers) ──────────────────────────
 function PortfolioHealthScore({ companies, riskCompanies }: { companies: PortfolioCompany[]; riskCompanies: PortfolioCompany[] }) {
   const [gaugeHovered, setGaugeHovered] = useState(false)
   const [hoveredMetric, setHoveredMetric] = useState<number | null>(null)
+  const [expandedDriver, setExpandedDriver] = useState<number | null>(null)
 
   if (!Array.isArray(companies) || companies.length === 0) {
     return <p className="text-sm text-muted-foreground font-sans">No portfolio data available.</p>
@@ -342,7 +357,6 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
   const opportunityCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'opportunity').length
   const activeCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'active').length
 
-  // Sub-scores for multi-dimension analysis
   const creditScore = Math.max(0, Math.min(100, 90 - criticalCount * 20 - watchCount * 10 - negOutlookCount * 12))
   const leverageScore = Math.max(0, Math.min(100, 95 - highLeverageCount * 15))
   const growthScore = Math.max(0, Math.min(100, 50 + opportunityCount * 6 + activeCount * 4))
@@ -351,41 +365,30 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
     return Math.min(sectors.size * 12, 100)
   })()))
 
-  // Composite score
   let score = Math.round(creditScore * 0.35 + leverageScore * 0.2 + growthScore * 0.25 + diversificationScore * 0.2)
   score = Math.max(0, Math.min(100, score))
 
-  // Color and label
-  let color = '#10b981'
   let label = 'Healthy'
   let labelBg = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-  let gradientFrom = '#34d399' // emerald-400
-  let gradientTo = '#059669'   // emerald-600
-  let glowColor = 'rgba(16,185,129,0.45)'
+  let gradientFrom = '#34d399'
+  let gradientTo = '#059669'
   if (score < 45) {
-    color = '#ef4444'; label = 'At Risk'; labelBg = 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-    gradientFrom = '#f87171'; gradientTo = '#dc2626'; glowColor = 'rgba(239,68,68,0.45)'
-  } else if (score < 65) {
-    color = '#f59e0b'; label = 'Moderate'; labelBg = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-    gradientFrom = '#fbbf24'; gradientTo = '#d97706'; glowColor = 'rgba(245,158,11,0.4)'
+    label = 'At Risk'; labelBg = 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+    gradientFrom = '#f87171'; gradientTo = '#dc2626'
   } else if (score < 70) {
-    color = '#f59e0b'; label = 'Moderate'; labelBg = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
-    gradientFrom = '#fbbf24'; gradientTo = '#d97706'; glowColor = 'rgba(245,158,11,0.4)'
+    label = 'Moderate'; labelBg = 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
+    gradientFrom = '#fbbf24'; gradientTo = '#d97706'
   } else if (score < 80) {
-    color = '#3b82f6'; label = 'Good'; labelBg = 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
-    gradientFrom = '#34d399'; gradientTo = '#059669'; glowColor = 'rgba(16,185,129,0.45)'
+    label = 'Good'; labelBg = 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+    gradientFrom = '#60a5fa'; gradientTo = '#2563eb'
   }
 
-  // SVG semicircular gauge
-  const cx = 120
-  const cy = 110
-  const r = 85
-  const startAngle = -210
-  const endAngle = 30
-  const totalArc = endAngle - startAngle // 240 degrees
+  // SVG gauge helpers
+  const cx = 120, cy = 110, r = 85
+  const startAngle = -210, endAngle = 30
+  const totalArc = endAngle - startAngle
   const scoreAngle = startAngle + (score / 100) * totalArc
 
-  // Create gauge arc path
   function polarToCartesian(centerX: number, centerY: number, radius: number, angleDeg: number) {
     const angleRad = (angleDeg * Math.PI) / 180
     return { x: centerX + radius * Math.cos(angleRad), y: centerY + radius * Math.sin(angleRad) }
@@ -399,12 +402,8 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
 
   const bgArc = describeArc(cx, cy, r, startAngle, endAngle)
   const scoreArc = describeArc(cx, cy, r, startAngle, scoreAngle)
-
-  // Needle position
   const needleEnd = polarToCartesian(cx, cy, r - 18, scoreAngle)
   const needleInner = polarToCartesian(cx, cy, 15, scoreAngle)
-
-  // Tick marks for the gauge
   const ticks = [0, 25, 50, 75, 100].map(val => {
     const angle = startAngle + (val / 100) * totalArc
     const outer = polarToCartesian(cx, cy, r + 8, angle)
@@ -413,230 +412,143 @@ function PortfolioHealthScore({ companies, riskCompanies }: { companies: Portfol
     return { val, outer, inner, labelPos }
   })
 
-  // Helper to produce gradient string from a flat hex color
-  function barGradient(hex: string): string {
-    const gradients: Record<string, string> = {
-      '#10b981': 'linear-gradient(90deg, #34d399 0%, #059669 100%)',
-      '#f59e0b': 'linear-gradient(90deg, #fbbf24 0%, #d97706 100%)',
-      '#ef4444': 'linear-gradient(90deg, #f87171 0%, #dc2626 100%)',
-      '#3b82f6': 'linear-gradient(90deg, #60a5fa 0%, #2563eb 100%)',
-    }
-    return gradients[hex] || `linear-gradient(90deg, ${hex}, ${hex})`
-  }
-
-  // Sub-metric bars
   const subMetrics = [
-    { label: 'Credit Quality', score: creditScore, color: creditScore >= 70 ? '#10b981' : creditScore >= 50 ? '#f59e0b' : '#ef4444', tooltip: `Based on S&P ratings and outlook across ${total} companies. ${criticalCount} critical signals and ${negOutlookCount} negative outlooks reduce this score.` },
-    { label: 'Leverage Health', score: leverageScore, color: leverageScore >= 70 ? '#10b981' : leverageScore >= 50 ? '#f59e0b' : '#ef4444', tooltip: `Measures debt-to-EBITDA ratios. ${highLeverageCount} companies exceed 3.0x leverage threshold, reducing portfolio health.` },
-    { label: 'Growth Pipeline', score: growthScore, color: growthScore >= 70 ? '#10b981' : growthScore >= 50 ? '#3b82f6' : '#f59e0b', tooltip: `Scores opportunity signals and active deal pipeline. ${opportunityCount} growth opportunities and ${activeCount} active engagements contribute positively.` },
-    { label: 'Diversification', score: diversificationScore, color: diversificationScore >= 70 ? '#10b981' : diversificationScore >= 50 ? '#3b82f6' : '#f59e0b', tooltip: `Measures sector concentration risk. Portfolio spans ${new Set(companies.map(c => c?.sector ?? '')).size} sectors. Higher diversity reduces concentration risk.` },
+    { label: 'Credit Quality', score: creditScore, weight: 35, color: creditScore >= 70 ? '#10b981' : creditScore >= 50 ? '#f59e0b' : '#ef4444', icon: <RiShieldCheckLine className="w-3.5 h-3.5" />, tooltip: `Based on S&P ratings and outlook across ${total} companies. ${criticalCount} critical signals and ${negOutlookCount} negative outlooks.`, details: companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical' || (c?.rating_outlook ?? '').toLowerCase() === 'negative').map(c => c?.name ?? '').filter(Boolean) },
+    { label: 'Leverage Health', score: leverageScore, weight: 20, color: leverageScore >= 70 ? '#10b981' : leverageScore >= 50 ? '#f59e0b' : '#ef4444', icon: <RiBarChartBoxLine className="w-3.5 h-3.5" />, tooltip: `Debt-to-EBITDA ratios. ${highLeverageCount} companies exceed 3.0x threshold.`, details: companies.filter(c => (c?.leverage_ratio ?? 0) > 3.0).map(c => `${c?.name} (${c?.leverage_ratio?.toFixed(1)}x)`).filter(Boolean) },
+    { label: 'Growth Pipeline', score: growthScore, weight: 25, color: growthScore >= 70 ? '#10b981' : growthScore >= 50 ? '#3b82f6' : '#f59e0b', icon: <RiLineChartLine className="w-3.5 h-3.5" />, tooltip: `${opportunityCount} growth opportunities and ${activeCount} active engagements.`, details: companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'opportunity').map(c => c?.name ?? '').filter(Boolean) },
+    { label: 'Diversification', score: diversificationScore, weight: 20, color: diversificationScore >= 70 ? '#10b981' : diversificationScore >= 50 ? '#3b82f6' : '#f59e0b', icon: <RiStackLine className="w-3.5 h-3.5" />, tooltip: `Portfolio spans ${new Set(companies.map(c => c?.sector ?? '')).size} sectors.`, details: Array.from(new Set(companies.map(c => c?.sector ?? '').filter(Boolean))) },
   ]
 
+  // Radial sub-score chart helpers
+  const radialCx = 60, radialCy = 60, radialR = 48
+  function describeRadialArc(centerX: number, centerY: number, radius: number, startDeg: number, endDeg: number) {
+    const s = polarToCartesian(centerX, centerY, radius, endDeg - 90)
+    const e = polarToCartesian(centerX, centerY, radius, startDeg - 90)
+    const large = endDeg - startDeg > 180 ? 1 : 0
+    return `M ${s.x} ${s.y} A ${radius} ${radius} 0 ${large} 0 ${e.x} ${e.y}`
+  }
+
   return (
-    <div className="space-y-5">
-      {/* Gauge Chart */}
-      <div className="flex flex-col items-center">
-        <svg
-          viewBox="0 0 240 155"
-          className="w-full max-w-[280px] h-auto cursor-pointer"
-          preserveAspectRatio="xMidYMid meet"
-          onMouseEnter={() => setGaugeHovered(true)}
-          onMouseLeave={() => setGaugeHovered(false)}
-        >
-          {/* Gradient definitions */}
-          <defs>
-            <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#ef4444" />
-              <stop offset="35%" stopColor="#f59e0b" />
-              <stop offset="60%" stopColor="#3b82f6" />
-              <stop offset="100%" stopColor="#10b981" />
-            </linearGradient>
-            <linearGradient id="healthScoreGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor={gradientFrom} />
-              <stop offset="100%" stopColor={gradientTo} />
-            </linearGradient>
-            <filter id="gaugeShadow" x="-5%" y="-5%" width="110%" height="110%">
-              <feDropShadow dx="0" dy="1" stdDeviation="2" floodOpacity="0.15" />
-            </filter>
-            <filter id="healthGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="3" result="blur" />
-              <feFlood floodColor={glowColor} result="glowColor" />
-              <feComposite in="glowColor" in2="blur" operator="in" result="softGlow" />
-              <feMerge>
-                <feMergeNode in="softGlow" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
+    <div className="space-y-4">
+      {/* Main Gauge + Radial Sub-Scores side by side */}
+      <div className="flex flex-col xl:flex-row items-center xl:items-start gap-4">
+        {/* Gauge */}
+        <div className="flex flex-col items-center flex-shrink-0">
+          <svg
+            viewBox="0 0 240 155"
+            className="w-full max-w-[240px] h-auto cursor-pointer"
+            preserveAspectRatio="xMidYMid meet"
+            onMouseEnter={() => setGaugeHovered(true)}
+            onMouseLeave={() => setGaugeHovered(false)}
+          >
+            <defs>
+              <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#ef4444" />
+                <stop offset="35%" stopColor="#f59e0b" />
+                <stop offset="60%" stopColor="#3b82f6" />
+                <stop offset="100%" stopColor="#10b981" />
+              </linearGradient>
+              <linearGradient id="healthScoreGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor={gradientFrom} />
+                <stop offset="100%" stopColor={gradientTo} />
+              </linearGradient>
+              <filter id="healthGlow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+            </defs>
+            <path d={bgArc} fill="none" stroke="var(--secondary)" strokeWidth="14" strokeLinecap="round" />
+            <path d={bgArc} fill="none" stroke="url(#gaugeGrad)" strokeWidth="14" strokeLinecap="round" opacity="0.15" />
+            <path d={scoreArc} fill="none" stroke="url(#healthScoreGradient)" strokeWidth="14" strokeLinecap="round" filter="url(#healthGlow)" className="transition-all duration-1000 ease-out" />
+            {ticks.map((tick) => (
+              <g key={tick.val}>
+                <line x1={tick.inner.x} y1={tick.inner.y} x2={tick.outer.x} y2={tick.outer.y} stroke="var(--muted-foreground)" strokeWidth="1" opacity="0.4" />
+                <text x={tick.labelPos.x} y={tick.labelPos.y} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground font-mono text-[8px]">{tick.val}</text>
+              </g>
+            ))}
+            <line x1={needleInner.x} y1={needleInner.y} x2={needleEnd.x} y2={needleEnd.y} stroke="var(--foreground)" strokeWidth="2.5" strokeLinecap="round" className="transition-all duration-1000 ease-out" />
+            <circle cx={cx} cy={cy} r="6" fill="var(--foreground)" />
+            <circle cx={cx} cy={cy} r="3" fill="var(--card)" />
+            <text x={cx} y={cy + 30} textAnchor="middle" className="fill-foreground font-serif text-[32px] font-bold">{score}</text>
+            <text x={cx} y={cy + 44} textAnchor="middle" className="fill-muted-foreground font-sans text-[9px] uppercase tracking-widest">/100</text>
+          </svg>
+          <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-sans font-medium ${labelBg} -mt-1`}>{label}</span>
+        </div>
 
-          {/* Background arc */}
-          <path d={bgArc} fill="none" stroke="var(--secondary)" strokeWidth="14" strokeLinecap="round" />
-
-          {/* Colored arc (gradient) */}
-          <path d={bgArc} fill="none" stroke="url(#gaugeGrad)" strokeWidth="14" strokeLinecap="round" opacity="0.2" />
-
-          {/* Score arc with gradient and glow */}
-          <path d={scoreArc} fill="none" stroke="url(#healthScoreGradient)" strokeWidth="14" strokeLinecap="round" filter="url(#healthGlow)" className="transition-all duration-1000 ease-out" />
-
-          {/* Tick marks */}
-          {ticks.map((tick) => (
-            <g key={tick.val}>
-              <line x1={tick.inner.x} y1={tick.inner.y} x2={tick.outer.x} y2={tick.outer.y} stroke="var(--muted-foreground)" strokeWidth="1" opacity="0.4" />
-              <text x={tick.labelPos.x} y={tick.labelPos.y} textAnchor="middle" dominantBaseline="middle" className="fill-muted-foreground font-mono text-[8px]">{tick.val}</text>
-            </g>
-          ))}
-
-          {/* Needle */}
-          <line x1={needleInner.x} y1={needleInner.y} x2={needleEnd.x} y2={needleEnd.y} stroke="var(--foreground)" strokeWidth="2.5" strokeLinecap="round" className="transition-all duration-1000 ease-out" />
-          <circle cx={cx} cy={cy} r="6" fill="var(--foreground)" />
-          <circle cx={cx} cy={cy} r="3" fill="var(--card)" />
-
-          {/* Center score */}
-          <text x={cx} y={cy + 30} textAnchor="middle" className="fill-foreground font-serif text-[32px] font-bold">{score}</text>
-          <text x={cx} y={cy + 44} textAnchor="middle" className="fill-muted-foreground font-sans text-[9px] uppercase tracking-widest">/100</text>
-
-          {/* Gauge hover tooltip: needle tip tooltip + sub-scores overlay */}
-          {gaugeHovered && (
-            <g className="pointer-events-none">
-              {/* Tooltip near needle tip */}
-              <rect
-                x={needleEnd.x - 52}
-                y={needleEnd.y - 30}
-                width={104}
-                height={24}
-                rx={5}
-                fill="var(--card)"
-                stroke="var(--border)"
-                strokeWidth={1}
-                filter="drop-shadow(0 2px 4px rgba(0,0,0,0.12))"
-              />
-              <text
-                x={needleEnd.x}
-                y={needleEnd.y - 14}
-                textAnchor="middle"
-                className="fill-foreground font-sans"
-                style={{ fontSize: '10px', fontWeight: 600 }}
+        {/* Radial Sub-Score Mini Charts */}
+        <div className="grid grid-cols-2 gap-3 flex-1 w-full">
+          {subMetrics.map((metric, i) => {
+            const isHovered = hoveredMetric === i
+            const arcAngle = (metric.score / 100) * 360
+            const arcPath = describeRadialArc(radialCx, radialCy, radialR, 0, Math.min(arcAngle, 359.9))
+            const bgPath = describeRadialArc(radialCx, radialCy, radialR, 0, 359.9)
+            return (
+              <div
+                key={i}
+                className={`relative p-3 rounded-xl border transition-all duration-200 cursor-pointer ${isHovered ? 'border-accent/40 bg-accent/5 shadow-sm' : 'border-border bg-secondary/10 hover:bg-secondary/20'}`}
+                onMouseEnter={() => setHoveredMetric(i)}
+                onMouseLeave={() => setHoveredMetric(null)}
               >
-                {`Score: ${score}/100 - ${label}`}
-              </text>
-
-              {/* Sub-score values around the gauge */}
-              <text x={24} y={cy + 46} textAnchor="start" className="fill-muted-foreground font-sans" style={{ fontSize: '8px' }}>{`Credit: ${creditScore}`}</text>
-              <text x={24} y={cy + 56} textAnchor="start" className="fill-muted-foreground font-sans" style={{ fontSize: '8px' }}>{`Leverage: ${leverageScore}`}</text>
-              <text x={cx + 58} y={cy + 46} textAnchor="start" className="fill-muted-foreground font-sans" style={{ fontSize: '8px' }}>{`Growth: ${growthScore}`}</text>
-              <text x={cx + 58} y={cy + 56} textAnchor="start" className="fill-muted-foreground font-sans" style={{ fontSize: '8px' }}>{`Diversity: ${diversificationScore}`}</text>
-            </g>
-          )}
-        </svg>
-
-        {/* Status badge */}
-        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-sans font-medium ${labelBg} -mt-1`}>{label}</span>
+                <div className="flex items-center gap-2 mb-1">
+                  <span style={{ color: metric.color }}>{metric.icon}</span>
+                  <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">{metric.label}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <svg viewBox="0 0 120 120" className="w-14 h-14 flex-shrink-0">
+                    <path d={bgPath} fill="none" stroke="var(--secondary)" strokeWidth="8" strokeLinecap="round" />
+                    <path d={arcPath} fill="none" stroke={metric.color} strokeWidth="8" strokeLinecap="round" className="transition-all duration-700 ease-out" style={{ opacity: isHovered ? 1 : 0.8 }} />
+                    <text x={radialCx} y={radialCy - 2} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-mono font-bold" style={{ fontSize: '18px' }}>{metric.score}</text>
+                    <text x={radialCx} y={radialCy + 12} textAnchor="middle" className="fill-muted-foreground font-sans" style={{ fontSize: '8px' }}>{metric.weight}% weight</text>
+                  </svg>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-sans text-muted-foreground leading-relaxed">{metric.tooltip}</div>
+                  </div>
+                </div>
+                {isHovered && metric.details.length > 0 && (
+                  <div className="mt-2 pt-2 border-t border-border/50">
+                    <p className="text-[10px] font-sans text-muted-foreground">{metric.details.slice(0, 4).join(', ')}{metric.details.length > 4 ? ` +${metric.details.length - 4} more` : ''}</p>
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
 
-      {/* Sub-Metric Bars */}
-      <div className="space-y-3">
-        <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Health Dimensions</span>
-        {subMetrics.map((metric, i) => (
+      {/* Score Drivers - Compact Expandable */}
+      <div className="space-y-1.5">
+        <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Score Drivers</span>
+        {[
+          { show: criticalCount > 0, icon: <RiErrorWarningLine className="w-3.5 h-3.5 text-red-500 dark:text-red-400 flex-shrink-0" />, bg: 'bg-red-50/50 dark:bg-red-950/20 border-red-100 dark:border-red-900/30', title: `${criticalCount} critical signal${criticalCount > 1 ? 's' : ''}`, detail: companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical').map(c => c?.name).join(', '), impact: -20 * criticalCount },
+          { show: negOutlookCount > 0, icon: <RiArrowDownLine className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 flex-shrink-0" />, bg: 'bg-amber-50/50 dark:bg-amber-950/20 border-amber-100 dark:border-amber-900/30', title: `${negOutlookCount} negative outlook${negOutlookCount > 1 ? 's' : ''}`, detail: companies.filter(c => (c?.rating_outlook ?? '').toLowerCase() === 'negative').map(c => c?.name).join(', '), impact: -12 * negOutlookCount },
+          { show: highLeverageCount > 0, icon: <RiBarChartBoxLine className="w-3.5 h-3.5 text-orange-500 dark:text-orange-400 flex-shrink-0" />, bg: 'bg-orange-50/50 dark:bg-orange-950/20 border-orange-100 dark:border-orange-900/30', title: `${highLeverageCount} high leverage (>3.0x)`, detail: companies.filter(c => (c?.leverage_ratio ?? 0) > 3.0).map(c => `${c?.name} (${c?.leverage_ratio?.toFixed(1)}x)`).join(', '), impact: -15 * highLeverageCount },
+          { show: opportunityCount > 0, icon: <RiCheckboxCircleLine className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 flex-shrink-0" />, bg: 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-900/30', title: `${opportunityCount} growth opportunit${opportunityCount > 1 ? 'ies' : 'y'}`, detail: companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'opportunity').map(c => c?.name).join(', '), impact: 6 * opportunityCount },
+        ].filter(d => d.show).map((driver, i) => (
           <div
             key={i}
-            className="space-y-1 relative"
-            onMouseEnter={() => setHoveredMetric(i)}
-            onMouseLeave={() => setHoveredMetric(null)}
+            className={`rounded-lg border cursor-pointer transition-all duration-200 ${driver.bg} ${expandedDriver === i ? 'shadow-sm' : ''}`}
+            onClick={() => setExpandedDriver(expandedDriver === i ? null : i)}
           >
-            <div className="flex items-center justify-between">
-              <span className={`text-xs font-sans text-muted-foreground transition-all duration-200 ${hoveredMetric === i ? 'scale-105 text-foreground font-medium' : ''}`} style={{ transformOrigin: 'left center' }}>{metric.label}</span>
-              <span className={`text-xs font-mono font-medium transition-all duration-200 ${hoveredMetric === i ? 'scale-110' : ''}`} style={{ color: metric.color, transformOrigin: 'right center' }}>{metric.score}</span>
+            <div className="flex items-center gap-2 p-2">
+              {driver.icon}
+              <span className="text-xs font-sans text-foreground font-medium flex-1">{driver.title}</span>
+              <span className={`text-[10px] font-mono font-medium ${driver.impact > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{driver.impact > 0 ? '+' : ''}{driver.impact} pts</span>
+              <RiArrowRightSLine className={`w-3.5 h-3.5 text-muted-foreground transition-transform duration-200 ${expandedDriver === i ? 'rotate-90' : ''}`} />
             </div>
-            <div className={`w-full ${hoveredMetric === i ? 'h-3' : 'h-2'} bg-secondary/50 rounded-full overflow-hidden transition-all duration-200 cursor-pointer`}>
-              <div
-                className="h-full rounded-full"
-                style={{ width: `${metric.score}%`, background: barGradient(metric.color), transition: 'width 0.7s ease-out, height 0.2s ease' }}
-              />
-            </div>
-            {hoveredMetric === i && (
-              <div className="absolute -top-2 left-0 right-0 -translate-y-full z-10 px-3 py-2 rounded-lg bg-card border border-border shadow-xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
-                <span className="font-medium text-foreground block mb-0.5">{metric.label}: {metric.score}/100</span>
-                {metric.tooltip}
+            {expandedDriver === i && driver.detail && (
+              <div className="px-2 pb-2 pt-0">
+                <p className="text-[10px] font-sans text-muted-foreground pl-5">{driver.detail}</p>
               </div>
             )}
           </div>
         ))}
       </div>
 
-      {/* Risk Indicator Row */}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="p-2.5 rounded-lg border border-border bg-secondary/20">
-          <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Neg. Outlook</span>
-          <div className="flex items-center gap-1.5 mt-1">
-            <RiArrowDownLine className="w-3.5 h-3.5 text-red-500 dark:text-red-400" />
-            <span className="text-base font-serif font-semibold text-foreground">{negOutlookCount}</span>
-            <span className="text-xs font-sans text-muted-foreground">/ {total}</span>
-          </div>
-        </div>
-        <div className="p-2.5 rounded-lg border border-border bg-secondary/20">
-          <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">High Leverage</span>
-          <div className="flex items-center gap-1.5 mt-1">
-            <RiArrowDownLine className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-            <span className="text-base font-serif font-semibold text-foreground">{highLeverageCount}</span>
-            <span className="text-xs font-sans text-muted-foreground">&gt;3.0x</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Explainability Drill-Down */}
-      <div className="space-y-2">
-        <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest">Score Drivers</span>
-        <div className="space-y-1.5">
-          {criticalCount > 0 && (
-            <div className="flex items-start gap-2 p-2 rounded-lg bg-red-50/50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30">
-              <RiErrorWarningLine className="w-3.5 h-3.5 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
-              <div>
-                <p className="text-xs font-sans text-foreground font-medium">{criticalCount} critical signal{criticalCount > 1 ? 's' : ''} detected</p>
-                <p className="text-[10px] font-sans text-muted-foreground mt-0.5">
-                  {companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical').map(c => c?.name).join(', ')}
-                </p>
-              </div>
-            </div>
-          )}
-          {negOutlookCount > 0 && (
-            <div className="flex items-start gap-2 p-2 rounded-lg bg-amber-50/50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30">
-              <RiArrowDownLine className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-              <div>
-                <p className="text-xs font-sans text-foreground font-medium">{negOutlookCount} negative outlook{negOutlookCount > 1 ? 's' : ''}</p>
-                <p className="text-[10px] font-sans text-muted-foreground mt-0.5">
-                  {companies.filter(c => (c?.rating_outlook ?? '').toLowerCase() === 'negative').map(c => c?.name).join(', ')}
-                </p>
-              </div>
-            </div>
-          )}
-          {highLeverageCount > 0 && (
-            <div className="flex items-start gap-2 p-2 rounded-lg bg-orange-50/50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/30">
-              <RiBarChartBoxLine className="w-3.5 h-3.5 text-orange-500 dark:text-orange-400 mt-0.5 flex-shrink-0" />
-              <div>
-                <p className="text-xs font-sans text-foreground font-medium">{highLeverageCount} high leverage position{highLeverageCount > 1 ? 's' : ''} (&gt;3.0x)</p>
-                <p className="text-[10px] font-sans text-muted-foreground mt-0.5">
-                  {companies.filter(c => (c?.leverage_ratio ?? 0) > 3.0).map(c => `${c?.name} (${c?.leverage_ratio?.toFixed(1)}x)`).join(', ')}
-                </p>
-              </div>
-            </div>
-          )}
-          {opportunityCount > 0 && (
-            <div className="flex items-start gap-2 p-2 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30">
-              <RiCheckboxCircleLine className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 mt-0.5 flex-shrink-0" />
-              <div>
-                <p className="text-xs font-sans text-foreground font-medium">{opportunityCount} growth opportunit{opportunityCount > 1 ? 'ies' : 'y'} identified</p>
-                <p className="text-[10px] font-sans text-muted-foreground mt-0.5">
-                  {companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'opportunity').map(c => c?.name).join(', ')}
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 pt-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-          <span className="text-[10px] font-sans text-accent">Score Methodology</span>
-          <span className="text-[10px] font-sans text-muted-foreground">Credit (35%), Leverage (20%), Growth (25%), Diversification (20%)</span>
-        </div>
+      {/* Methodology Footer */}
+      <div className="flex items-center gap-1.5 pt-1">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+        <span className="text-[10px] font-sans text-accent">Score Methodology</span>
+        <span className="text-[10px] font-sans text-muted-foreground">Credit (35%), Growth (25%), Leverage (20%), Diversification (20%)</span>
       </div>
     </div>
   )
@@ -962,7 +874,7 @@ export default function DashboardSection({
 
       {/* === 2. LIVE PORTFOLIO INTELLIGENCE === */}
       {newsItems.length > 0 && (
-        <Card className="bg-card border-border overflow-hidden">
+        <Card className="bg-card border-border">
           <CardHeader className="pb-2">
             <CardTitle className="font-sans text-sm font-medium flex items-center gap-2">
               <RiPulseLine className="w-4 h-4 text-accent" />
@@ -996,13 +908,15 @@ export default function DashboardSection({
                           <span className="text-[10px] font-sans text-muted-foreground">{item.source || 'Portfolio Data'}</span>
                         </div>
                         {item.company && (
-                          <button
-                            onClick={() => onCompanyClick({ company_name: item.company, sector: item.sector })}
+                          <a
+                            href={`https://news.google.com/search?q=${encodeURIComponent((item.headline || '') + ' ' + (item.source || ''))}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 text-xs font-sans text-accent hover:underline transition-colors"
                           >
-                            Investigate
-                            <RiArrowRightSLine className="w-3.5 h-3.5" />
-                          </button>
+                            Read More
+                            <RiExternalLinkLine className="w-3.5 h-3.5" />
+                          </a>
                         )}
                       </div>
                     </div>

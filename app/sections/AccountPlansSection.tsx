@@ -101,7 +101,7 @@ function KPIBar({ label, valueLabel, percentage, color }: {
 function InfoTooltip({ text }: { text: string }) {
   const [show, setShow] = useState(false)
   return (
-    <span className="relative inline-flex ml-1.5 z-20">
+    <span className="relative inline-flex ml-1.5" style={{ zIndex: show ? 100 : 20 }}>
       <button
         onMouseEnter={() => setShow(true)}
         onMouseLeave={() => setShow(false)}
@@ -111,7 +111,7 @@ function InfoTooltip({ text }: { text: string }) {
         i
       </button>
       {show && (
-        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-[100] w-56 p-2.5 rounded-lg bg-card border border-border shadow-xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
+        <div className="absolute left-1/2 bottom-full mb-2 w-56 p-2.5 rounded-lg bg-card border border-border shadow-2xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none" style={{ transform: 'translateX(-50%)', zIndex: 9999 }}>
           {text}
           <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-card border-r border-b border-border transform rotate-45 -mt-1" />
         </div>

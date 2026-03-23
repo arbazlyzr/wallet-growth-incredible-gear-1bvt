@@ -546,23 +546,70 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
       </div>
     )
   } else if (state.result) {
-    const { parsed, isJson } = extractData(state.result)
+    // Special rendering for email drafts - show as structured email
+    if (state.actionType === 'draft_email') {
+      const emailText = state.result
+      const subjectMatch = emailText.match(/(?:^|\n)\s*(?:\*\*)?subject(?:\*\*)?[:\s]*(.+?)(?:\n|$)/im)
+      const toMatch = emailText.match(/(?:^|\n)\s*(?:\*\*)?to(?:\*\*)?[:\s]*(.+?)(?:\n|$)/im)
+      const subject = subjectMatch ? subjectMatch[1].replace(/\*\*/g, '').trim() : ''
+      const to = toMatch ? toMatch[1].replace(/\*\*/g, '').trim() : ''
+      // Get body by removing subject/to lines
+      let emailBody = emailText
+        .replace(/(?:^|\n)\s*(?:\*\*)?subject(?:\*\*)?[:\s]*.+?(?:\n|$)/im, '\n')
+        .replace(/(?:^|\n)\s*(?:\*\*)?to(?:\*\*)?[:\s]*.+?(?:\n|$)/im, '\n')
+        .trim()
 
-    if (isJson && parsed) {
-      const structured = renderStructuredContent(parsed)
-      renderedContent = structured ?? renderMarkdown(state.result)
+      renderedContent = (
+        <div className="space-y-4">
+          {/* Email header fields */}
+          <div className="space-y-3 p-4 rounded-lg bg-secondary/20 border border-border">
+            {to && (
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide min-w-[60px] flex-shrink-0">To:</span>
+                <span className="text-sm font-sans text-foreground">{to}</span>
+              </div>
+            )}
+            {subject && (
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide min-w-[60px] flex-shrink-0">Subject:</span>
+                <span className="text-sm font-sans font-medium text-foreground">{subject}</span>
+              </div>
+            )}
+          </div>
+          {/* Email body */}
+          <div className="p-4 rounded-lg border border-border bg-card">
+            <div className="prose-sm font-sans text-foreground leading-relaxed whitespace-pre-wrap text-sm">
+              {emailBody.split('\n').map((line, i) => {
+                if (!line.trim()) return <br key={i} />
+                if (line.startsWith('Dear ') || line.startsWith('Hi ') || line.startsWith('Hello '))
+                  return <p key={i} className="mb-3 text-sm font-sans text-foreground">{line}</p>
+                if (line.match(/^(Kind regards|Best regards|Regards|Sincerely|Yours)/i))
+                  return <p key={i} className="mt-4 mb-1 text-sm font-sans text-foreground">{line}</p>
+                return <p key={i} className="mb-1 text-sm font-sans text-muted-foreground leading-relaxed">{formatInline(line)}</p>
+              })}
+            </div>
+          </div>
+        </div>
+      )
     } else {
-      const plainText = state.result
-      let displayText = plainText
-      try {
-        const quick = JSON.parse(plainText)
-        if (quick && typeof quick === 'object') {
-          displayText = quick.text ?? quick.message ?? quick.answer ?? plainText
+      const { parsed, isJson } = extractData(state.result)
+
+      if (isJson && parsed) {
+        const structured = renderStructuredContent(parsed)
+        renderedContent = structured ?? renderMarkdown(state.result)
+      } else {
+        const plainText = state.result
+        let displayText = plainText
+        try {
+          const quick = JSON.parse(plainText)
+          if (quick && typeof quick === 'object') {
+            displayText = quick.text ?? quick.message ?? quick.answer ?? plainText
+          }
+        } catch {
+          // Not JSON, use as-is
         }
-      } catch {
-        // Not JSON, use as-is
+        renderedContent = renderMarkdown(displayText)
       }
-      renderedContent = renderMarkdown(displayText)
     }
   }
 
@@ -607,26 +654,31 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
           <div className="flex items-center justify-between px-5 py-3 border-t border-border flex-shrink-0">
             <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">Auto-Generated</span>
             <div className="flex items-center gap-2">
-              {state.actionType === 'draft_email' && (
+              {state.actionType === 'draft_email' && state.result && (
                 <>
                   <button
                     onClick={() => {
                       const body = state.result ?? ''
                       const subjectMatch = body.match(/subject[:\s]*(.+?)(?:\n|$)/i)
                       const subject = subjectMatch ? subjectMatch[1].replace(/\*\*/g, '').trim() : `Regarding ${state.companyName}`
-                      window.open(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\*\*/g, ''))}`, '_blank')
+                      const cleanBody = body.replace(/\*\*/g, '').replace(/^subject[:\s]*.+\n?/im, '').replace(/^to[:\s]*.+\n?/im, '').trim()
+                      window.open(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(cleanBody)}`, '_blank')
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
                   >
                     <RiMailSendLine className="w-3.5 h-3.5" />
-                    Open in Email
+                    Open in Email Client
                   </button>
                   <button
-                    onClick={() => copyToClipboard(state.result ?? '')}
+                    onClick={() => {
+                      const body = state.result ?? ''
+                      const cleanBody = body.replace(/\*\*/g, '')
+                      copyToClipboard(cleanBody)
+                    }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border"
                   >
                     <RiEditLine className="w-3.5 h-3.5" />
-                    Copy to Edit
+                    Copy Draft
                   </button>
                 </>
               )}
@@ -634,18 +686,68 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
                 <button
                   onClick={() => {
                     const content = state.result ?? ''
-                    const blob = new Blob([content.replace(/\*\*/g, '')], { type: 'text/plain' })
-                    const url = URL.createObjectURL(blob)
-                    const a = document.createElement('a')
-                    a.href = url
-                    a.download = `${state.companyName.replace(/\s+/g, '_')}_${state.actionType}.txt`
-                    a.click()
-                    URL.revokeObjectURL(url)
+                    // Build clean HTML for PDF
+                    const cleanContent = content
+                      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                      .replace(/^### (.*$)/gm, '<h3 style="font-size:14px;font-weight:600;margin:16px 0 8px;color:#1a1a1a;">$1</h3>')
+                      .replace(/^## (.*$)/gm, '<h2 style="font-size:16px;font-weight:700;margin:20px 0 10px;color:#1a1a1a;">$1</h2>')
+                      .replace(/^# (.*$)/gm, '<h1 style="font-size:18px;font-weight:700;margin:24px 0 12px;color:#1a1a1a;">$1</h1>')
+                      .replace(/^- (.*$)/gm, '<li style="margin:4px 0;margin-left:20px;">$1</li>')
+                      .replace(/^\d+\.\s(.*$)/gm, '<li style="margin:4px 0;margin-left:20px;list-style-type:decimal;">$1</li>')
+                      .split('\n').map(line => {
+                        if (line.startsWith('<h') || line.startsWith('<li') || line.startsWith('<strong')) return line
+                        if (!line.trim()) return '<br/>'
+                        return `<p style="margin:4px 0;font-size:13px;line-height:1.6;color:#374151;">${line}</p>`
+                      }).join('')
+
+                    const titleMap: Record<string, string> = {
+                      prepare_pitch: 'Pitch Strategy',
+                      generate_report: 'Opportunity Report',
+                      risk_report: 'Risk Analysis Report',
+                      prepare_report: 'Prospect Report',
+                    }
+                    const docTitle = `${titleMap[state.actionType] || 'Report'} - ${state.companyName}`
+
+                    const printWindow = window.open('', '_blank')
+                    if (printWindow) {
+                      printWindow.document.write(`
+                        <!DOCTYPE html>
+                        <html>
+                        <head>
+                          <title>${docTitle}</title>
+                          <style>
+                            @page { margin: 20mm; }
+                            body { font-family: 'Georgia', 'Times New Roman', serif; color: #1a1a1a; max-width: 700px; margin: 0 auto; padding: 40px 20px; }
+                            .header { border-bottom: 2px solid #1a56db; padding-bottom: 16px; margin-bottom: 24px; }
+                            .header h1 { font-size: 22px; font-weight: 700; color: #1a56db; margin: 0 0 4px; }
+                            .header p { font-size: 12px; color: #6b7280; margin: 2px 0; }
+                            .content { font-size: 13px; line-height: 1.7; }
+                            .footer { border-top: 1px solid #e5e7eb; margin-top: 32px; padding-top: 12px; font-size: 10px; color: #9ca3af; text-align: center; }
+                            @media print { body { padding: 0; } }
+                          </style>
+                        </head>
+                        <body>
+                          <div class="header">
+                            <h1>${docTitle}</h1>
+                            <p>${state.companyName}</p>
+                            <p>Generated: ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                          </div>
+                          <div class="content">${cleanContent}</div>
+                          <div class="footer">
+                            <p>Confidential - For Internal Use Only</p>
+                            <p>Generated by RM Co-Pilot AI</p>
+                          </div>
+                        </body>
+                        </html>
+                      `)
+                      printWindow.document.close()
+                      setTimeout(() => printWindow.print(), 500)
+                    }
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
                 >
                   <RiDownloadLine className="w-3.5 h-3.5" />
-                  Export
+                  Export to PDF
                 </button>
               )}
               <button
