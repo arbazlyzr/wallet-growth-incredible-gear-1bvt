@@ -217,6 +217,12 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     }
   }, [allData, companyName, company, rmAssignments, clientProducts, tradeSignals, portfolioMatch])
 
+  // ── Company names for prev/next navigation (must be before early return) ──
+  const allCompanyNames = useMemo(() => {
+    if (!Array.isArray(portfolioCompanies)) return []
+    return portfolioCompanies.map((pc: any) => pc?.name ?? '').filter(Boolean).sort()
+  }, [portfolioCompanies])
+
   // When company changes, reset ALL state and auto-run deep dives
   // Combined into a single effect to avoid race conditions between reset and auto-load
   useEffect(() => {
@@ -1103,12 +1109,6 @@ export default function Client360Section({ company, allData, rmAssignments, clie
       </div>
     )
   }
-
-  // ── Company names for prev/next navigation ──
-  const allCompanyNames = useMemo(() => {
-    if (!Array.isArray(portfolioCompanies)) return []
-    return portfolioCompanies.map((pc: any) => pc?.name ?? '').filter(Boolean).sort()
-  }, [portfolioCompanies])
 
   // ── Portfolio Cards View (when no company selected) ──
   if (companyName === 'Select a Company') {

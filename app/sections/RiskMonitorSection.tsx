@@ -80,6 +80,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
   const [typeFilter, setTypeFilter] = useState<'all' | 'critical' | 'watch' | 'negative_outlook' | 'high_leverage'>('all')
   const [sevFilter, setSevFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all')
   const [modalState, setModalState] = useState<AgentModalState>(INITIAL_MODAL_STATE)
+  const hasAutoLoaded = useRef(false)
 
   const companies = Array.isArray(portfolioCompanies) ? portfolioCompanies : []
 
@@ -149,8 +150,6 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
 
   const closeModal = () => setModalState(INITIAL_MODAL_STATE)
 
-  const hasAutoLoaded = useRef(false)
-
   const handleDeepAnalysis = async () => {
     setDeepLoading(true)
     try {
@@ -189,11 +188,13 @@ Return ONLY companies from the list above.`,
     }
   }, [loading, riskCompanies.length, deepLoading])
 
-  if (loading) return (
-    <div className="space-y-4">
-      {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
-    </div>
-  )
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">

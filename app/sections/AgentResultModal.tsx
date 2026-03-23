@@ -537,16 +537,10 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
     const { parsed, isJson } = extractData(state.result)
 
     if (isJson && parsed) {
-      // Structured JSON — render with universal renderer
       const structured = renderStructuredContent(parsed)
       renderedContent = structured ?? renderMarkdown(state.result)
     } else {
-      // Plain text / markdown — check if the raw string itself is the text from a text-only response
-      const plainText = parsed === null && !isJson
-        ? state.result
-        : state.result
-
-      // Try to extract text from a text-only JSON response
+      const plainText = state.result
       let displayText = plainText
       try {
         const quick = JSON.parse(plainText)
@@ -556,7 +550,6 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
       } catch {
         // Not JSON, use as-is
       }
-
       renderedContent = renderMarkdown(displayText)
     }
   }
@@ -567,12 +560,8 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
       onClick={(e) => { if (e.target === backdropRef.current) onClose() }}
     >
-      {/* Backdrop */}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-
-      {/* Modal */}
       <div className="relative w-full max-w-2xl max-h-[85vh] bg-card border border-border rounded-xl shadow-2xl flex flex-col animate-in fade-in zoom-in-95 duration-200">
-        {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border flex-shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className={`w-9 h-9 rounded-lg bg-secondary/50 flex items-center justify-center flex-shrink-0 ${config.accentColor}`}>
@@ -601,13 +590,9 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
             </button>
           </div>
         </div>
-
-        {/* Content */}
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {renderedContent}
         </div>
-
-        {/* Footer */}
         {!state.loading && (
           <div className="flex items-center justify-between px-5 py-3 border-t border-border flex-shrink-0">
             <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">AI-Generated Content</span>
