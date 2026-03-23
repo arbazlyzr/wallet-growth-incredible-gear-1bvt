@@ -13,7 +13,7 @@ import {
   RiDashboardLine, RiUser3Line, RiSearchEyeLine, RiShieldCheckLine, RiFileTextLine,
   RiRefreshLine, RiLoader4Line, RiMenuLine, RiCloseLine, RiPulseLine,
   RiRobotLine, RiSendPlaneLine, RiChatSmile2Line, RiArrowRightSLine,
-  RiGlobalLine, RiArrowLeftSLine, RiArrowRightLine,
+  RiGlobalLine, RiArrowLeftSLine, RiArrowLeftLine,
   RiSunLine, RiMoonLine, RiNewspaperLine, RiKanbanView2
 } from 'react-icons/ri'
 
@@ -718,69 +718,11 @@ Generate dashboard insights with:
 
           {/* Content + Chat Panel Row */}
           <div className="flex-1 flex overflow-hidden">
-            {/* Page content */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-              {activePage === 'dashboard' && (
-                <DashboardSection
-                  dashboardData={effectiveData}
-                  loading={loading}
-                  onCompanyClick={handleCompanyClick}
-                  portfolioCompanies={ACTIVE_CLIENTS}
-                  sectorData={SECTOR_DATA}
-                  totalWallet={TOTAL_WALLET}
-                  totalCrossSellGap={TOTAL_CROSS_SELL_GAP}
-                  avgBankShare={AVG_BANK_SHARE}
-                  topOpportunities={TOP_OPPORTUNITIES}
-                  riskCompanies={RISK_COMPANIES}
-                  signalTypes={SIGNAL_TYPES}
-                  ratingDist={RATING_DIST}
-                  strategicDist={STRATEGIC_DIST}
-                  activeClients={ACTIVE_CLIENTS}
-                  prospectClients={PROSPECT_CLIENTS}
-                  totalExposure={TOTAL_EXPOSURE}
-                />
-              )}
-              {activePage === 'client360' && (
-                <Client360Section company={selectedCompany} allData={effectiveData} rmAssignments={RM_ASSIGNMENTS} clientProducts={CLIENT_PRODUCTS} tradeSignals={TRADE_SIGNALS} webResearchAgentId={WEB_RESEARCH_AGENT_ID} portfolioCompanies={PORTFOLIO_COMPANIES} onCompanySelect={(name: string) => {
-  const match = PORTFOLIO_COMPANIES.find(pc => pc.name === name)
-  if (match) setSelectedCompany({ company_name: match.name, name: match.name, sector: match.sector })
-}} onBackToPortfolio={() => setSelectedCompany(null)} />
-              )}
-              {activePage === 'prospects' && (
-                <ProspectsSection prospectsData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={PROSPECT_CLIENTS} activeClients={ACTIVE_CLIENTS} />
-              )}
-              {activePage === 'risk' && (
-                <RiskMonitorSection riskData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={ACTIVE_CLIENTS} />
-              )}
-              {activePage === 'plans' && (
-                <AccountPlansSection companies={[]} allData={effectiveData} portfolioCompanies={ACTIVE_CLIENTS} prospectClients={PROSPECT_CLIENTS} />
-              )}
-              {activePage === 'pipeline' && (
-                <PipelineSection portfolioCompanies={PORTFOLIO_COMPANIES} onCompanyClick={handleCompanyClick} />
-              )}
-              {activePage === 'news' && (
-                <NewsSection portfolioCompanies={PORTFOLIO_COMPANIES} onCompanyClick={handleCompanyClick} />
-              )}
-            </div>
 
-            {/* ═══ CHAT PANEL EXPAND BUTTON (when collapsed) ═══ */}
-            {!chatPanelOpen && (
-              <button
-                onClick={() => setChatPanelOpen(true)}
-                className="flex-shrink-0 w-10 border-l border-border bg-card hover:bg-secondary/50 flex flex-col items-center justify-center gap-2 transition-colors group"
-                title="Open Portfolio Assistant"
-              >
-                <div className="w-7 h-7 rounded-full bg-accent/15 flex items-center justify-center group-hover:bg-accent/25 transition-colors">
-                  <RiChatSmile2Line className="w-4 h-4 text-accent" />
-                </div>
-                <span className="text-xs font-sans text-muted-foreground group-hover:text-foreground transition-colors [writing-mode:vertical-lr] tracking-wider">Chat</span>
-              </button>
-            )}
-
-            {/* ═══ RIGHT CHAT PANEL ═══ */}
+            {/* ═══ LEFT CHAT PANEL ═══ */}
             <div
               className={`
-                flex-shrink-0 border-l border-border bg-card flex flex-col
+                flex-shrink-0 border-r border-border bg-card flex flex-col
                 transition-all duration-300 ease-in-out overflow-hidden
                 ${chatPanelOpen ? 'w-[340px] xl:w-[380px] 2xl:w-[420px]' : 'w-0'}
               `}
@@ -803,7 +745,7 @@ Generate dashboard insights with:
                       </div>
                     </div>
                     <button onClick={() => setChatPanelOpen(false)} className="p-1 text-muted-foreground hover:text-foreground rounded-md hover:bg-secondary/50 transition-colors">
-                      <RiArrowRightLine className="w-4 h-4" />
+                      <RiArrowLeftLine className="w-4 h-4" />
                     </button>
                   </div>
 
@@ -1112,6 +1054,65 @@ Generate dashboard insights with:
                     </Button>
                   </div>
                 </>
+              )}
+            </div>
+
+            {/* ═══ CHAT PANEL EXPAND BUTTON (when collapsed) ═══ */}
+            {!chatPanelOpen && (
+              <button
+                onClick={() => setChatPanelOpen(true)}
+                className="flex-shrink-0 w-10 border-r border-border bg-card hover:bg-secondary/50 flex flex-col items-center justify-center gap-2 transition-colors group"
+                title="Open Portfolio Assistant"
+              >
+                <div className="w-7 h-7 rounded-full bg-accent/15 flex items-center justify-center group-hover:bg-accent/25 transition-colors">
+                  <RiChatSmile2Line className="w-4 h-4 text-accent" />
+                </div>
+                <span className="text-xs font-sans text-muted-foreground group-hover:text-foreground transition-colors [writing-mode:vertical-lr] tracking-wider">Chat</span>
+              </button>
+            )}
+
+            {/* Page content */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+              {activePage === 'dashboard' && (
+                <DashboardSection
+                  dashboardData={effectiveData}
+                  loading={loading}
+                  onCompanyClick={handleCompanyClick}
+                  portfolioCompanies={ACTIVE_CLIENTS}
+                  sectorData={SECTOR_DATA}
+                  totalWallet={TOTAL_WALLET}
+                  totalCrossSellGap={TOTAL_CROSS_SELL_GAP}
+                  avgBankShare={AVG_BANK_SHARE}
+                  topOpportunities={TOP_OPPORTUNITIES}
+                  riskCompanies={RISK_COMPANIES}
+                  signalTypes={SIGNAL_TYPES}
+                  ratingDist={RATING_DIST}
+                  strategicDist={STRATEGIC_DIST}
+                  activeClients={ACTIVE_CLIENTS}
+                  prospectClients={PROSPECT_CLIENTS}
+                  totalExposure={TOTAL_EXPOSURE}
+                />
+              )}
+              {activePage === 'client360' && (
+                <Client360Section company={selectedCompany} allData={effectiveData} rmAssignments={RM_ASSIGNMENTS} clientProducts={CLIENT_PRODUCTS} tradeSignals={TRADE_SIGNALS} webResearchAgentId={WEB_RESEARCH_AGENT_ID} portfolioCompanies={PORTFOLIO_COMPANIES} onCompanySelect={(name: string) => {
+  const match = PORTFOLIO_COMPANIES.find(pc => pc.name === name)
+  if (match) setSelectedCompany({ company_name: match.name, name: match.name, sector: match.sector })
+}} onBackToPortfolio={() => setSelectedCompany(null)} />
+              )}
+              {activePage === 'prospects' && (
+                <ProspectsSection prospectsData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={PROSPECT_CLIENTS} activeClients={ACTIVE_CLIENTS} />
+              )}
+              {activePage === 'risk' && (
+                <RiskMonitorSection riskData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={ACTIVE_CLIENTS} />
+              )}
+              {activePage === 'plans' && (
+                <AccountPlansSection companies={[]} allData={effectiveData} portfolioCompanies={ACTIVE_CLIENTS} prospectClients={PROSPECT_CLIENTS} />
+              )}
+              {activePage === 'pipeline' && (
+                <PipelineSection portfolioCompanies={PORTFOLIO_COMPANIES} onCompanyClick={handleCompanyClick} />
+              )}
+              {activePage === 'news' && (
+                <NewsSection portfolioCompanies={PORTFOLIO_COMPANIES} onCompanyClick={handleCompanyClick} />
               )}
             </div>
           </div>
