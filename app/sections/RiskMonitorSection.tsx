@@ -136,6 +136,30 @@ function parseAgentResponse(result: any) {
   return d
 }
 
+// ── InfoTooltip ──
+
+function InfoTooltip({ text }: { text: string }) {
+  const [show, setShow] = useState(false)
+  return (
+    <span className="relative inline-flex ml-1.5">
+      <button
+        onMouseEnter={() => setShow(true)}
+        onMouseLeave={() => setShow(false)}
+        onClick={() => setShow(!show)}
+        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors"
+      >
+        i
+      </button>
+      {show && (
+        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-50 w-56 p-2.5 rounded-lg bg-card border border-border shadow-lg text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
+          {text}
+          <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-card border-r border-b border-border transform rotate-45 -mt-1" />
+        </div>
+      )}
+    </span>
+  )
+}
+
 // ── SVG Circular Gauge ──
 
 function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
@@ -197,7 +221,7 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
           strokeLinecap="round"
           transform={`rotate(${rotation} ${size / 2} ${size / 2})`}
           style={{ transition: 'stroke-dasharray 0.6s ease-in-out, filter 0.2s ease, opacity 0.2s ease' }}
-          opacity={hoveredGauge ? 1 : 0.85}
+          opacity={hoveredGauge ? 1 : 0.9}
           filter={hoveredGauge ? 'url(#gaugeGlow)' : undefined}
         />
         <text x={size / 2} y={size / 2 - 6} textAnchor="middle" className={`fill-current ${scoreColor} font-serif`} style={{ fontSize: '36px', fontWeight: 700 }}>
@@ -716,6 +740,12 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
           {watchListCompanies.length > 0 && (
             <span className="text-muted-foreground"> -- {watchListCompanies.length} on watch list</span>
           )}
+          {portfolioRiskScore >= 60 && (
+            <span className="text-muted-foreground"> -- I recommend reviewing the watch list below</span>
+          )}
+          {portfolioRiskScore < 45 && (
+            <span className="text-muted-foreground"> -- Portfolio risk is within healthy range</span>
+          )}
         </span>
       </div>
 
@@ -727,6 +757,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiShieldLine className="w-4 h-4 text-accent" />
               Portfolio Risk Score
+              <InfoTooltip text="Weighted composite of credit quality, market risk, concentration, and operational risk" />
             </CardTitle>
           </CardHeader>
           <CardContent className="px-6 pb-6">
@@ -772,6 +803,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiBarChartBoxLine className="w-4 h-4 text-accent" />
               S&P Rating Distribution
+              <InfoTooltip text="Distribution of S&P credit ratings across portfolio companies" />
             </CardTitle>
           </CardHeader>
           <CardContent className="px-6 pb-6">
@@ -801,6 +833,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
           <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
             <RiEyeLine className="w-4 h-4 text-accent" />
             Risk Heatmap - Top {heatmapCompanies.length} Riskiest Positions
+            <InfoTooltip text="Top riskiest positions scored across Credit, Leverage, Outlook, and Signal dimensions" />
           </CardTitle>
         </CardHeader>
         <CardContent className="px-6 pb-6">
@@ -822,7 +855,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
                   {heatmapCompanies.map((c, i) => {
                     const scores = [c._creditScore, c._levScore, c._olScore, c._sigScore]
                     return (
-                      <tr key={c?.id ?? c?.name ?? i} className="border-t border-border/50">
+                      <tr key={c?.id ?? c?.name ?? i} className="border-t border-border/50 hover:bg-accent/5 transition-colors">
                         <td className="py-1.5 pr-4">
                           <button
                             onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}
@@ -835,7 +868,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
                           const colors = riskColor(score)
                           return (
                             <td key={j} className="py-1.5 px-1 text-center">
-                              <span className={`inline-flex items-center justify-center w-full py-1 rounded text-[10px] font-mono font-medium ${colors.bg} ${colors.text}`}>
+                              <span className={`inline-flex items-center justify-center w-full py-1 rounded text-[10px] font-mono font-medium transition-all duration-200 ${colors.bg} ${colors.text}`}>
                                 {riskLabel(score)}
                               </span>
                             </td>
@@ -870,6 +903,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiBarChartBoxLine className="w-4 h-4 text-accent" />
               Risk Distribution
+              <InfoTooltip text="Companies grouped by composite risk score buckets" />
               <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Portfolio Profile</span>
             </CardTitle>
           </CardHeader>
@@ -950,6 +984,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiShieldLine className="w-4 h-4 text-accent" />
               Risk Metrics
+              <InfoTooltip text="Key risk indicators calculated from portfolio company data" />
               <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Portfolio Analysis</span>
             </CardTitle>
           </CardHeader>
@@ -1000,6 +1035,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
           <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
             <RiLineChartLine className="w-4 h-4 text-accent" />
             Wallet Exposure by Risk Rating
+            <InfoTooltip text="Total wallet exposure grouped by credit rating" />
             <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">GBP Millions</span>
           </CardTitle>
         </CardHeader>
@@ -1124,6 +1160,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiBuilding2Line className="w-4 h-4 text-accent" />
               Sector Wallet-at-Risk
+              <InfoTooltip text="Wallet exposure from companies with critical/watch signals, negative outlook, or high leverage" />
             </CardTitle>
           </CardHeader>
           <CardContent className="px-6 pb-6 overflow-x-auto">
@@ -1137,6 +1174,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiPulseLine className="w-4 h-4 text-accent" />
               Portfolio Risk Trend (6M)
+              <InfoTooltip text="6-month portfolio risk score trend" />
             </CardTitle>
           </CardHeader>
           <CardContent className="px-6 pb-6">
@@ -1164,6 +1202,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
           <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
             <RiFlagLine className="w-4 h-4 text-red-500 dark:text-red-400" />
             Watch List
+            <InfoTooltip text="Companies with critical signals, watch signals, or negative rating outlook" />
             {watchListCompanies.length > 0 && (
               <Badge variant="outline" className="text-xs font-sans ml-1">{watchListCompanies.length}</Badge>
             )}
@@ -1177,7 +1216,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {watchListCompanies.map((c) => {
+              {watchListCompanies.map((c, i) => {
                 const st = (c?.signal_type ?? '').toLowerCase()
                 const isCritical = st === 'critical'
                 const borderAccent = isCritical ? 'border-l-red-500 dark:border-l-red-700' : st === 'watch' ? 'border-l-amber-400 dark:border-l-amber-600' : 'border-l-orange-400 dark:border-l-orange-600'
@@ -1187,7 +1226,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
                 const signalLabel = isCritical ? 'Critical' : st === 'watch' ? 'Watch' : (c?.signal_type ?? 'Flag')
 
                 return (
-                  <div key={c?.id ?? c?.name} className={`rounded-lg border border-border bg-card border-l-[3px] ${borderAccent} p-3`}>
+                  <div key={c?.id ?? c?.name} className={`rounded-lg border border-border bg-card border-l-[3px] ${borderAccent} p-3 transform hover:scale-[1.01] hover:-translate-y-0.5 transition-all duration-200`} style={{ animationDelay: `${i * 100}ms` }}>
                     {/* Company name + signal badge */}
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div className="min-w-0">

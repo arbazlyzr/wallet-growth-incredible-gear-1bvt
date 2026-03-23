@@ -17,7 +17,8 @@ import {
   RiMailSendLine, RiFileTextLine, RiHeartPulseLine,
   RiCheckboxCircleLine, RiErrorWarningLine,
   RiArrowDownLine,
-  RiBuilding2Line
+  RiBuilding2Line,
+  RiInformationLine
 } from 'react-icons/ri'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
@@ -101,8 +102,31 @@ function getSectorHexColor(sector: string): string {
   return colors[sector] || '#6366f1'
 }
 
-// ── SVG Pie Chart Component ──
-function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; count: number; wallet: number; percentage: number }[]; totalWalletValue: number }) {
+// ── InfoTooltip ──
+function InfoTooltip({ text }: { text: string }) {
+  const [show, setShow] = React.useState(false)
+  return (
+    <span className="relative inline-flex ml-1.5">
+      <button
+        onMouseEnter={() => setShow(true)}
+        onMouseLeave={() => setShow(false)}
+        onClick={() => setShow(!show)}
+        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors"
+      >
+        i
+      </button>
+      {show && (
+        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-50 w-56 p-2.5 rounded-lg bg-card border border-border shadow-lg text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
+          {text}
+          <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-card border-r border-b border-border transform rotate-45 -mt-1" />
+        </div>
+      )}
+    </span>
+  )
+}
+
+// ── SVG Pie Chart Component (with company hover) ──
+function SectorPieChart({ data, totalWalletValue, portfolioCompanies }: { data: { sector: string; count: number; wallet: number; percentage: number }[]; totalWalletValue: number; portfolioCompanies?: PortfolioCompany[] }) {
   const [hoveredIndex, setHoveredIndex] = React.useState<number | null>(null)
   const cx = 100
   const cy = 100
@@ -153,6 +177,16 @@ function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; co
     return { pathD, color: getSectorHexColor(s.sector), sector: s.sector, percentage: s.percentage, wallet: s.wallet, count: s.count, index: i, midAngle, tooltipX, tooltipY, explodeX, explodeY }
   })
 
+  // Get company names for hovered sector
+  const hoveredSectorCompanies = hoveredIndex !== null && arcs[hoveredIndex]
+    ? (Array.isArray(portfolioCompanies)
+      ? portfolioCompanies
+          .filter(c => (c?.sector ?? '') === arcs[hoveredIndex].sector)
+          .map(c => c?.name ?? '')
+          .filter(Boolean)
+      : [])
+    : []
+
   return (
     <div className="flex flex-col items-center gap-4">
       <div className="relative">
@@ -172,7 +206,7 @@ function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; co
             />
           ))}
           <text x={cx} y={cy - 6} textAnchor="middle" className="fill-foreground font-serif text-[13px] font-semibold">{`\u00A3${totalWalletValue}M`}</text>
-          <text x={cx} y={cy + 10} textAnchor="middle" className="fill-muted-foreground font-sans text-[8px]">Total Wallet</text>
+          <text x={cx} y={cx + 10} textAnchor="middle" className="fill-muted-foreground font-sans text-[8px]">Total Wallet</text>
           {hoveredIndex !== null && arcs[hoveredIndex] && (
             <g className="pointer-events-none">
               <rect
@@ -231,6 +265,14 @@ function SectorPieChart({ data, totalWalletValue }: { data: { sector: string; co
           </div>
         ))}
       </div>
+
+      {/* Hovered sector company names */}
+      {hoveredIndex !== null && arcs[hoveredIndex] && hoveredSectorCompanies.length > 0 && (
+        <div className="w-full px-2 py-2 rounded-lg bg-secondary/30 border border-border">
+          <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">Companies in {arcs[hoveredIndex].sector}:</span>
+          <p className="text-xs font-sans text-foreground mt-0.5">{hoveredSectorCompanies.join(', ')}</p>
+        </div>
+      )}
     </div>
   )
 }
@@ -599,6 +641,7 @@ export default function DashboardSection({
   totalExposure,
 }: DashboardSectionProps) {
   const [modalState, setModalState] = useState<AgentModalState>(INITIAL_MODAL_STATE)
+  const [healthInfoOpen, setHealthInfoOpen] = useState(false)
 
   const handleAgentAction = async (companyName: string, type: string, prompt: string) => {
     setModalState({ open: true, companyName, actionType: type, loading: true, result: null })
@@ -808,13 +851,78 @@ export default function DashboardSection({
 
   return (
     <div className="space-y-6">
-      {/* ═══ 1. LIVE PORTFOLIO INTELLIGENCE ═══ */}
+      {/* === 1. RISK WATCHLIST (MOVED TO TOP - Most critical for RM) === */}
+      {safeRiskCompanies.length > 0 && (
+        <Card className="bg-card border-border border-l-4 border-l-red-500 dark:border-l-red-700">
+          <CardHeader className="pb-2">
+            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
+              <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400" />
+              Risk Watchlist
+              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{safeRiskCompanies.length} companies</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 pb-5">
+            <div className="space-y-2">
+              {safeRiskCompanies.map((co, i) => {
+                const risks = Array.isArray(co?.risks) ? co.risks : []
+                const st = (co?.signal_type ?? '').toLowerCase()
+                const isCritical = st === 'critical'
+                return (
+                  <div
+                    key={co?.id ?? i}
+                    className={`p-4 rounded-xl border ${isCritical ? 'border-red-200 bg-red-50/30 dark:border-red-900/40 dark:bg-red-950/20' : 'border-amber-200 bg-amber-50/30 dark:border-amber-900/40 dark:bg-amber-950/20'} hover:shadow-md cursor-pointer transition-all group`}
+                    onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}
+                  >
+                    {/* Insight headline */}
+                    <div className="flex items-start gap-2 mb-2.5">
+                      {isCritical
+                        ? <RiErrorWarningLine className="w-4 h-4 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
+                        : <RiShieldCheckLine className="w-4 h-4 text-amber-500 dark:text-amber-400 mt-0.5 flex-shrink-0" />
+                      }
+                      <p className="text-sm font-sans font-medium text-foreground leading-snug">
+                        {risks.length > 0 ? risks[0] : `${(co?.signal_type ?? 'Watch').charAt(0).toUpperCase() + (co?.signal_type ?? 'watch').slice(1)} signal detected -- monitoring required`}
+                      </p>
+                    </div>
+
+                    {/* Company + metadata as secondary tags */}
+                    <div className="flex items-center flex-wrap gap-2 ml-6">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-sans font-medium bg-card border border-border text-foreground shadow-sm">
+                        <RiBuilding2Line className="w-3 h-3 text-muted-foreground" />
+                        {co?.name ?? 'Unknown'}
+                      </span>
+                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${getSignalTypeStyle(co?.signal_type ?? '')}`}>
+                        {(co?.signal_type ?? '').charAt(0).toUpperCase() + (co?.signal_type ?? '').slice(1)}
+                      </span>
+                      <span className="text-[10px] font-mono text-muted-foreground">{co?.sp_rating ?? 'NR'} / {co?.rating_outlook ?? 'N/A'}</span>
+                      <span className="text-[10px] font-mono text-muted-foreground">{`\u00A3${co?.wallet_estimate_gbp_m ?? 0}M`}</span>
+                      {risks.length > 1 && (
+                        <span className="text-[10px] font-sans text-muted-foreground italic">+{risks.length - 1} more risk{risks.length - 1 > 1 ? 's' : ''}</span>
+                      )}
+                    </div>
+
+                    {/* Agentic source tag */}
+                    <div className="flex items-center gap-1.5 mt-2.5 ml-6">
+                      <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                      <span className="text-[10px] font-sans text-accent">AI Risk Agent</span>
+                      <span className="text-[10px] font-sans text-muted-foreground">via Internal Knowledge Base</span>
+                      <RiArrowRightSLine className="w-3.5 h-3.5 text-muted-foreground ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* === 2. LIVE PORTFOLIO INTELLIGENCE === */}
       {newsItems.length > 0 && (
         <Card className="bg-card border-border overflow-hidden">
           <CardHeader className="pb-2">
             <CardTitle className="font-sans text-sm font-medium flex items-center gap-2">
               <RiPulseLine className="w-4 h-4 text-accent" />
               Live Portfolio Intelligence
+              <InfoTooltip text="Real-time intelligence feed combining AI risk alerts, opportunities, and portfolio signals" />
               <span className="ml-2 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 <span className="text-[10px] font-sans text-emerald-600 dark:text-emerald-400 font-normal">Live</span>
@@ -829,7 +937,7 @@ export default function DashboardSection({
                   return (
                     <div
                       key={`news-${i}`}
-                      className="min-w-[280px] max-w-[320px] flex-shrink-0 bg-secondary/20 border border-border rounded-xl p-4 hover:bg-secondary/40 hover:shadow-md transition-all"
+                      className="min-w-[280px] max-w-[320px] flex-shrink-0 bg-secondary/20 border border-border rounded-xl p-4 hover:bg-secondary/40 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
                     >
                       <div className="flex items-start gap-2 mb-2">
                         <RiNewspaperLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
@@ -861,7 +969,7 @@ export default function DashboardSection({
         </Card>
       )}
 
-      {/* ═══ 2. KPI SUMMARY ROW ═══ */}
+      {/* === 3. KPI SUMMARY ROW === */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
         <KPICard
           title="Portfolio Wallet"
@@ -899,43 +1007,23 @@ export default function DashboardSection({
         />
       </div>
 
-      {/* Agentic data source indicator */}
-      <div className="flex items-center gap-2 px-1">
-        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-        <span className="text-[10px] font-sans text-accent font-medium">Live Portfolio Analytics</span>
-        <span className="text-[10px] font-sans text-muted-foreground">-- Computed from 30-company knowledge base by AI Portfolio Agent</span>
-      </div>
-
-      {/* ═══ 3. ACTIONABLE OPPORTUNITIES (Unified) ═══ */}
+      {/* === 4. ACTIONABLE OPPORTUNITIES (Cleaned up, agentic tone) === */}
       <Card className="bg-card border-border">
         <CardHeader className="pb-2">
           <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
             <RiStarLine className="w-4 h-4 text-accent" />
             Actionable Opportunities
+            <InfoTooltip text="AI-prioritised opportunities merged from knowledge base analysis and portfolio cross-sell gaps" />
             <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{unifiedOpportunities.length} opportunities</span>
           </CardTitle>
         </CardHeader>
         <CardContent className="px-5 pb-5">
-          {/* Agentic insight banner */}
-          {unifiedOpportunities.length > 0 && (
-            <div className="flex items-center gap-2 px-3 py-2 mb-3 rounded-lg bg-accent/5 border border-accent/15">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
-              <span className="text-[11px] font-sans text-foreground">
-                <span className="font-medium text-accent">AI Portfolio Agent</span>
-                {' '}identified {unifiedOpportunities.length} opportunities across {new Set(unifiedOpportunities.map(o => o.sector)).size} sectors with{' '}
-                <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{`\u00A3${unifiedOpportunities.reduce((s, o) => s + o.gap, 0).toFixed(0)}M`}</span>
-                {' '}total gap revenue
-              </span>
-            </div>
-          )}
           <ScrollArea className="max-h-[480px]">
-            {/* Table header */}
+            {/* Table header - 3 columns: Company, I Recommend, Actions */}
             {unifiedOpportunities.length > 0 && (
               <div className="grid grid-cols-12 gap-2 px-3 py-1.5 text-[10px] font-sans text-muted-foreground uppercase tracking-wider border-b border-border mb-1 sticky top-0 bg-card z-10">
                 <div className="col-span-3">Company</div>
-                <div className="col-span-3">Opportunity</div>
-                <div className="col-span-1 text-right">Gap</div>
-                <div className="col-span-1">Conf.</div>
+                <div className="col-span-5">I Recommend</div>
                 <div className="col-span-4 text-right">Actions</div>
               </div>
             )}
@@ -956,28 +1044,13 @@ export default function DashboardSection({
                         </button>
                       </div>
 
-                      {/* Opportunity title */}
-                      <div className="col-span-3">
+                      {/* I Recommend */}
+                      <div className="col-span-5">
                         <span className="text-xs font-sans text-foreground block truncate" title={opp.title}>{opp.title}</span>
                         <span className="text-[10px] font-mono text-accent">{opp.revenueEstimate}</span>
-                      </div>
-
-                      {/* Gap */}
-                      <div className="col-span-1 text-right">
-                        <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-medium">{`\u00A3${opp.gap}M`}</span>
-                      </div>
-
-                      {/* Confidence */}
-                      <div className="col-span-1">
-                        <div className="flex items-center gap-1">
-                          <div className="flex-1 h-1.5 bg-secondary/50 rounded-full overflow-hidden max-w-[40px]">
-                            <div
-                              className={`h-full rounded-full transition-all duration-500 ${confidence >= 80 ? 'bg-emerald-500' : confidence >= 60 ? 'bg-amber-500' : 'bg-red-400'}`}
-                              style={{ width: `${confidence}%` }}
-                            />
-                          </div>
-                          <span className="text-[10px] font-mono text-muted-foreground">{confidence}%</span>
-                        </div>
+                        {opp.rationale && (
+                          <p className="text-[10px] font-sans text-muted-foreground mt-0.5 line-clamp-1">I recommend exploring this based on {opp.rationale}</p>
+                        )}
                       </div>
 
                       {/* Action Buttons */}
@@ -1029,13 +1102,6 @@ export default function DashboardSection({
                         </button>
                       </div>
                     </div>
-
-                    {/* Expanded rationale on hover */}
-                    {opp.rationale && (
-                      <div className="px-3 pb-1 max-h-0 group-hover:max-h-12 overflow-hidden transition-all duration-200 opacity-0 group-hover:opacity-100">
-                        <p className="text-[11px] font-sans text-muted-foreground pl-3 border-l-2 border-accent/30">{opp.rationale}</p>
-                      </div>
-                    )}
                   </div>
                 )
               })}
@@ -1043,19 +1109,44 @@ export default function DashboardSection({
             {unifiedOpportunities.length === 0 && (
               <p className="text-sm text-muted-foreground font-sans text-center py-6">No opportunities data available. Click &quot;Analyze&quot; to refresh.</p>
             )}
+            {unifiedOpportunities.length > 0 && (
+              <div className="flex items-center gap-1.5 pt-3 mt-1 border-t border-border">
+                <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                <span className="text-[10px] font-sans text-accent font-medium">AI Portfolio Agent</span>
+                <span className="text-[10px] font-sans text-muted-foreground">-- I identified these based on cross-sell gaps, wallet utilisation, and recent market signals</span>
+              </div>
+            )}
           </ScrollArea>
         </CardContent>
       </Card>
 
-      {/* ═══ 4. TWO COLUMN: Portfolio Health + Sector Distribution ═══ */}
+      {/* === 5. TWO COLUMN: Portfolio Health + Sector Distribution === */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
 
-        {/* ── Portfolio Health Score ── */}
+        {/* -- Portfolio Health Score (with info button) -- */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-2">
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiHeartPulseLine className="w-4 h-4 text-accent" />
               Portfolio Health Score
+              {/* Info button */}
+              <div className="relative inline-block">
+                <button
+                  onClick={() => setHealthInfoOpen(prev => !prev)}
+                  onMouseEnter={() => setHealthInfoOpen(true)}
+                  onMouseLeave={() => setHealthInfoOpen(false)}
+                  className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-muted-foreground/40 text-muted-foreground hover:border-accent hover:text-accent transition-colors"
+                  aria-label="Health score methodology"
+                >
+                  <span className="text-[9px] font-serif font-semibold leading-none">i</span>
+                </button>
+                {healthInfoOpen && (
+                  <div className="absolute left-1/2 -translate-x-1/2 top-6 z-50 w-72 p-3 rounded-lg bg-card border border-border shadow-xl text-xs font-sans text-foreground pointer-events-none">
+                    <p className="font-medium mb-1.5">Score Methodology</p>
+                    <p className="text-muted-foreground leading-relaxed">Composite score calculated from Credit Quality (35%), Leverage Health (20%), Growth Pipeline (25%), and Diversification (20%). Data sourced from internal knowledge base.</p>
+                  </div>
+                )}
+              </div>
               <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">
                 {Array.isArray(portfolioCompanies) ? portfolioCompanies.length : 0} companies
               </span>
@@ -1069,84 +1160,25 @@ export default function DashboardSection({
           </CardContent>
         </Card>
 
-        {/* ── Sector Distribution (Pie Chart) ── */}
+        {/* -- Sector Distribution (Pie Chart with company hover) -- */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-2">
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiStackLine className="w-4 h-4 text-accent" />
               Sector Distribution
+              <InfoTooltip text="Wallet exposure by industry sector. Hover sectors to see constituent companies." />
               <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{safeSectorData.length} sectors</span>
             </CardTitle>
           </CardHeader>
           <CardContent className="px-5 pb-5">
-            <SectorPieChart data={safeSectorData} totalWalletValue={totalWallet ?? 0} />
+            <SectorPieChart
+              data={safeSectorData}
+              totalWalletValue={totalWallet ?? 0}
+              portfolioCompanies={Array.isArray(portfolioCompanies) ? portfolioCompanies : []}
+            />
           </CardContent>
         </Card>
       </div>
-
-      {/* ═══ 5. AI RISK ALERTS (condensed, below the fold) ═══ */}
-      {safeRiskCompanies.length > 0 && (
-        <Card className="bg-card border-border border-l-4 border-l-red-500 dark:border-l-red-700">
-          <CardHeader className="pb-2">
-            <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
-              <RiAlertLine className="w-4 h-4 text-red-600 dark:text-red-400" />
-              Risk Watchlist
-              <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{safeRiskCompanies.length} companies</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-5 pb-5">
-            <div className="space-y-2">
-              {safeRiskCompanies.map((co, i) => {
-                const risks = Array.isArray(co?.risks) ? co.risks : []
-                const st = (co?.signal_type ?? '').toLowerCase()
-                const isCritical = st === 'critical'
-                return (
-                  <div
-                    key={co?.id ?? i}
-                    className={`p-4 rounded-xl border ${isCritical ? 'border-red-200 bg-red-50/30 dark:border-red-900/40 dark:bg-red-950/20' : 'border-amber-200 bg-amber-50/30 dark:border-amber-900/40 dark:bg-amber-950/20'} hover:shadow-md cursor-pointer transition-all group`}
-                    onClick={() => onCompanyClick({ company_name: co?.name, sector: co?.sector })}
-                  >
-                    {/* Insight headline — the AI-generated risk is the PRIMARY content */}
-                    <div className="flex items-start gap-2 mb-2.5">
-                      {isCritical
-                        ? <RiErrorWarningLine className="w-4 h-4 text-red-500 dark:text-red-400 mt-0.5 flex-shrink-0" />
-                        : <RiShieldCheckLine className="w-4 h-4 text-amber-500 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-                      }
-                      <p className="text-sm font-sans font-medium text-foreground leading-snug">
-                        {risks.length > 0 ? risks[0] : `${(co?.signal_type ?? 'Watch').charAt(0).toUpperCase() + (co?.signal_type ?? 'watch').slice(1)} signal detected — monitoring required`}
-                      </p>
-                    </div>
-
-                    {/* Company + metadata as secondary tags */}
-                    <div className="flex items-center flex-wrap gap-2 ml-6">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-sans font-medium bg-card border border-border text-foreground shadow-sm">
-                        <RiBuilding2Line className="w-3 h-3 text-muted-foreground" />
-                        {co?.name ?? 'Unknown'}
-                      </span>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium ${getSignalTypeStyle(co?.signal_type ?? '')}`}>
-                        {(co?.signal_type ?? '').charAt(0).toUpperCase() + (co?.signal_type ?? '').slice(1)}
-                      </span>
-                      <span className="text-[10px] font-mono text-muted-foreground">{co?.sp_rating ?? 'NR'} / {co?.rating_outlook ?? 'N/A'}</span>
-                      <span className="text-[10px] font-mono text-muted-foreground">{`\u00A3${co?.wallet_estimate_gbp_m ?? 0}M`}</span>
-                      {risks.length > 1 && (
-                        <span className="text-[10px] font-sans text-muted-foreground italic">+{risks.length - 1} more risk{risks.length - 1 > 1 ? 's' : ''}</span>
-                      )}
-                    </div>
-
-                    {/* Agentic source tag */}
-                    <div className="flex items-center gap-1.5 mt-2.5 ml-6">
-                      <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-                      <span className="text-[10px] font-sans text-accent">AI Risk Agent</span>
-                      <span className="text-[10px] font-sans text-muted-foreground">via Internal Knowledge Base</span>
-                      <RiArrowRightSLine className="w-3.5 h-3.5 text-muted-foreground ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Agent Result Modal */}
       <AgentResultModal state={modalState} onClose={closeModal} />

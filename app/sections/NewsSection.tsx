@@ -439,6 +439,16 @@ ${formatInstruction}`
         </Card>
       </div>
 
+      {/* ── Agentic Insight Banner ── */}
+      <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
+        <span className="text-[11px] font-sans text-foreground">
+          <span className="font-medium text-accent">AI Web Research Agent</span>
+          {' '}scanning free public sources for portfolio-relevant news -- {newsItems.length > 0 ? `${newsItems.length} articles found` : 'Querying sources'}
+          {selectedCompany && <span className="text-muted-foreground"> -- Filtered to {selectedCompany}</span>}
+        </span>
+      </div>
+
       {/* ── Tab Navigation ── */}
       <div className="flex items-center gap-1 border-b border-border pb-0">
         {NEWS_TABS.map(tab => (
@@ -586,7 +596,7 @@ ${formatInstruction}`
       {!loading && filteredItems.length > 0 && (
         <div className="space-y-3">
           {filteredItems.map((item, i) => (
-            <Card key={i} className="bg-card border-border hover:border-accent/30 transition-colors group">
+            <Card key={i} className="bg-card border-border hover:border-accent/30 hover:shadow-sm transition-all duration-200 group">
               <CardContent className="p-4">
                 {/* Top row: source + category + sentiment + relevance + date */}
                 <div className="flex items-center gap-2 mb-2 flex-wrap">

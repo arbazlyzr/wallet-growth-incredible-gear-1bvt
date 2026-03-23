@@ -9,7 +9,8 @@ import {
   RiAddLine, RiCalendarLine, RiUser3Line, RiPercentLine,
   RiMoneyPoundCircleLine, RiFundsLine, RiTrophyLine,
   RiArrowRightSLine, RiBarChartBoxLine, RiBriefcaseLine,
-  RiFilterLine, RiStackLine
+  RiFilterLine, RiStackLine, RiCloseLine, RiExternalLinkLine,
+  RiFileTextLine
 } from 'react-icons/ri'
 
 // ── Types ──────────────────────────────────────────
@@ -98,25 +99,22 @@ function formatDate(dateStr: string): string {
 
 function DealCard({
   deal,
-  onCompanyClick,
+  onDealSelect,
   companies,
 }: {
   deal: PipelineDeal
-  onCompanyClick: (company: any) => void
+  onDealSelect: (deal: PipelineDeal) => void
   companies: any[]
 }) {
   const probColors = probabilityColor(deal.probability)
-  const matchedCompany = Array.isArray(companies)
-    ? companies.find((c: any) => c?.id === deal.companyId)
-    : undefined
 
   return (
     <Card className="mb-3 hover:shadow-md transition-shadow duration-200 cursor-default border border-border/60">
       <CardContent className="p-3 space-y-2.5">
-        {/* Company name - clickable */}
+        {/* Company name - clickable to show inline detail */}
         <div className="flex items-start justify-between gap-2">
           <button
-            onClick={() => onCompanyClick(matchedCompany ?? { name: deal.companyName, id: deal.companyId })}
+            onClick={() => onDealSelect(deal)}
             className="text-sm font-semibold font-serif text-accent hover:underline text-left leading-tight"
           >
             {deal.companyName}
@@ -204,6 +202,7 @@ function KPICard({
 
 export default function PipelineSection({ portfolioCompanies, onCompanyClick }: PipelineSectionProps) {
   const [selectedStage, setSelectedStage] = useState<StageKey | 'All'>('All')
+  const [selectedDeal, setSelectedDeal] = useState<PipelineDeal | null>(null)
 
   const companies = Array.isArray(portfolioCompanies) ? portfolioCompanies : []
 
@@ -256,6 +255,17 @@ export default function PipelineSection({ portfolioCompanies, onCompanyClick }: 
           <RiAddLine className="w-4 h-4" />
           New Deal
         </Button>
+      </div>
+
+      {/* Agentic Insight Banner */}
+      <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
+        <span className="text-[11px] font-sans text-foreground">
+          <span className="font-medium text-accent">AI Pipeline Agent</span>
+          {' '}tracking {PIPELINE_DEALS.length} deals worth{' '}
+          <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{'\u00A3'}{totalPipeline.toFixed(1)}M</span>
+          {' '}across {STAGES.length} stages
+        </span>
       </div>
 
       {/* KPI Summary Cards */}
@@ -341,7 +351,7 @@ export default function PipelineSection({ portfolioCompanies, onCompanyClick }: 
                       <DealCard
                         key={deal.id}
                         deal={deal}
-                        onCompanyClick={onCompanyClick}
+                        onDealSelect={(d) => setSelectedDeal(d)}
                         companies={companies}
                       />
                     ))
@@ -352,6 +362,84 @@ export default function PipelineSection({ portfolioCompanies, onCompanyClick }: 
           })}
         </div>
       </ScrollArea>
+
+      {/* Deal Detail Panel (inline) */}
+      {selectedDeal && (
+        <Card className="border border-accent/30 shadow-md">
+          <CardHeader className="p-4 pb-3 flex flex-row items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <CardTitle className="text-base font-serif text-foreground leading-tight">
+                {selectedDeal.companyName}
+              </CardTitle>
+              <p className="text-xs font-sans text-muted-foreground">{selectedDeal.product}</p>
+            </div>
+            <button
+              onClick={() => setSelectedDeal(null)}
+              className="p-1 rounded-md hover:bg-muted transition-colors shrink-0"
+              aria-label="Close deal detail"
+            >
+              <RiCloseLine className="w-4 h-4 text-muted-foreground" />
+            </button>
+          </CardHeader>
+          <CardContent className="p-4 pt-0 space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="space-y-0.5">
+                <p className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Value</p>
+                <p className="text-sm font-bold font-sans text-foreground">{formatGBP(selectedDeal.value)}</p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Probability</p>
+                <p className={`text-sm font-bold font-sans ${probabilityColor(selectedDeal.probability).text}`}>{selectedDeal.probability}%</p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Expected Close</p>
+                <p className="text-sm font-semibold font-sans text-foreground">{formatDate(selectedDeal.expectedClose)}</p>
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">Owner</p>
+                <p className="text-sm font-semibold font-sans text-foreground">{selectedDeal.owner}</p>
+              </div>
+            </div>
+
+            {/* Notes */}
+            <div className="space-y-1">
+              <p className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide flex items-center gap-1">
+                <RiFileTextLine className="w-3 h-3" />
+                Notes
+              </p>
+              <p className="text-xs font-sans text-foreground/80 leading-relaxed bg-muted/30 rounded-md px-3 py-2">
+                {selectedDeal.notes}
+              </p>
+            </div>
+
+            {/* Action: View Client 360 */}
+            <div className="flex items-center gap-2 pt-1">
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5 text-xs font-sans"
+                onClick={() => {
+                  const matchedCompany = Array.isArray(companies)
+                    ? companies.find((c: any) => c?.id === selectedDeal.companyId)
+                    : undefined
+                  onCompanyClick(matchedCompany ?? { name: selectedDeal.companyName, id: selectedDeal.companyId })
+                }}
+              >
+                <RiExternalLinkLine className="w-3.5 h-3.5" />
+                View Client 360
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-xs font-sans text-muted-foreground"
+                onClick={() => setSelectedDeal(null)}
+              >
+                Dismiss
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Pipeline summary footer */}
       <div className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-muted/40 border border-border/40">

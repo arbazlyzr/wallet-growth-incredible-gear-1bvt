@@ -85,10 +85,33 @@ function KPIBar({ label, valueLabel, percentage, color }: {
         <span className="text-sm font-sans text-foreground font-medium">{label}</span>
         <span className={`text-sm font-mono font-semibold ${textColor}`}>{valueLabel}</span>
       </div>
-      <div className="w-full h-3 bg-secondary/50 rounded-full overflow-hidden">
+      <div className="w-full h-3 bg-secondary/50 rounded-full overflow-hidden cursor-pointer hover:h-4 transition-all duration-200">
         <div className={`h-full rounded-full transition-all duration-700 ease-out ${barBg}`} style={{ width: `${Math.min(percentage, 100)}%` }} />
       </div>
     </div>
+  )
+}
+
+// ── InfoTooltip ──
+function InfoTooltip({ text }: { text: string }) {
+  const [show, setShow] = useState(false)
+  return (
+    <span className="relative inline-flex ml-1.5">
+      <button
+        onMouseEnter={() => setShow(true)}
+        onMouseLeave={() => setShow(false)}
+        onClick={() => setShow(!show)}
+        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors"
+      >
+        i
+      </button>
+      {show && (
+        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-50 w-56 p-2.5 rounded-lg bg-card border border-border shadow-lg text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none">
+          {text}
+          <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-card border-r border-b border-border transform rotate-45 -mt-1" />
+        </div>
+      )}
+    </span>
   )
 }
 
@@ -247,6 +270,19 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
         ))}
       </div>
 
+      {/* ── Agentic Insight Banner ── */}
+      <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
+        <span className="text-[11px] font-sans text-foreground">
+          <span className="font-medium text-accent">AI Portfolio Agent</span>
+          {' '}managing {totalClients} accounts with{' '}
+          <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{'\u00A3'}{totalWallet.toFixed(0)}M</span>
+          {' '}total wallet --{' '}
+          <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{'\u00A3'}{totalGap.toFixed(0)}M</span>
+          {' '}cross-sell opportunity identified
+        </span>
+      </div>
+
       {/* ════════════════════════════════════════════ */}
       {/* ── OVERVIEW TAB ── */}
       {/* ════════════════════════════════════════════ */}
@@ -349,7 +385,8 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                         <tr
                           key={c?.id ?? i}
                           onClick={() => setSelectedRow(isSelected ? null : i)}
-                          className={`border-b border-border/50 cursor-pointer transition-colors ${isSelected ? 'bg-accent/5 dark:bg-accent/10' : 'hover:bg-secondary/30'}`}
+                          className={`border-b border-border/50 cursor-pointer transition-all duration-200 ${isSelected ? 'bg-accent/5 dark:bg-accent/10' : 'hover:bg-secondary/30'}`}
+                          style={{ transform: isSelected ? 'scale(1.005)' : 'scale(1)', transformOrigin: 'left center' }}
                         >
                           <td className="py-2.5 pl-5 pr-3 text-foreground font-medium truncate max-w-[200px]">{c?.name ?? 'Unknown'}</td>
                           <td className="py-2.5 px-3 text-muted-foreground">{c?.sector ?? '--'}</td>
@@ -385,6 +422,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
               <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
                 <RiLineChartLine className="w-4 h-4 text-accent" />
                 Key Performance Indicators
+                <InfoTooltip text="Synthetic KPI benchmarks based on portfolio-level performance metrics" />
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -482,6 +520,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                 <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
                   <RiBarChartBoxLine className="w-4 h-4 text-accent" />
                   Sector Wallet Distribution
+                  <InfoTooltip text="Wallet exposure grouped by industry sector across all active clients" />
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2.5">
@@ -555,6 +594,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                 <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
                   <RiCheckboxCircleLine className="w-4 h-4 text-accent" />
                   S&P Rating Distribution
+                  <InfoTooltip text="Count of portfolio companies grouped by S&P credit rating" />
                 </CardTitle>
               </CardHeader>
               <CardContent>
@@ -606,6 +646,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                 <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
                   <RiLineChartLine className="w-4 h-4 text-accent" />
                   Revenue Projection (2026)
+                  <InfoTooltip text="Projected revenue growth based on current wallet capture trends" />
                   <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">GBP Millions</span>
                 </CardTitle>
               </CardHeader>
@@ -724,6 +765,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
                     <RiBriefcaseLine className="w-4 h-4 text-accent" />
                     Product Penetration
+                    <InfoTooltip text="Number of clients currently holding each banking product" />
                     <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{sortedProducts.length} products</span>
                   </CardTitle>
                 </CardHeader>
@@ -763,6 +805,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
                     <RiFlashlightFill className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
                     Cross-Sell Opportunities
+                    <InfoTooltip text="Products not currently held by clients, representing growth potential" />
                     <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Products not held</span>
                   </CardTitle>
                 </CardHeader>
@@ -817,6 +860,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                 <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
                   <RiPercentLine className="w-4 h-4 text-accent" />
                   Bank Share vs Wallet Size
+                  <InfoTooltip text="Current bank share of estimated wallet with growth opportunity highlighted" />
                   <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Top 10 clients</span>
                 </CardTitle>
               </CardHeader>
@@ -870,6 +914,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                 <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
                   <RiLineChartLine className="w-4 h-4 text-accent" />
                   Wallet Growth Forecast
+                  <InfoTooltip text="12-month wallet projection assuming 35% cross-sell gap capture rate" />
                   <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">12-month projection</span>
                 </CardTitle>
               </CardHeader>
@@ -996,6 +1041,7 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                 <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
                   <RiStarLine className="w-4 h-4 text-accent" />
                   Strategic Initiatives
+                  <InfoTooltip text="Active strategic initiatives aligned to portfolio growth targets" />
                   <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{strategies.length} initiatives</span>
                 </CardTitle>
               </CardHeader>

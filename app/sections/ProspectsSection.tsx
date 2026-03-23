@@ -294,6 +294,17 @@ Return ONLY companies from the list above.`,
 
   return (
     <div className="space-y-6">
+      {/* Agentic Insight Banner */}
+      <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15 mb-4">
+        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
+        <span className="text-[11px] font-sans text-foreground">
+          <span className="font-medium text-accent">AI Prospect Agent</span>
+          {' '}monitoring {companies.length} prospects across {allSectors.length} sectors --
+          <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{'\u00A3'}{totalCrossSellGap.toFixed(0)}M</span>
+          {' '}total growth opportunity
+        </span>
+      </div>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -430,7 +441,7 @@ Return ONLY companies from the list above.`,
                     <div className="min-w-0 flex-1">
                       <h3
                         className="font-serif text-base font-semibold text-foreground group-hover:text-accent transition-colors truncate cursor-pointer"
-                        onClick={() => onCompanyClick({ company_name: c?.name, sector: c?.sector, segment: c?.sub_sector })}
+                        onClick={() => setExpanded(prev => ({ ...prev, [i]: !prev[i] }))}
                       >
                         {c?.name ?? 'Unknown'}
                       </h3>
@@ -544,7 +555,7 @@ Return ONLY companies from the list above.`,
                       onClick={() => onCompanyClick({ company_name: c?.name, sector: c?.sector, segment: c?.sub_sector })}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-sans bg-accent/10 text-accent hover:bg-accent/20 transition-colors border border-accent/20"
                     >
-                      <RiBuilding2Line className="w-3 h-3" />Profile
+                      <RiBuilding2Line className="w-3 h-3" />View 360
                     </button>
                     <button
                       onClick={() => runAgentAction(c, 'prepare_report')}

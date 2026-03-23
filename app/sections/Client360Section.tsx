@@ -497,27 +497,27 @@ export default function Client360Section({ company, allData, rmAssignments, clie
               <RiMoneyDollarCircleLine className="w-3.5 h-3.5 text-accent" /> Financial Metrics
             </h4>
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
-              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:border-accent/30 hover:bg-secondary/30 transition-all duration-200">
                 <span className="text-xs font-sans text-muted-foreground">Revenue</span>
                 <p className="font-serif text-base font-medium text-foreground">{fmtNum(pc.annual_revenue_gbp_bn, 'B')}</p>
               </div>
-              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:border-accent/30 hover:bg-secondary/30 transition-all duration-200">
                 <span className="text-xs font-sans text-muted-foreground">Market Cap</span>
                 <p className="font-serif text-base font-medium text-foreground">{fmtNum(pc.market_cap_gbp_bn, 'B')}</p>
               </div>
-              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:border-accent/30 hover:bg-secondary/30 transition-all duration-200">
                 <span className="text-xs font-sans text-muted-foreground">EBITDA</span>
                 <p className="font-serif text-base font-medium text-foreground">{fmtNum(pc.ebitda_gbp_bn, 'B')}</p>
               </div>
-              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:border-accent/30 hover:bg-secondary/30 transition-all duration-200">
                 <span className="text-xs font-sans text-muted-foreground">Net Debt</span>
                 <p className="font-serif text-base font-medium text-foreground">{fmtNum(pc.net_debt_gbp_bn, 'B')}</p>
               </div>
-              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:border-accent/30 hover:bg-secondary/30 transition-all duration-200">
                 <span className="text-xs font-sans text-muted-foreground">Leverage Ratio</span>
                 <p className="font-serif text-base font-medium text-foreground">{pc.leverage_ratio != null ? `${pc.leverage_ratio}x` : 'N/A'}</p>
               </div>
-              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border">
+              <div className="p-2.5 rounded-lg bg-secondary/20 border border-border hover:border-accent/30 hover:bg-secondary/30 transition-all duration-200">
                 <span className="text-xs font-sans text-muted-foreground">Wallet Estimate</span>
                 <p className="font-serif text-base font-medium text-accent">{fmtNum(pc.wallet_estimate_gbp_m, 'M')}</p>
               </div>
@@ -573,7 +573,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                   <span className="font-mono text-emerald-600 dark:text-emerald-400 font-medium">{fmtNum(pc.cross_sell_gap_gbp_m, 'M')}</span>
                 </div>
                 {/* Bank share bar */}
-                <div className="h-2 bg-secondary rounded-full overflow-hidden mt-1">
+                <div className="h-2 bg-secondary rounded-full overflow-hidden mt-1 cursor-pointer hover:h-3 transition-all duration-200">
                   <div className="h-full bg-accent rounded-full transition-all duration-500" style={{ width: `${Math.min(pc.bank_share_est_pct ?? 0, 100)}%` }} />
                 </div>
                 <span className="text-xs font-sans text-muted-foreground">Bank Share: {pc.bank_share_est_pct ?? 0}% of total wallet</span>
@@ -801,15 +801,15 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                     <span className="text-sm font-mono text-accent font-medium whitespace-nowrap">{op?.revenue_potential_gbp ?? ''}</span>
                   </div>
                   {/* Confidence bar */}
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-xs font-sans text-muted-foreground min-w-[72px]">Confidence</span>
-                    <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
+                  <div className="flex items-center gap-2 mb-1.5 group/conf cursor-pointer">
+                    <span className="text-xs font-sans text-muted-foreground min-w-[72px] group-hover/conf:text-foreground transition-colors">Confidence</span>
+                    <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden group-hover/conf:h-3 transition-all duration-200">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${(op?.confidence_pct ?? 0) >= 80 ? 'bg-emerald-500' : (op?.confidence_pct ?? 0) >= 60 ? 'bg-amber-500' : 'bg-red-400'}`}
                         style={{ width: `${Math.min(op?.confidence_pct ?? 0, 100)}%` }}
                       />
                     </div>
-                    <span className="text-xs font-mono text-foreground min-w-[32px] text-right">{op?.confidence_pct ?? 0}%</span>
+                    <span className="text-xs font-mono text-foreground min-w-[32px] text-right group-hover/conf:font-semibold transition-all">{op?.confidence_pct ?? 0}%</span>
                   </div>
                   {op?.rationale && <p className="text-xs font-sans text-muted-foreground">{op.rationale}</p>}
                 </div>
