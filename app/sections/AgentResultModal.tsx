@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState, useMemo } from 'react'
 import {
   RiCloseLine, RiLoader4Line, RiSparklingLine, RiFileCopyLine,
   RiArrowRightSLine, RiCheckDoubleLine, RiAlertLine, RiLightbulbLine,
@@ -8,6 +8,10 @@ import {
   RiContactsLine, RiFileTextLine, RiDownloadLine, RiMailSendLine, RiEditLine
 } from 'react-icons/ri'
 import parseLLMJson from '@/lib/jsonParser'
+import { copyToClipboard as safeCopyToClipboard } from '@/lib/clipboard'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
 
 // ── Types ──
 export interface AgentModalState {
@@ -26,6 +30,41 @@ export const INITIAL_MODAL_STATE: AgentModalState = {
   result: null,
 }
 
+const KB_FILES = 'uk30_portfolio_companies.json, KPIs, product catalogue, RM notes, loan agreements'
+
+function getWorkflowSteps(actionType: string): { label: string; detail: string }[] {
+  if (actionType === 'draft_email' || actionType === 'draft_outreach') {
+    return [
+      { label: 'Parse outreach brief', detail: 'Company, contact context, and objective from your prompt' },
+      { label: 'Pull KB + portfolio fields', detail: KB_FILES },
+      { label: 'Draft subject & body', detail: 'Lyzr formats a ready-to-send email (JSON or text)' },
+      { label: 'Hand off to mail', detail: 'Send opens your default client with fields pre-filled' },
+    ]
+  }
+  if (actionType === 'generate_report' || actionType === 'risk_report' || actionType === 'prepare_report') {
+    return [
+      { label: 'Collect relationship facts', detail: 'Wallet, ratings, gaps, signals from KB' },
+      { label: 'Outline memo sections', detail: 'Summary, risks, opportunities, recommended actions' },
+      { label: 'Generate long-form output', detail: 'Lyzr agent run on server (/api/agent)' },
+      { label: 'Prepare PDF export', detail: 'Structured HTML for print — save as PDF from the dialog' },
+    ]
+  }
+  if (actionType === 'prepare_pitch') {
+    return [
+      { label: 'Shape pitch ask', detail: 'Company, sector, wallet & gap from your selection' },
+      { label: 'Enrich from KB', detail: KB_FILES },
+      { label: 'Generate talking points', detail: 'Markdown briefing: snapshot, asks, next step' },
+      { label: 'Ready for review', detail: 'Copy, PDF, or take into client meeting' },
+    ]
+  }
+  return [
+    { label: 'Understand request', detail: 'Action type + company context' },
+    { label: 'Source data', detail: KB_FILES },
+    { label: 'Agent execution', detail: 'POST /api/agent → Lyzr task' },
+    { label: 'Return result', detail: 'Normalised text/JSON for this panel' },
+  ]
+}
+
 interface AgentResultModalProps {
   state: AgentModalState
   onClose: () => void
@@ -34,22 +73,22 @@ interface AgentResultModalProps {
 // ── Action type display config ──
 const ACTION_CONFIG: Record<string, { title: string; icon: React.ReactNode; accentColor: string; description: string }> = {
   prepare_pitch: {
-    title: 'Opportunity Pitch Strategy',
+    title: 'Client pitch briefing',
     icon: <RiLineChartLine className="w-5 h-5" />,
     accentColor: 'text-emerald-600 dark:text-emerald-400',
-    description: 'Structured pitch strategy with key talking points and recommended products',
+    description: 'Talking points and next steps you can use in conversation',
   },
   draft_email: {
-    title: 'Outreach Email Draft',
+    title: 'Outreach email',
     icon: <RiMailLine className="w-5 h-5" />,
     accentColor: 'text-blue-600 dark:text-blue-400',
-    description: 'Professional outreach email ready to send or edit',
+    description: 'Ready to send from your mail client or edit first',
   },
   generate_report: {
-    title: 'Opportunity Report',
+    title: 'Opportunity memo',
     icon: <RiFileTextLine className="w-5 h-5" />,
     accentColor: 'text-violet-600 dark:text-violet-400',
-    description: 'Comprehensive opportunity analysis with market context',
+    description: 'Structured view of the relationship and recommended actions',
   },
   risk_report: {
     title: 'Risk Analysis Report',
@@ -494,11 +533,174 @@ function extractData(raw: string): { parsed: any; isJson: boolean } {
   return { parsed: null, isJson: false }
 }
 
-// ── Copy to clipboard helper ──
-function copyToClipboard(text: string) {
-  if (navigator?.clipboard?.writeText) {
-    navigator.clipboard.writeText(text)
+function tryParseEmailPayload(raw: string): { to: string; subject: string; body: string } | null {
+  if (!raw?.trim()) return null
+  const trimmed = raw.trim()
+  if (trimmed.startsWith('{')) {
+    try {
+      const p = parseLLMJson(trimmed) as Record<string, unknown>
+      if (p && typeof p === 'object') {
+        const to = String(p.to ?? p.recipient ?? p.To ?? '')
+        const subject = String(p.subject ?? p.subject_line ?? '')
+        const body = String(p.body ?? p.email_body ?? p.message ?? '')
+        if (to || subject || body) return { to, subject, body }
+      }
+    } catch {
+      /* fall through */
+    }
   }
+  return null
+}
+
+function parseEmailFromText(emailText: string): { to: string; subject: string; body: string } {
+  const jsonParsed = tryParseEmailPayload(emailText)
+  if (jsonParsed) return jsonParsed
+  const subjectMatch = emailText.match(/(?:^|\n)\s*(?:\*\*)?subject(?:\*\*)?[:\s]*(.+?)(?:\n|$)/im)
+  const toMatch = emailText.match(/(?:^|\n)\s*(?:\*\*)?to(?:\*\*)?[:\s]*(.+?)(?:\n|$)/im)
+  const subject = subjectMatch ? subjectMatch[1].replace(/\*\*/g, '').trim() : ''
+  const to = toMatch ? toMatch[1].replace(/\*\*/g, '').trim() : ''
+  let emailBody = emailText
+    .replace(/(?:^|\n)\s*(?:\*\*)?subject(?:\*\*)?[:\s]*.+?(?:\n|$)/im, '\n')
+    .replace(/(?:^|\n)\s*(?:\*\*)?to(?:\*\*)?[:\s]*.+?(?:\n|$)/im, '\n')
+    .trim()
+  return { to, subject, body: emailBody }
+}
+
+function openPrintablePdf(title: string, companyName: string, htmlBody: string) {
+  const docTitle = `${title} — ${companyName}`
+  const printWindow = window.open('', '_blank')
+  if (!printWindow) return
+  printWindow.document.write(`
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8" />
+      <title>${docTitle.replace(/</g, '')}</title>
+      <style>
+        @page { margin: 20mm; }
+        body { font-family: Georgia, 'Times New Roman', serif; color: #1a1a1a; max-width: 700px; margin: 0 auto; padding: 40px 20px; }
+        .header { border-bottom: 2px solid #1a56db; padding-bottom: 16px; margin-bottom: 24px; }
+        .header h1 { font-size: 22px; font-weight: 700; color: #1a56db; margin: 0 0 4px; }
+        .header p { font-size: 12px; color: #6b7280; margin: 2px 0; }
+        .content { font-size: 13px; line-height: 1.7; }
+        .footer { border-top: 1px solid #e5e7eb; margin-top: 32px; padding-top: 12px; font-size: 10px; color: #9ca3af; text-align: center; }
+        @media print { body { padding: 0; } }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <h1>${docTitle.replace(/</g, '')}</h1>
+        <p>${companyName.replace(/</g, '')}</p>
+        <p>${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      </div>
+      <div class="content">${htmlBody}</div>
+      <div class="footer">
+        <p>Confidential — for internal use</p>
+      </div>
+    </body>
+    </html>
+  `)
+  printWindow.document.close()
+  setTimeout(() => printWindow.print(), 400)
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/** Turn agent output into printable HTML — prefers structured sections over raw JSON. */
+function printHtmlObjectFields(obj: Record<string, unknown>): string {
+  return Object.entries(obj)
+    .filter(([, v]) => v != null && v !== '')
+    .map(([k, v]) => {
+      const label = escapeHtml(formatKey(k))
+      if (typeof v === 'string') {
+        const inner = hasMarkdownContent(v) || v.length > 60 ? markdownToPrintHtml(v) : escapeHtml(v)
+        return `<p style="margin:4px 0;"><strong>${label}:</strong> ${inner}</p>`
+      }
+      if (typeof v === 'number' || typeof v === 'boolean') {
+        return `<p style="margin:4px 0;"><strong>${label}:</strong> ${escapeHtml(String(v))}</p>`
+      }
+      if (Array.isArray(v)) {
+        const lis = v.map(item => {
+          if (item != null && typeof item === 'object' && !Array.isArray(item)) {
+            return `<li style="margin:8px 0;">${printHtmlObjectFields(item as Record<string, unknown>)}</li>`
+          }
+          if (typeof item === 'string') return `<li style="margin:4px 0;">${escapeHtml(item)}</li>`
+          return `<li style="margin:4px 0;">${escapeHtml(String(item))}</li>`
+        }).join('')
+        return `<p style="margin:6px 0 2px;"><strong>${label}</strong></p><ul style="margin:4px 0;padding-left:20px;">${lis}</ul>`
+      }
+      if (typeof v === 'object' && v !== null) {
+        return `<p style="margin:6px 0 2px;"><strong>${label}</strong></p><div style="margin-left:12px;border-left:2px solid #e5e7eb;padding-left:10px;">${printHtmlObjectFields(v as Record<string, unknown>)}</div>`
+      }
+      return ''
+    })
+    .join('')
+}
+
+function contentToPrintHtml(raw: string): string {
+  if (!raw?.trim()) return '<p style="margin:8px 0;color:#6b7280;">No content.</p>'
+  const { parsed, isJson } = extractData(raw)
+  if (isJson && parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    const parts: string[] = []
+    const walk = (obj: Record<string, unknown>, depth: number) => {
+      for (const [k, v] of Object.entries(obj)) {
+        if (v == null || v === '') continue
+        const label = escapeHtml(formatKey(k))
+        if (typeof v === 'string') {
+          const inner = hasMarkdownContent(v) || v.length > 60 ? markdownToPrintHtml(v) : `<p style="margin:4px 0;">${escapeHtml(v)}</p>`
+          parts.push(`<h3 style="font-size:13px;font-weight:600;margin:${depth ? 12 : 16}px 0 6px;color:#111827;">${label}</h3>${inner}`)
+        } else if (typeof v === 'number' || typeof v === 'boolean') {
+          parts.push(`<p style="margin:4px 0;"><strong>${label}:</strong> ${escapeHtml(String(v))}</p>`)
+        } else if (Array.isArray(v)) {
+          const lis = v.map(item => {
+            if (item != null && typeof item === 'object' && !Array.isArray(item)) {
+              return `<li style="margin:10px 0;list-style:disc;">${printHtmlObjectFields(item as Record<string, unknown>)}</li>`
+            }
+            if (typeof item === 'string') return `<li style="margin:4px 0;">${escapeHtml(item)}</li>`
+            return `<li style="margin:4px 0;">${escapeHtml(String(item))}</li>`
+          }).join('')
+          parts.push(`<h3 style="font-size:13px;font-weight:600;margin:12px 0 6px;">${label}</h3><ul style="margin:4px 0;padding-left:22px;">${lis}</ul>`)
+        } else if (typeof v === 'object') {
+          parts.push(`<h3 style="font-size:13px;font-weight:600;margin:12px 0 6px;">${label}</h3><div style="margin-left:8px;">${printHtmlObjectFields(v as Record<string, unknown>)}</div>`)
+        }
+      }
+    }
+    walk(parsed, 0)
+    if (parts.length > 0) return parts.join('')
+  }
+  let text = raw
+  try {
+    const q = JSON.parse(raw)
+    if (q && typeof q === 'object' && typeof (q as { text?: string }).text === 'string') {
+      text = (q as { text: string }).text
+    }
+  } catch {
+    /* use raw */
+  }
+  return markdownToPrintHtml(text)
+}
+
+function markdownToPrintHtml(content: string): string {
+  return content
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^### (.*$)/gm, '<h3 style="font-size:14px;font-weight:600;margin:16px 0 8px;">$1</h3>')
+    .replace(/^## (.*$)/gm, '<h2 style="font-size:16px;font-weight:700;margin:20px 0 10px;">$1</h2>')
+    .replace(/^# (.*$)/gm, '<h1 style="font-size:18px;font-weight:700;margin:24px 0 12px;">$1</h1>')
+    .replace(/^- (.*$)/gm, '<li style="margin:4px 0;margin-left:20px;">$1</li>')
+    .replace(/^\d+\.\s(.*$)/gm, '<li style="margin:4px 0;margin-left:20px;list-style-type:decimal;">$1</li>')
+    .split('\n')
+    .map(line => {
+      if (line.startsWith('<h') || line.startsWith('<li') || line.startsWith('<strong')) return line
+      if (!line.trim()) return '<br/>'
+      return `<p style="margin:4px 0;font-size:13px;line-height:1.6;color:#374151;">${line}</p>`
+    })
+    .join('')
 }
 
 // ── Main Modal Component ──
@@ -523,13 +725,40 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
     return () => { document.body.style.overflow = '' }
   }, [state.open])
 
+  const [emailFields, setEmailFields] = useState({ to: '', subject: '', body: '' })
+  const [emailEditing, setEmailEditing] = useState(false)
+  const [workflowStepIdx, setWorkflowStepIdx] = useState(0)
+
+  const workflowSteps = useMemo(() => getWorkflowSteps(state.actionType), [state.actionType])
+
+  useEffect(() => {
+    if (!state.open || !state.loading) {
+      setWorkflowStepIdx(0)
+      return
+    }
+    const id = setInterval(() => {
+      setWorkflowStepIdx(i => (i + 1) % Math.max(workflowSteps.length, 1))
+    }, 850)
+    return () => clearInterval(id)
+  }, [state.open, state.loading, workflowSteps.length])
+
+  useEffect(() => {
+    if (!state.open) {
+      setEmailEditing(false)
+      return
+    }
+    if (state.actionType !== 'draft_email' || !state.result || state.loading) return
+    setEmailFields(parseEmailFromText(state.result))
+    setEmailEditing(false)
+  }, [state.open, state.result, state.loading, state.actionType])
+
   if (!state.open) return null
 
   const config = ACTION_CONFIG[state.actionType] ?? {
     title: state.actionType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
     icon: <RiSparklingLine className="w-5 h-5" />,
     accentColor: 'text-accent',
-    description: 'Auto-generated analysis based on available data',
+    description: 'Prepared from your request and the latest available information',
   }
 
   // Determine content to render
@@ -537,58 +766,98 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
 
   if (state.loading) {
     renderedContent = (
-      <div className="flex flex-col items-center justify-center py-16 gap-4">
-        <RiLoader4Line className="w-8 h-8 animate-spin text-accent" />
-        <div className="text-center">
-          <p className="text-sm font-sans font-medium text-foreground">AI Agent Analyzing...</p>
-          <p className="text-xs font-sans text-muted-foreground mt-1">Generating {config.title.toLowerCase()} for {state.companyName}</p>
+      <div className="flex flex-col items-stretch py-6 gap-6 px-1">
+        <div className="flex flex-col items-center gap-3">
+          <RiLoader4Line className="w-8 h-8 animate-spin text-accent" />
+          <div className="text-center">
+            <p className="text-sm font-sans font-medium text-foreground">Running agent workflow…</p>
+            <p className="text-xs font-sans text-muted-foreground mt-1">{config.title} — {state.companyName}</p>
+          </div>
+        </div>
+        <div className="rounded-lg border border-border bg-secondary/20 p-3 space-y-2">
+          <p className="text-[10px] font-sans uppercase tracking-wider text-muted-foreground">Backend pipeline</p>
+          <div className="space-y-2">
+            {workflowSteps.map((step, i) => {
+              const active = i === workflowStepIdx
+              return (
+                <div
+                  key={i}
+                  className={`flex gap-2.5 rounded-md px-2 py-1.5 transition-all ${active ? 'bg-accent/10 border border-accent/25' : 'opacity-45 border border-transparent'}`}
+                >
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-mono font-bold ${active ? 'bg-accent text-accent-foreground' : 'bg-secondary text-muted-foreground'}`}>
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-sans font-medium text-foreground">{step.label}</p>
+                    <p className="text-[11px] font-sans text-muted-foreground leading-snug">{step.detail}</p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
     )
   } else if (state.result) {
-    // Special rendering for email drafts - show as structured email
     if (state.actionType === 'draft_email') {
-      const emailText = state.result
-      const subjectMatch = emailText.match(/(?:^|\n)\s*(?:\*\*)?subject(?:\*\*)?[:\s]*(.+?)(?:\n|$)/im)
-      const toMatch = emailText.match(/(?:^|\n)\s*(?:\*\*)?to(?:\*\*)?[:\s]*(.+?)(?:\n|$)/im)
-      const subject = subjectMatch ? subjectMatch[1].replace(/\*\*/g, '').trim() : ''
-      const to = toMatch ? toMatch[1].replace(/\*\*/g, '').trim() : ''
-      // Get body by removing subject/to lines
-      let emailBody = emailText
-        .replace(/(?:^|\n)\s*(?:\*\*)?subject(?:\*\*)?[:\s]*.+?(?:\n|$)/im, '\n')
-        .replace(/(?:^|\n)\s*(?:\*\*)?to(?:\*\*)?[:\s]*.+?(?:\n|$)/im, '\n')
-        .trim()
+      const { to, subject, body } = emailFields
 
       renderedContent = (
         <div className="space-y-4">
-          {/* Email header fields */}
-          <div className="space-y-3 p-4 rounded-lg bg-secondary/20 border border-border">
-            {to && (
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide min-w-[60px] flex-shrink-0">To:</span>
-                <span className="text-sm font-sans text-foreground">{to}</span>
+          {emailEditing ? (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-sans">To</Label>
+                <Input
+                  value={to}
+                  onChange={(e) => setEmailFields(prev => ({ ...prev, to: e.target.value }))}
+                  className="font-sans text-sm"
+                  placeholder="Name & email"
+                />
               </div>
-            )}
-            {subject && (
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide min-w-[60px] flex-shrink-0">Subject:</span>
-                <span className="text-sm font-sans font-medium text-foreground">{subject}</span>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-sans">Subject</Label>
+                <Input
+                  value={subject}
+                  onChange={(e) => setEmailFields(prev => ({ ...prev, subject: e.target.value }))}
+                  className="font-sans text-sm"
+                />
               </div>
-            )}
-          </div>
-          {/* Email body */}
-          <div className="p-4 rounded-lg border border-border bg-card">
-            <div className="prose-sm font-sans text-foreground leading-relaxed whitespace-pre-wrap text-sm">
-              {emailBody.split('\n').map((line, i) => {
-                if (!line.trim()) return <br key={i} />
-                if (line.startsWith('Dear ') || line.startsWith('Hi ') || line.startsWith('Hello '))
-                  return <p key={i} className="mb-3 text-sm font-sans text-foreground">{line}</p>
-                if (line.match(/^(Kind regards|Best regards|Regards|Sincerely|Yours)/i))
-                  return <p key={i} className="mt-4 mb-1 text-sm font-sans text-foreground">{line}</p>
-                return <p key={i} className="mb-1 text-sm font-sans text-muted-foreground leading-relaxed">{formatInline(line)}</p>
-              })}
+              <div className="space-y-1.5">
+                <Label className="text-xs font-sans">Body</Label>
+                <Textarea
+                  value={body}
+                  onChange={(e) => setEmailFields(prev => ({ ...prev, body: e.target.value }))}
+                  className="font-sans text-sm min-h-[200px]"
+                />
+              </div>
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="space-y-3 p-4 rounded-lg bg-secondary/20 border border-border">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
+                  <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide shrink-0 w-20">To</span>
+                  <span className="text-sm font-sans text-foreground break-all">{to || '—'}</span>
+                </div>
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
+                  <span className="text-xs font-sans text-muted-foreground uppercase tracking-wide shrink-0 w-20">Subject</span>
+                  <span className="text-sm font-sans font-medium text-foreground break-words">{subject || '—'}</span>
+                </div>
+              </div>
+              <div className="p-4 rounded-lg border border-border bg-card">
+                <div className="prose-sm font-sans text-foreground leading-relaxed whitespace-pre-wrap text-sm">
+                  {body.split('\n').map((line, i) => {
+                    if (!line.trim()) return <br key={i} />
+                    if (line.startsWith('Dear ') || line.startsWith('Hi ') || line.startsWith('Hello '))
+                      return <p key={i} className="mb-3 text-sm font-sans text-foreground">{line}</p>
+                    if (line.match(/^(Kind regards|Best regards|Regards|Sincerely|Yours)/i))
+                      return <p key={i} className="mt-4 mb-1 text-sm font-sans text-foreground">{line}</p>
+                    return <p key={i} className="mb-1 text-sm font-sans text-muted-foreground leading-relaxed">{formatInline(line)}</p>
+                  })}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )
     } else {
@@ -632,10 +901,7 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
               {config.description && (
                 <p className="text-xs font-sans text-muted-foreground mt-1.5">{config.description}</p>
               )}
-              <div className="flex items-center gap-1.5 mt-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-                <span className="text-[10px] font-sans text-accent font-medium">Generated with live data</span>
-              </div>
+              <p className="text-[10px] font-sans text-muted-foreground mt-2">Reflects the latest information available for this request.</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -647,102 +913,83 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
             </button>
           </div>
         </div>
+
+        {state.actionType === 'prepare_pitch' && !state.loading && state.result && (
+          <div className="flex flex-col gap-2 px-5 py-3 border-b border-border bg-emerald-500/[0.06] dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs font-sans text-muted-foreground">Print or save as PDF from the dialog that opens.</span>
+            <button
+              type="button"
+              onClick={() => {
+                openPrintablePdf('Client pitch briefing', state.companyName, contentToPrintHtml(state.result ?? ''))
+              }}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-sans font-semibold bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 transition-colors shadow-sm"
+            >
+              <RiDownloadLine className="w-4 h-4" />
+              Export to PDF
+            </button>
+          </div>
+        )}
+
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {renderedContent}
         </div>
         {!state.loading && (
-          <div className="flex items-center justify-between px-5 py-3 border-t border-border flex-shrink-0">
-            <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wider">Auto-Generated</span>
-            <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-3 px-5 py-3 border-t border-border flex-shrink-0 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-[10px] font-sans text-muted-foreground">Prepared for your review</span>
+            <div className="flex flex-wrap items-center gap-2 justify-end">
               {state.actionType === 'draft_email' && state.result && (
                 <>
                   <button
+                    type="button"
                     onClick={() => {
-                      const body = state.result ?? ''
-                      const subjectMatch = body.match(/subject[:\s]*(.+?)(?:\n|$)/i)
-                      const subject = subjectMatch ? subjectMatch[1].replace(/\*\*/g, '').trim() : `Regarding ${state.companyName}`
-                      const cleanBody = body.replace(/\*\*/g, '').replace(/^subject[:\s]*.+\n?/im, '').replace(/^to[:\s]*.+\n?/im, '').trim()
-                      window.open(`mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(cleanBody)}`, '_blank')
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
-                  >
-                    <RiMailSendLine className="w-3.5 h-3.5" />
-                    Open in Email Client
-                  </button>
-                  <button
-                    onClick={() => {
-                      const body = state.result ?? ''
-                      const cleanBody = body.replace(/\*\*/g, '')
-                      copyToClipboard(cleanBody)
+                      if (emailEditing) {
+                        setEmailEditing(false)
+                      } else {
+                        setEmailEditing(true)
+                      }
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border"
                   >
                     <RiEditLine className="w-3.5 h-3.5" />
-                    Copy Draft
+                    {emailEditing ? 'Done editing' : 'Edit'}
                   </button>
+                  <div className="flex flex-col items-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const { to, subject, body } = emailFields
+                        const sub = subject || `Regarding ${state.companyName}`
+                        const trimmed = (to || '').trim()
+                        const addr = trimmed.includes('<')
+                          ? (trimmed.match(/<([^>]+)>/)?.[1] ?? trimmed).trim()
+                          : trimmed
+                        const safeAddr = addr || ''
+                        if (typeof window !== 'undefined') {
+                          const href = safeAddr
+                            ? `mailto:${safeAddr}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`
+                            : `mailto:?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`
+                          window.location.href = href
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
+                    >
+                      <RiMailSendLine className="w-3.5 h-3.5" />
+                      Send
+                    </button>
+                    <span className="text-[9px] font-sans text-muted-foreground max-w-[14rem] text-right">Opens your email app with To, subject, and body filled in</span>
+                  </div>
                 </>
               )}
-              {(state.actionType === 'prepare_pitch' || state.actionType === 'generate_report' || state.actionType === 'risk_report' || state.actionType === 'prepare_report') && (
+              {(state.actionType === 'generate_report' || state.actionType === 'risk_report' || state.actionType === 'prepare_report') && state.result && (
                 <button
+                  type="button"
                   onClick={() => {
-                    const content = state.result ?? ''
-                    // Build clean HTML for PDF
-                    const cleanContent = content
-                      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                      .replace(/^### (.*$)/gm, '<h3 style="font-size:14px;font-weight:600;margin:16px 0 8px;color:#1a1a1a;">$1</h3>')
-                      .replace(/^## (.*$)/gm, '<h2 style="font-size:16px;font-weight:700;margin:20px 0 10px;color:#1a1a1a;">$1</h2>')
-                      .replace(/^# (.*$)/gm, '<h1 style="font-size:18px;font-weight:700;margin:24px 0 12px;color:#1a1a1a;">$1</h1>')
-                      .replace(/^- (.*$)/gm, '<li style="margin:4px 0;margin-left:20px;">$1</li>')
-                      .replace(/^\d+\.\s(.*$)/gm, '<li style="margin:4px 0;margin-left:20px;list-style-type:decimal;">$1</li>')
-                      .split('\n').map(line => {
-                        if (line.startsWith('<h') || line.startsWith('<li') || line.startsWith('<strong')) return line
-                        if (!line.trim()) return '<br/>'
-                        return `<p style="margin:4px 0;font-size:13px;line-height:1.6;color:#374151;">${line}</p>`
-                      }).join('')
-
-                    const titleMap: Record<string, string> = {
-                      prepare_pitch: 'Pitch Strategy',
-                      generate_report: 'Opportunity Report',
-                      risk_report: 'Risk Analysis Report',
-                      prepare_report: 'Prospect Report',
+                    const titles: Record<string, string> = {
+                      generate_report: 'Opportunity memo',
+                      risk_report: 'Risk analysis',
+                      prepare_report: 'Prospect report',
                     }
-                    const docTitle = `${titleMap[state.actionType] || 'Report'} - ${state.companyName}`
-
-                    const printWindow = window.open('', '_blank')
-                    if (printWindow) {
-                      printWindow.document.write(`
-                        <!DOCTYPE html>
-                        <html>
-                        <head>
-                          <title>${docTitle}</title>
-                          <style>
-                            @page { margin: 20mm; }
-                            body { font-family: 'Georgia', 'Times New Roman', serif; color: #1a1a1a; max-width: 700px; margin: 0 auto; padding: 40px 20px; }
-                            .header { border-bottom: 2px solid #1a56db; padding-bottom: 16px; margin-bottom: 24px; }
-                            .header h1 { font-size: 22px; font-weight: 700; color: #1a56db; margin: 0 0 4px; }
-                            .header p { font-size: 12px; color: #6b7280; margin: 2px 0; }
-                            .content { font-size: 13px; line-height: 1.7; }
-                            .footer { border-top: 1px solid #e5e7eb; margin-top: 32px; padding-top: 12px; font-size: 10px; color: #9ca3af; text-align: center; }
-                            @media print { body { padding: 0; } }
-                          </style>
-                        </head>
-                        <body>
-                          <div class="header">
-                            <h1>${docTitle}</h1>
-                            <p>${state.companyName}</p>
-                            <p>Generated: ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-                          </div>
-                          <div class="content">${cleanContent}</div>
-                          <div class="footer">
-                            <p>Confidential - For Internal Use Only</p>
-                            <p>Generated by RM Co-Pilot AI</p>
-                          </div>
-                        </body>
-                        </html>
-                      `)
-                      printWindow.document.close()
-                      setTimeout(() => printWindow.print(), 500)
-                    }
+                    openPrintablePdf(titles[state.actionType] || 'Report', state.companyName, contentToPrintHtml(state.result ?? ''))
                   }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-accent text-accent-foreground hover:bg-accent/90 transition-colors"
                 >
@@ -751,13 +998,15 @@ export default function AgentResultModal({ state, onClose }: AgentResultModalPro
                 </button>
               )}
               <button
-                onClick={() => copyToClipboard(state.result ?? '')}
+                type="button"
+                onClick={() => void safeCopyToClipboard(state.result ?? '')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border"
               >
                 <RiFileCopyLine className="w-3.5 h-3.5" />
                 Copy
               </button>
               <button
+                type="button"
                 onClick={onClose}
                 className="px-4 py-1.5 rounded-lg text-xs font-sans font-medium bg-secondary hover:bg-secondary/80 text-foreground transition-colors border border-border"
               >

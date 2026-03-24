@@ -83,6 +83,13 @@ function shortName(name: string): string {
   return name.replace(/\s+(plc|Group|Holdings|Limited|Ltd)\.?/gi, '').trim()
 }
 
+function articleHref(item: NewsItem): string {
+  const u = item.url?.trim()
+  if (u && /^https?:\/\//i.test(u)) return u
+  const q = encodeURIComponent(`${item.title} ${item.source}`.trim())
+  return `https://www.google.com/search?q=${q}`
+}
+
 // ── Interfaces ──
 interface NewsItem {
   title: string
@@ -177,7 +184,7 @@ export default function NewsSection({ portfolioCompanies, onCompanyClick }: News
     const companyFocus = companyFilter ? `\nFocus specifically on news about ${companyFilter}.` : ''
 
     const formatInstruction = `Return a JSON object with:
-- "news_items": array of objects, each with: "title" (string), "summary" (2-3 sentences), "source" (FULL source name), "category" (one of: Regulatory, Market Update, Sector News, Client Specific, Risk Alert, Banking & Finance), "date" (YYYY-MM-DD or relative like "Today", "Yesterday"), "url" (if available, otherwise empty string), "companies" (array of company names mentioned, empty array if none), "sector" (sector if applicable), "sentiment" (positive/negative/neutral), "relevance" (high/medium/low)
+- "news_items": array of objects, each with: "title" (string), "summary" (2-3 sentences), "source" (FULL source name), "category" (one of: Regulatory, Market Update, Sector News, Client Specific, Risk Alert, Banking & Finance), "date" (YYYY-MM-DD or relative like "Today", "Yesterday"), "url" (REQUIRED: a real https link to the specific article, press release, or official page you are summarising — use the actual publisher URL from your search results, e.g. Yahoo Finance article URL, Companies House filing page, regulator news URL, or LSE announcement URL. Never invent domains; if you cannot find a direct link, use the best official search or listing URL for that story), "companies" (array of company names mentioned, empty array if none), "sector" (sector if applicable), "sentiment" (positive/negative/neutral), "relevance" (high/medium/low)
 - "summary": object with "total_count" (number), "client_specific_count" (number), "market_updates_count" (number), "sector_news_count" (number)
 Return 8-12 news items.`
 
@@ -439,13 +446,13 @@ ${formatInstruction}`
         </Card>
       </div>
 
-      {/* ── Agentic Insight Banner ── */}
       <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
         <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
         <span className="text-[11px] font-sans text-foreground">
-          <span className="font-medium text-accent">Market Intelligence</span>
-          {' '}monitoring public sources for portfolio-relevant updates -- {newsItems.length > 0 ? `${newsItems.length} articles found` : 'Querying sources'}
-          {selectedCompany && <span className="text-muted-foreground"> -- Filtered to {selectedCompany}</span>}
+          <span className="font-medium text-accent">Market brief</span>
+          {' '}
+          {newsItems.length > 0 ? `${newsItems.length} articles loaded` : 'Loading headlines'}
+          {selectedCompany && <span className="text-muted-foreground"> — filtered to {selectedCompany}</span>}
         </span>
       </div>
 
@@ -596,7 +603,7 @@ ${formatInstruction}`
       {!loading && filteredItems.length > 0 && (
         <div className="space-y-3">
           {filteredItems.map((item, i) => (
-            <Card key={i} className="bg-card border-border hover:border-accent/30 hover:shadow-sm transition-all duration-200 group">
+            <Card key={i} className="bg-card border-border hover:border-accent/30 hover:shadow-sm transition-all duration-200 group overflow-hidden">
               <CardContent className="p-4">
                 {/* Top row: source + category + sentiment + relevance + date */}
                 <div className="flex items-center gap-2 mb-2 flex-wrap">
@@ -616,9 +623,15 @@ ${formatInstruction}`
                   </span>
                 </div>
 
-                {/* Title */}
                 <h3 className="font-serif text-sm font-medium text-foreground mb-1.5 leading-snug group-hover:text-accent transition-colors">
-                  {item.title}
+                  <a
+                    href={articleHref(item)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:underline"
+                  >
+                    {item.title}
+                  </a>
                 </h3>
 
                 {/* Summary */}
@@ -661,14 +674,13 @@ ${formatInstruction}`
                     </span>
                   )}
 
-                  {/* Read source link */}
                   <a
-                    href={item.url && item.url.startsWith('http') ? item.url : `https://www.google.com/search?q=${encodeURIComponent(item.title + ' ' + (item.source || ''))}`}
+                    href={articleHref(item)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="ml-auto inline-flex items-center gap-1 text-xs font-sans text-accent hover:underline transition-colors"
+                    className="ml-auto inline-flex items-center gap-1 text-xs font-sans text-accent hover:underline transition-colors shrink-0"
                   >
-                    Read Source
+                    Read full article
                     <RiExternalLinkLine className="w-3 h-3" />
                   </a>
                 </div>

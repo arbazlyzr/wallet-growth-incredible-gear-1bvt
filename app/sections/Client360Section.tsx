@@ -152,6 +152,19 @@ function ratingColor(outlook?: string): string {
   }
 }
 
+/** 1–2 line agent-style context: week-over-week framing + RM action */
+function TabAgentInsight({ delta, action }: { delta: string; action: string }) {
+  return (
+    <div className="p-3 rounded-lg border border-border/80 bg-gradient-to-br from-accent/[0.07] via-transparent to-secondary/20">
+      <p className="text-[10px] font-sans font-medium text-accent uppercase tracking-wide mb-1.5">Assistant read</p>
+      <p className="text-[11px] font-sans text-foreground leading-relaxed">{delta}</p>
+      <p className="text-[11px] font-sans text-muted-foreground mt-2 leading-relaxed">
+        <span className="text-foreground font-medium">Suggested move:</span> {action}
+      </p>
+    </div>
+  )
+}
+
 export default function Client360Section({ company, allData, rmAssignments, clientProducts, tradeSignals, webResearchAgentId, portfolioCompanies, onCompanySelect, onBackToPortfolio }: Client360Props) {
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [input, setInput] = useState('')
@@ -376,7 +389,13 @@ export default function Client360Section({ company, allData, rmAssignments, clie
 
     return (
       <div className="p-5 space-y-5">
-        {/* AI Insights Summary Panel */}
+        {pc && (
+          <TabAgentInsight
+            delta={`Versus last week’s snapshot, ${companyName} still shows a ${(pc.signal_type ?? '').toLowerCase() === 'critical' || (pc.signal_type ?? '').toLowerCase() === 'watch' ? 'flagged' : 'standard'} relationship posture in your files—wallet estimate \u00A3${pc.wallet_estimate_gbp_m}M with \u00A3${pc.cross_sell_gap_gbp_m}M gap.`}
+            action={`Ahead of the next touchpoint, align talking points to ${pc.top_opportunities?.[0]?.opportunity ?? 'wallet and product gaps'} and confirm whether review timing (${pc.annual_review_due ?? 'TBC'}) still works for them.`}
+          />
+        )}
+        {/* Coverage summary panel */}
         {pc && (
           <Card className="bg-card border-border border-l-4 border-l-accent">
             <CardContent className="p-4">
@@ -386,7 +405,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-2">
-                    <h3 className="text-sm font-sans font-medium text-foreground">AI Analysis</h3>
+                    <h3 className="text-sm font-sans font-medium text-foreground">Coverage read</h3>
                     <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
                     <span className="text-[10px] font-sans text-accent font-medium">Live</span>
                   </div>
@@ -451,8 +470,8 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                   <div className="flex items-center gap-3 text-accent">
                     <RiLoader4Line className="w-5 h-5 animate-spin" />
                     <div>
-                      <p className="text-sm font-sans font-medium">AI Agent searching KB for company overview...</p>
-                      <p className="text-xs font-sans text-muted-foreground mt-0.5">Extracting comprehensive overview for {companyName}</p>
+                      <p className="text-sm font-sans font-medium">Searching your files for a fresh overview…</p>
+                      <p className="text-xs font-sans text-muted-foreground mt-0.5">Building a briefing for {companyName}</p>
                     </div>
                   </div>
                   <div className="mt-3 space-y-2">
@@ -468,7 +487,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                     <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
                       <div className="flex items-start gap-2 mb-2">
                         <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">AI Deep Dive - Overview</span>
+                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Research briefing — Overview</span>
                       </div>
                       <div className="text-sm font-sans text-foreground leading-relaxed">
                         {renderMarkdown(overviewDeep.answer)}
@@ -715,7 +734,13 @@ export default function Client360Section({ company, allData, rmAssignments, clie
 
     return (
       <div className="p-5 space-y-5">
-        {/* ── AI Deep Dive: Opportunities (shown first) ── */}
+        {portfolioMatch && (
+          <TabAgentInsight
+            delta={`Opportunity themes for ${companyName} moved in line with the latest file data—top idea still tracks to ${portfolioMatch.top_opportunities?.[0]?.opportunity ?? 'wallet growth'} at ~${portfolioMatch.top_opportunities?.[0]?.confidence_pct ?? '—'}% confidence.`}
+            action={`Shortlist one product gap to open with on the next call, then use Pitch / email drafts from the dashboard when you want collateral fast.`}
+          />
+        )}
+        {/* ── Research briefing: Opportunities ── */}
         {(() => {
           const oppsDeep = deepDiveData['opportunities']
           const oppsLoading = deepDiveLoading['opportunities']
@@ -726,7 +751,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                   <div className="flex items-center gap-3 text-accent">
                     <RiLoader4Line className="w-5 h-5 animate-spin" />
                     <div>
-                      <p className="text-sm font-sans font-medium">AI Agent analyzing growth opportunities...</p>
+                      <p className="text-sm font-sans font-medium">Pulling growth angles from your KB…</p>
                       <p className="text-xs font-sans text-muted-foreground mt-0.5">Searching KB for product gaps and revenue potential for {companyName}</p>
                     </div>
                   </div>
@@ -743,7 +768,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
                     <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
                       <div className="flex items-start gap-2 mb-2">
                         <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">AI Deep Dive - Opportunities</span>
+                        <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Research briefing — Opportunities</span>
                       </div>
                       <div className="text-sm font-sans text-foreground leading-relaxed">
                         {renderMarkdown(oppsDeep.answer)}
@@ -974,7 +999,11 @@ export default function Client360Section({ company, allData, rmAssignments, clie
       const past = activities.filter(a => a.status === 'completed')
 
       return (
-        <div className="space-y-6">
+        <div className="space-y-6 p-5">
+          <TabAgentInsight
+            delta="Calendar items below reflect what changed in the last week versus the prior period—use them to sequence prep, not as a substitute for your own diary."
+            action="Confirm dates with the client where it matters commercially; nudge anything overdue within 48 hours."
+          />
           {/* Upcoming / Scheduled */}
           <div>
             <h3 className="font-serif text-sm font-medium text-foreground mb-3 flex items-center gap-2">
@@ -1035,15 +1064,25 @@ export default function Client360Section({ company, allData, rmAssignments, clie
     const deepData = deepDiveData[tab]
     const isLoading = deepDiveLoading[tab]
 
+    const tabInsightAction =
+      tab === 'financials' ? 'Use updated figures to sanity-check covenants and liquidity before you commit to structure.' :
+      tab === 'news' ? 'Pick one headline and one “so what” for the client—avoid dumping the full wire.' :
+      tab === 'activities' ? 'Sequence follow-ups so nothing material sits more than a week without owner or date.' :
+      'Cross-check this view with Client 360 overview before you take a firm view to credit or product partners.'
+
     return (
       <div className="p-5 space-y-4">
-        {/* Deep dive agent data (AI first) */}
+        <TabAgentInsight
+          delta={`Compared with last week, treat this ${tab} panel as your latest pull from KB${tab === 'news' || tab === 'financials' ? ' + web where enabled' : ''}—refresh if you need a live read ahead of a meeting.`}
+          action={tabInsightAction}
+        />
+        {/* Deep dive agent data */}
         {isLoading && (
           <div className="space-y-4">
             <div className="flex items-center gap-3 text-accent">
               <RiLoader4Line className="w-5 h-5 animate-spin" />
               <div>
-                <p className="text-sm font-sans font-medium">{tab === 'news' ? 'Searching KB + Web for latest news...' : tab === 'financials' ? 'Searching KB + Web for financial data...' : 'AI Agent is searching the knowledge base...'}</p>
+                <p className="text-sm font-sans font-medium">{tab === 'news' ? 'Searching KB + web for headlines…' : tab === 'financials' ? 'Searching KB + web for financial context…' : 'Searching your knowledge base…'}</p>
                 <p className="text-xs font-sans text-muted-foreground mt-0.5">Extracting {tab} data for {companyName}</p>
               </div>
             </div>
@@ -1061,7 +1100,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
               <div className="p-4 rounded-lg border border-accent/20 bg-accent/5">
                 <div className="flex items-start gap-2 mb-2">
                   <RiSparklingLine className="w-4 h-4 text-accent mt-0.5 flex-shrink-0" />
-                  <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">AI Deep Dive - {tab}</span>
+                  <span className="text-xs font-sans text-accent uppercase tracking-wide font-medium">Research briefing — {tab}</span>
                 </div>
                 <div className="text-sm font-sans text-foreground leading-relaxed">
                   {renderMarkdown(deepData.answer)}
@@ -1249,7 +1288,7 @@ export default function Client360Section({ company, allData, rmAssignments, clie
         <button
           onClick={() => { if (onBackToPortfolio) onBackToPortfolio() }}
           className="w-9 h-9 rounded-lg bg-secondary/50 border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors flex-shrink-0"
-          title="Back to Portfolio"
+          title="Back to previous screen"
         >
           <RiArrowLeftLine className="w-5 h-5" />
         </button>

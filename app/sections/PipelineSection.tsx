@@ -239,7 +239,7 @@ export default function PipelineSection({ portfolioCompanies, onCompanyClick }: 
   }, [selectedStage])
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0">
       {/* Header row */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
@@ -257,15 +257,25 @@ export default function PipelineSection({ portfolioCompanies, onCompanyClick }: 
         </Button>
       </div>
 
-      {/* Agentic Insight Banner */}
-      <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
-        <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
-        <span className="text-[11px] font-sans text-foreground">
-          <span className="font-medium text-accent">Pipeline Tracker</span>
-          {' '}tracking {PIPELINE_DEALS.length} deals worth{' '}
-          <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{'\u00A3'}{totalPipeline.toFixed(1)}M</span>
-          {' '}across {STAGES.length} stages
-        </span>
+      {/* Agentic insight — week context + RM action */}
+      <div className="rounded-lg border border-border/80 bg-gradient-to-br from-accent/[0.06] to-transparent px-3 py-3 space-y-2">
+        <div className="flex items-start gap-2">
+          <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0 mt-1.5" />
+          <div className="min-w-0">
+            <p className="text-[10px] font-sans font-medium text-accent uppercase tracking-wide">Assistant read</p>
+            <p className="text-[11px] font-sans text-foreground leading-relaxed mt-1">
+              Versus last week, forward value is concentrated in <span className="font-medium">Negotiation</span> and <span className="font-medium">Proposal</span>—two more names moved into doc stage, so your near-term revenue skews to May–June closes.
+            </p>
+            <p className="text-[11px] font-sans text-muted-foreground mt-2 leading-relaxed">
+              <span className="text-foreground font-medium">Suggested move:</span> Block 30 minutes today to unblock the top three by probability (&gt;70%) before month-end reporting.
+            </p>
+          </div>
+        </div>
+        <p className="text-[10px] font-sans text-muted-foreground pl-3.5 border-l-2 border-accent/30">
+          Pipeline Tracker — {PIPELINE_DEALS.length} deals ·{' '}
+          <span className="font-sans tabular-nums font-medium text-emerald-600 dark:text-emerald-400">{'\u00A3'}{totalPipeline.toFixed(1)}M</span>
+          {' '}notional across {STAGES.length} stages
+        </p>
       </div>
 
       {/* KPI Summary Cards */}

@@ -11,7 +11,10 @@ import {
   RiCheckboxCircleLine, RiTimeLine, RiShieldCheckLine,
   RiPercentLine, RiBriefcaseLine, RiFlashlightFill
 } from 'react-icons/ri'
-import type { PortfolioCompany } from '../page'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts'
+import { ChartContainer, type ChartConfig } from '@/components/ui/chart'
+
+const IG_RATINGS_AP = new Set(['AAA', 'AA+', 'AA', 'AA-', 'A+', 'A', 'A-', 'BBB+', 'BBB', 'BBB-'])
 
 // ── Props Interface ──
 interface AccountPlansSectionProps {
@@ -120,14 +123,73 @@ function InfoTooltip({ text }: { text: string }) {
   )
 }
 
+const apRevenueChartConfig = { value: { label: 'Revenue (£M)', color: 'hsl(var(--accent))' } } satisfies ChartConfig
+
+function RevenueProjectionChart({ data }: { data: { month: string; value: number }[] }) {
+  const gid = React.useId().replace(/:/g, '')
+  return (
+    <div className="rounded-xl border border-border/50 bg-card/40 p-1">
+      <ChartContainer config={apRevenueChartConfig} className="h-[200px] w-full aspect-auto">
+        <AreaChart data={data} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id={`revProj-${gid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="hsl(var(--accent))" stopOpacity={0.32} />
+              <stop offset="100%" stopColor="hsl(var(--accent))" stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.5} />
+          <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tick={{ fontSize: 11 }} />
+          <YAxis
+            domain={['dataMin - 2', 'dataMax + 2']}
+            width={38}
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={(v) => `£${v}`}
+            tick={{ fontSize: 10 }}
+          />
+          <RechartsTooltip
+            content={({ active, payload }) => {
+              if (!active || !payload?.[0]) return null
+              const row = payload[0].payload as (typeof data)[0]
+              const idx = data.findIndex(x => x.month === row.month)
+              const prev = idx > 0 ? data[idx - 1] : null
+              const delta = prev != null ? row.value - prev.value : null
+              return (
+                <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg max-w-xs">
+                  <p className="font-semibold text-foreground">{row.month} (2026 model)</p>
+                  <p className="text-muted-foreground tabular-nums">{'\u00A3'}{row.value}M projected revenue</p>
+                  {delta != null && (
+                    <p className={`text-[11px] mt-0.5 ${delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                      {delta >= 0 ? `+£${delta.toFixed(1)}M vs prior month` : `£${delta.toFixed(1)}M vs prior month`}
+                    </p>
+                  )}
+                  <p className="text-[10px] text-muted-foreground mt-1 leading-snug">Illustrative trajectory from wallet capture assumptions in account planning.</p>
+                </div>
+              )
+            }}
+          />
+          <Area
+            type="monotone"
+            dataKey="value"
+            stroke="hsl(var(--accent))"
+            strokeWidth={2.5}
+            fill={`url(#revProj-${gid})`}
+            dot={{ r: 3, strokeWidth: 2, fill: 'hsl(var(--background))', stroke: 'hsl(var(--accent))' }}
+            activeDot={{ r: 5, strokeWidth: 0 }}
+            isAnimationActive
+            animationDuration={850}
+          />
+        </AreaChart>
+      </ChartContainer>
+    </div>
+  )
+}
+
 // ── Main Component ──
 export default function AccountPlansSection({ companies, allData, portfolioCompanies, prospectClients }: AccountPlansSectionProps) {
   const [activeTab, setActiveTab] = useState<TabKey>('overview')
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
-  const [hoveredRating, setHoveredRating] = useState<number | null>(null)
-  const [hoveredProjection, setHoveredProjection] = useState<number | null>(null)
-  const [hoveredSectorBar, setHoveredSectorBar] = useState<number | null>(null)
   const [hoveredWalletPoint, setHoveredWalletPoint] = useState<number | null>(null)
   const [hoveredBankShare, setHoveredBankShare] = useState<number | null>(null)
   const [hoveredProduct, setHoveredProduct] = useState<number | null>(null)
@@ -201,11 +263,6 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
       .sort((a, b) => b.wallet - a.wallet)
   }, [safeCompanies])
 
-  const sectorWalletMax = useMemo(() =>
-    sectorWallet.length > 0 ? Math.max(...sectorWallet.map(s => s.wallet)) : 1,
-    [sectorWallet]
-  )
-
   // ── Analytics tab: Strategic importance breakdown ──
   const importanceBreakdown = useMemo(() => {
     const counts: Record<string, number> = { 'Very High': 0, 'High': 0, 'Medium': 0, 'Low': 0 }
@@ -233,11 +290,6 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
       })
       .map(([rating, count]) => ({ rating, count }))
   }, [safeCompanies])
-
-  const ratingMax = useMemo(() =>
-    ratingDistribution.length > 0 ? Math.max(...ratingDistribution.map(r => r.count)) : 1,
-    [ratingDistribution]
-  )
 
   // ── Analytics tab: Revenue projection SVG data ──
   const projectionData = useMemo(() => [
@@ -528,40 +580,43 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   <InfoTooltip text="Wallet exposure grouped by industry sector across all active clients" />
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2.5">
-                {sectorWallet.map((s, i) => {
-                  const barWidth = sectorWalletMax > 0 ? (s.wallet / sectorWalletMax) * 100 : 0
+              <CardContent className="pb-3 pt-0">
+                {sectorWallet.length === 0 ? (
+                  <p className="text-sm text-muted-foreground font-sans py-2">No sector data.</p>
+                ) : (() => {
                   const sectorTotal = sectorWallet.reduce((sum, sw) => sum + sw.wallet, 0)
-                  const pct = sectorTotal > 0 ? ((s.wallet / sectorTotal) * 100).toFixed(1) : '0'
-                  const isHovered = hoveredSectorBar === i
+                  const apSectorConfig = { wallet: { label: 'Wallet (£M)', color: 'hsl(var(--accent))' } } satisfies ChartConfig
+                  const data = sectorWallet.map(s => ({
+                    sector: s.sector.length > 22 ? `${s.sector.slice(0, 22)}…` : s.sector,
+                    sectorFull: s.sector,
+                    wallet: Math.round(s.wallet * 10) / 10,
+                    pct: sectorTotal > 0 ? Math.round((s.wallet / sectorTotal) * 1000) / 10 : 0,
+                  }))
                   return (
-                    <div
-                      key={i}
-                      className={`relative flex items-center gap-3 cursor-pointer rounded-lg px-2 py-1 transition-all duration-200 ${isHovered ? 'border-l-[3px] border-l-accent bg-secondary/20' : 'border-l-[3px] border-l-transparent'}`}
-                      onMouseEnter={() => setHoveredSectorBar(i)}
-                      onMouseLeave={() => setHoveredSectorBar(null)}
-                    >
-                      <span className="text-xs font-sans text-foreground w-[120px] flex-shrink-0 truncate" title={s.sector}>{s.sector}</span>
-                      <div className="flex-1 h-6 bg-secondary/30 rounded-lg overflow-hidden relative">
-                        <div
-                          className="h-full bg-accent/70 dark:bg-accent/50 rounded-lg transition-all duration-200"
-                          style={{ width: `${barWidth}%`, opacity: hoveredSectorBar === null ? 0.85 : isHovered ? 1 : 0.35, transform: isHovered ? 'scaleY(1.1)' : 'scaleY(1)', transformOrigin: 'center' }}
+                    <ChartContainer config={apSectorConfig} className="w-full aspect-auto min-h-[140px]" style={{ height: `${Math.min(360, 40 + data.length * 30)}px` }}>
+                      <BarChart layout="vertical" data={data} margin={{ top: 4, right: 12, left: 2, bottom: 4 }}>
+                        <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" opacity={0.45} />
+                        <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(v) => `£${v}`} tick={{ fontSize: 10 }} />
+                        <YAxis type="category" dataKey="sector" width={112} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+                        <RechartsTooltip
+                          cursor={{ fill: 'hsl(var(--accent) / 0.07)' }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload?.[0]) return null
+                            const d = payload[0].payload as (typeof data)[0]
+                            return (
+                              <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg max-w-xs">
+                                <p className="font-semibold text-foreground">{d.sectorFull}</p>
+                                <p className="text-muted-foreground">{'\u00A3'}{d.wallet}M estimated wallet</p>
+                                <p className="text-[11px] text-muted-foreground mt-0.5">{d.pct}% of sector wallet in this view</p>
+                              </div>
+                            )
+                          }}
                         />
-                        <span className="absolute inset-0 flex items-center justify-end pr-2 text-[10px] font-mono text-foreground/70">
-                          {'\u00A3'}{s.wallet.toFixed(1)}M
-                        </span>
-                      </div>
-                      {isHovered && (
-                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-lg bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap pointer-events-none" style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.12))' }}>
-                          {s.sector}: {'\u00A3'}{s.wallet.toFixed(1)}M ({pct}% of total)
-                        </div>
-                      )}
-                    </div>
+                        <Bar dataKey="wallet" radius={[0, 6, 6, 0]} maxBarSize={22} fill="hsl(var(--accent))" fillOpacity={0.88} isAnimationActive animationDuration={600} />
+                      </BarChart>
+                    </ChartContainer>
                   )
-                })}
-                {sectorWallet.length === 0 && (
-                  <p className="text-sm text-muted-foreground font-sans">No sector data.</p>
-                )}
+                })()}
               </CardContent>
             </Card>
 
@@ -603,62 +658,51 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   <InfoTooltip text="Count of portfolio companies grouped by S&P credit rating" />
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                {ratingDistribution.length > 0 ? (
-                  <svg viewBox={`0 0 ${Math.max(ratingDistribution.length * 50, 200)} 200`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
-                    <defs>
-                      <linearGradient id="ratingBarGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="var(--accent)" stopOpacity="1" />
-                        <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.5" />
-                      </linearGradient>
-                      <filter id="ratingBarGlow">
-                        <feGaussianBlur stdDeviation="2" result="blur" />
-                        <feMerge>
-                          <feMergeNode in="blur" />
-                          <feMergeNode in="SourceGraphic" />
-                        </feMerge>
-                      </filter>
-                    </defs>
-                    {/* Subtle horizontal grid lines */}
-                    {[0, 0.25, 0.5, 0.75, 1].map((frac, gi) => {
-                      const gy = 140 - frac * 120
-                      return <line key={gi} x1="5" y1={gy} x2={ratingDistribution.length * 50 + 5} y2={gy} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="4,4" opacity="0.5" />
-                    })}
-                    {ratingDistribution.map((r, i) => {
-                      const barHeight = ratingMax > 0 ? (r.count / ratingMax) * 120 : 0
-                      const x = i * 50 + 10
-                      const isHovered = hoveredRating === i
-                      const barOpacity = hoveredRating === null ? 0.85 : isHovered ? 1.0 : 0.35
-                      return (
-                        <g key={r.rating}>
-                          <rect
-                            x={x} y={140 - barHeight} width="30" height={barHeight} rx="5" ry="5"
-                            fill="url(#ratingBarGrad)"
-                            opacity={barOpacity}
-                            className="transition-all duration-200"
-                            style={{ cursor: 'pointer', filter: isHovered ? 'url(#ratingBarGlow)' : 'none' }}
-                            onMouseEnter={() => setHoveredRating(i)}
-                            onMouseLeave={() => setHoveredRating(null)}
-                          />
-                          {!isHovered && (
-                            <text x={x + 15} y={135 - barHeight} textAnchor="middle" className="fill-foreground text-[10px] font-mono font-semibold" style={{ transition: 'opacity 0.2s', opacity: hoveredRating === null ? 1 : 0.4 }}>{r.count}</text>
-                          )}
-                          <text x={x + 15} y={158} textAnchor="middle" className="fill-muted-foreground text-[9px] font-mono">{r.rating}</text>
-                          {isHovered && (
-                            <g>
-                              <rect x={x + 15 - 60} y={140 - barHeight - 34} width={120} height={24} rx={8} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 4px 12px rgba(0,0,0,0.12))" />
-                              <text x={x + 15} y={140 - barHeight - 22} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
-                                {r.rating}: {r.count} {r.count === 1 ? 'company' : 'companies'}
-                              </text>
-                            </g>
-                          )}
-                        </g>
-                      )
-                    })}
-                    {/* Baseline */}
-                    <line x1="5" y1="140" x2={ratingDistribution.length * 50 + 5} y2="140" stroke="var(--border)" strokeWidth="1.5" strokeLinecap="round" />
-                  </svg>
-                ) : (
+              <CardContent className="pb-3 pt-0">
+                {ratingDistribution.length > 0 ? (() => {
+                  const totalR = ratingDistribution.reduce((s, r) => s + r.count, 0) || 1
+                  const apRatingConfig = { count: { label: 'Companies', color: 'hsl(var(--accent))' } } satisfies ChartConfig
+                  const data = ratingDistribution.map(r => ({
+                    rating: r.rating,
+                    count: r.count,
+                    pct: Math.round((r.count / totalR) * 1000) / 10,
+                    isIG: IG_RATINGS_AP.has(r.rating),
+                  }))
+                  return (
+                    <ChartContainer config={apRatingConfig} className="h-[220px] w-full aspect-auto">
+                      <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 4 }}>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.5} />
+                        <XAxis dataKey="rating" tickLine={false} axisLine={false} tick={{ fontSize: 9 }} interval={0} angle={-32} textAnchor="end" height={46} />
+                        <YAxis width={28} tickLine={false} axisLine={false} allowDecimals={false} tick={{ fontSize: 10 }} />
+                        <RechartsTooltip
+                          cursor={{ fill: 'hsl(var(--accent) / 0.08)' }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload?.[0]) return null
+                            const d = payload[0].payload as (typeof data)[0]
+                            return (
+                              <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg">
+                                <p className="font-semibold">{d.rating}</p>
+                                <p className="text-muted-foreground">{d.count} {d.count === 1 ? 'company' : 'companies'} · {d.pct}% of clients</p>
+                                <p className={`text-[11px] mt-0.5 ${d.isIG ? 'text-emerald-600 dark:text-emerald-400' : d.rating === 'NR' ? 'text-muted-foreground' : 'text-amber-600 dark:text-amber-400'}`}>
+                                  {d.isIG ? 'Investment grade' : d.rating === 'NR' ? 'Not rated bucket' : 'High yield / other'}
+                                </p>
+                              </div>
+                            )
+                          }}
+                        />
+                        <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={36}>
+                          {data.map(d => (
+                            <Cell
+                              key={d.rating}
+                              fill={d.isIG ? 'hsl(var(--accent))' : d.rating === 'NR' ? 'hsl(var(--muted-foreground))' : 'hsl(var(--destructive))'}
+                              fillOpacity={d.count > 0 ? 0.9 : 0.2}
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ChartContainer>
+                  )
+                })() : (
                   <p className="text-sm text-muted-foreground font-sans py-4 text-center">No rating data available.</p>
                 )}
               </CardContent>
@@ -674,109 +718,8 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
                   <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">GBP Millions</span>
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                {(() => {
-                  const chartW = 420
-                  const chartH = 200
-                  const pad = { top: 35, right: 25, bottom: 35, left: 45 }
-                  const iw = chartW - pad.left - pad.right
-                  const ih = chartH - pad.top - pad.bottom
-                  const values = projectionData.map(d => d.value)
-                  const minV = Math.min(...values) - 3
-                  const maxV = Math.max(...values) + 3
-                  const scaleX = (idx: number) => pad.left + (idx / (projectionData.length - 1)) * iw
-                  const scaleY = (v: number) => pad.top + ih - ((v - minV) / (maxV - minV)) * ih
-                  const linePath = projectionData.map((d, idx) => `${idx === 0 ? 'M' : 'L'} ${scaleX(idx)} ${scaleY(d.value)}`).join(' ')
-                  const areaPath = `${linePath} L ${scaleX(projectionData.length - 1)} ${scaleY(minV)} L ${scaleX(0)} ${scaleY(minV)} Z`
-
-                  // Grid lines
-                  const gridCount = 4
-                  const gridVals = Array.from({ length: gridCount + 1 }, (_, i) => minV + (maxV - minV) * (i / gridCount))
-                  const baselineY = scaleY(minV)
-
-                  return (
-                    <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-auto" preserveAspectRatio="xMidYMid meet">
-                      <defs>
-                        <linearGradient id="revenueAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.2" />
-                          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.02" />
-                        </linearGradient>
-                        <filter id="revDotGlow">
-                          <feGaussianBlur stdDeviation="3" result="blur" />
-                          <feMerge>
-                            <feMergeNode in="blur" />
-                            <feMergeNode in="SourceGraphic" />
-                          </feMerge>
-                        </filter>
-                      </defs>
-                      {/* Grid */}
-                      {gridVals.map((v, i) => (
-                        <g key={i}>
-                          <line x1={pad.left} y1={scaleY(v)} x2={chartW - pad.right} y2={scaleY(v)} stroke="var(--border)" strokeWidth="0.5" strokeDasharray="4,4" />
-                          <text x={pad.left - 6} y={scaleY(v) + 3} textAnchor="end" className="fill-muted-foreground text-[9px] font-mono">{Math.round(v)}</text>
-                        </g>
-                      ))}
-                      {/* Baseline */}
-                      <line x1={pad.left} y1={baselineY} x2={chartW - pad.right} y2={baselineY} stroke="var(--border)" strokeWidth="1" strokeLinecap="round" />
-                      {/* Area fill with gradient */}
-                      <path d={areaPath} fill="url(#revenueAreaGrad)" />
-                      {/* Line */}
-                      <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                      {/* Crosshair line for hovered point */}
-                      {hoveredProjection !== null && hoveredProjection < projectionData.length && (
-                        <line
-                          x1={scaleX(hoveredProjection)} y1={scaleY(projectionData[hoveredProjection].value)}
-                          x2={scaleX(hoveredProjection)} y2={baselineY}
-                          stroke="var(--accent)" strokeWidth="1" strokeDasharray="4,4" opacity="0.5"
-                          strokeLinecap="round"
-                        />
-                      )}
-                      {/* Data points */}
-                      {projectionData.map((d, idx) => {
-                        const isHovered = hoveredProjection === idx
-                        const pointOpacity = hoveredProjection === null ? 1 : isHovered ? 1 : 0.4
-                        const cx = scaleX(idx)
-                        const cy = scaleY(d.value)
-                        const tooltipText = `${d.month}: \u00A3${d.value}M`
-                        const tooltipW = 100
-                        return (
-                          <g key={idx}>
-                            {/* Invisible larger hit area */}
-                            <circle
-                              cx={cx} cy={cy} r="14" fill="transparent"
-                              style={{ cursor: 'pointer' }}
-                              onMouseEnter={() => setHoveredProjection(idx)}
-                              onMouseLeave={() => setHoveredProjection(null)}
-                            />
-                            {/* Glow ring on hover */}
-                            {isHovered && (
-                              <circle cx={cx} cy={cy} r="10" fill="var(--accent)" opacity="0.15" filter="url(#revDotGlow)" style={{ pointerEvents: 'none' }} />
-                            )}
-                            {/* Visible circle */}
-                            <circle
-                              cx={cx} cy={cy}
-                              r={isHovered ? 7 : 5}
-                              fill="var(--accent)" stroke="var(--card)" strokeWidth="2"
-                              className="transition-all duration-200"
-                              style={{ opacity: pointOpacity, pointerEvents: 'none' }}
-                            />
-                            {/* Show label only for hovered point */}
-                            {isHovered && (
-                              <g>
-                                <rect x={cx - tooltipW / 2} y={cy - 34} width={tooltipW} height={24} rx={8} fill="var(--card)" stroke="var(--border)" strokeWidth={1} filter="drop-shadow(0 4px 12px rgba(0,0,0,0.12))" />
-                                <text x={cx} y={cy - 22} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
-                                  {tooltipText}
-                                </text>
-                              </g>
-                            )}
-                            {/* Month labels always visible */}
-                            <text x={cx} y={chartH - 10} textAnchor="middle" className="fill-muted-foreground text-[9px] font-sans">{d.month}</text>
-                          </g>
-                        )
-                      })}
-                    </svg>
-                  )
-                })()}
+              <CardContent className="pb-3 pt-0">
+                <RevenueProjectionChart data={projectionData} />
               </CardContent>
             </Card>
           </div>
@@ -1103,36 +1046,54 @@ export default function AccountPlansSection({ companies, allData, portfolioCompa
 
         return (
           <div className="space-y-4">
-            <Card className="bg-card border-border">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
-                  <RiStarLine className="w-4 h-4 text-accent" />
-                  Strategic Initiatives
-                  <InfoTooltip text="Active strategic initiatives aligned to portfolio growth targets" />
-                  <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">{strategies.length} initiatives</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {strategies.map((s, i) => (
-                  <div key={i} className="p-4 rounded-lg border border-border bg-secondary/10 hover:bg-secondary/20 transition-colors">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="text-sm font-sans font-medium text-foreground">{s.title}</span>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border ${priorityColor(s.priority)}`}>{s.priority}</span>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusColor(s.status)}`}>{s.status}</span>
-                    </div>
-                    <p className="text-xs font-sans text-muted-foreground mb-2">{s.detail}</p>
-                    {s.targets.length > 0 && (
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide mr-1">Targets:</span>
-                        {s.targets.map((t, j) => (
-                          <span key={j} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-sans bg-accent/10 text-accent border border-accent/20">{t}</span>
-                        ))}
+            <div className="rounded-xl border border-border/70 bg-gradient-to-br from-accent/5 via-card to-secondary/20 p-4">
+              <div className="flex items-start gap-3 mb-4">
+                <div className="w-10 h-10 rounded-lg bg-accent/15 flex items-center justify-center shrink-0">
+                  <RiStarLine className="w-5 h-5 text-accent" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-sans font-semibold text-foreground">How I am using Strategy</h3>
+                  <p className="text-[11px] font-sans text-muted-foreground mt-1 leading-relaxed max-w-2xl">
+                    I treat these as my portfolio-level plays—each card is a theme I can reference in reviews and pipeline huddles. I pick one flagship name per theme when I prepare for leadership.
+                  </p>
+                </div>
+              </div>
+              <Card className="bg-card/90 border-border shadow-sm backdrop-blur-sm">
+                <CardHeader className="pb-2 border-b border-border/50">
+                  <CardTitle className="text-sm font-sans font-medium flex items-center gap-2">
+                    Strategic initiatives
+                    <InfoTooltip text="Themes aligned to wallet growth; use targets as a shortlist for outreach." />
+                    <span className="ml-auto text-xs font-sans text-muted-foreground font-normal tabular-nums">{strategies.length} themes</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-4 space-y-3">
+                  {strategies.map((s, i) => (
+                    <div
+                      key={i}
+                      className="relative pl-4 pr-3 py-3 rounded-lg border border-border/60 bg-secondary/5 hover:bg-secondary/15 transition-colors"
+                    >
+                      <span className="absolute left-0 top-3 bottom-3 w-1 rounded-full bg-gradient-to-b from-accent to-accent/40" aria-hidden />
+                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                        <span className="text-xs font-sans font-semibold text-foreground">{i + 1}. {s.title}</span>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border ${priorityColor(s.priority)}`}>{s.priority}</span>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusColor(s.status)}`}>{s.status}</span>
                       </div>
-                    )}
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+                      <p className="text-[11px] font-sans text-muted-foreground leading-relaxed text-justify">{s.detail}</p>
+                      {s.targets.length > 0 && (
+                        <div className="mt-2 pt-2 border-t border-border/40">
+                          <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">I will prioritise</span>
+                          <div className="flex flex-wrap gap-1.5 mt-1.5">
+                            {s.targets.map((t, j) => (
+                              <span key={j} className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-sans bg-accent/10 text-accent border border-accent/25">{t}</span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )
       })()}

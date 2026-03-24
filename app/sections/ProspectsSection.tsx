@@ -293,7 +293,7 @@ Return ONLY companies from the list above.`,
   )
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {/* Agentic Insight Banner */}
       <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15 mb-4">
         <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
@@ -309,17 +309,17 @@ Return ONLY companies from the list above.`,
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-serif text-base font-medium">Prospect & Growth Pipeline</h2>
-          <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Analyzing knowledge base for deep insights...' : `${filtered.length} companies sorted by wallet growth opportunity`}</p>
+          <p className="text-sm font-sans text-muted-foreground">{deepLoading ? 'Refreshing prospect insights…' : `${filtered.length} companies sorted by wallet growth opportunity`}</p>
         </div>
         <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10">
           {deepLoading ? <><RiLoader4Line className="w-4 h-4 mr-2 animate-spin" />Analyzing...</> : <><RiRefreshLine className="w-4 h-4 mr-2" />Deep Analysis</>}
         </Button>
       </div>
 
-      {/* AI Sector Gaps (from deep analysis) - shown first */}
+      {/* Sector gaps from deep analysis */}
       {sectorGaps.length > 0 && (
         <div>
-          <h3 className="font-serif text-sm font-medium mb-3 text-foreground">AI-Identified Sector Gaps</h3>
+          <h3 className="font-serif text-sm font-medium mb-3 text-foreground">Sector gaps to prioritise</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {sectorGaps.map((sg: any, i: number) => (
               <Card key={i} className="bg-card border-border">
@@ -417,7 +417,7 @@ Return ONLY companies from the list above.`,
             <p className="text-sm text-muted-foreground font-sans">No prospects found matching filters. Try adjusting filters.</p>
           </div>
         )}
-        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4 min-w-0">
           {filtered.map((c: any, i: number) => {
             const isExpanded = expanded[i] ?? false
             const topOpp = Array.isArray(c?.top_opportunities) && c.top_opportunities.length > 0 ? c.top_opportunities[0] : null
@@ -510,12 +510,12 @@ Return ONLY companies from the list above.`,
                     </div>
                   </div>
 
-                  {/* ── AI Insight (from deep analysis) ── */}
+                  {/* Coverage note */}
                   {aiInsight && (
                     <div className="mb-3 p-2.5 rounded-md bg-accent/5 border border-accent/20">
                       <div className="flex items-center gap-1.5 mb-1">
                         <RiSparklingLine className="w-3 h-3 text-accent" />
-                        <span className="text-[9px] font-sans text-accent uppercase tracking-wide font-medium">AI Insight</span>
+                        <span className="text-[9px] font-sans text-accent uppercase tracking-wide font-medium">Coverage note</span>
                       </div>
                       {aiInsight?.rationale && <p className="text-xs font-sans text-foreground line-clamp-2">{aiInsight.rationale}</p>}
                       {aiInsight?.suggested_approach && <p className="text-[10px] font-sans text-accent mt-1 line-clamp-1">Approach: {aiInsight.suggested_approach}</p>}
@@ -688,13 +688,24 @@ Return ONLY companies from the list above.`,
                         </div>
                       </div>
 
-                      {/* AI ownership details */}
+                      {/* Ownership summary */}
                       {aiInsight?.ownership_summary && (
                         <div>
-                          <span className="text-[9px] font-sans text-muted-foreground uppercase tracking-wide">AI: Ownership Summary</span>
+                          <span className="text-[9px] font-sans text-muted-foreground uppercase tracking-wide">Ownership summary</span>
                           <p className="text-xs font-sans text-foreground mt-1">{aiInsight.ownership_summary}</p>
                         </div>
                       )}
+
+                      <button
+                        type="button"
+                        className="w-full mt-3 py-2 rounded-lg text-xs font-sans font-medium text-muted-foreground border border-border bg-secondary/30 hover:bg-secondary/50 transition-colors"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setExpanded(prev => ({ ...prev, [i]: false }))
+                        }}
+                      >
+                        Collapse details
+                      </button>
                     </div>
                   )}
                 </CardContent>

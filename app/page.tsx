@@ -57,7 +57,7 @@ const AGENTS = [
   { id: RISK_AGENT_ID, name: 'Risk & Opportunity', purpose: 'Risk signals & opportunities' },
   { id: WALLET_AGENT_ID, name: 'Wallet Estimator', purpose: 'Wallet share estimation' },
   { id: CHAT_AGENT_ID, name: 'Client360 Chat', purpose: 'Conversational Q&A' },
-  { id: WEB_RESEARCH_AGENT_ID, name: 'Web Research', purpose: 'KB + Web search (Perplexity)' },
+  { id: WEB_RESEARCH_AGENT_ID, name: 'Market research', purpose: 'Live market and news lookup' },
 ]
 
 // ── Portfolio Company Data (from uk30_portfolio_companies.json) ──────────────
@@ -204,19 +204,79 @@ function formatInline(text: string): any {
 
 function renderChatMarkdown(text: string) {
   if (!text) return null
-  return (
-    <div className="space-y-1">
-      {text.split('\n').map((line, i) => {
-        if (line.startsWith('### ')) return <h4 key={i} className="font-medium text-xs mt-2 mb-1 font-serif text-foreground">{line.slice(4)}</h4>
-        if (line.startsWith('## ')) return <h3 key={i} className="font-medium text-sm mt-2 mb-1 font-serif text-foreground">{line.slice(3)}</h3>
-        if (line.startsWith('# ')) return <h2 key={i} className="font-semibold text-sm mt-3 mb-1 font-serif text-foreground">{line.slice(2)}</h2>
-        if (line.startsWith('- ') || line.startsWith('* ')) return <li key={i} className="ml-4 list-disc text-sm font-sans text-muted-foreground">{formatInline(line.slice(2))}</li>
-        if (/^\d+\.\s/.test(line)) return <li key={i} className="ml-4 list-decimal text-sm font-sans text-muted-foreground">{formatInline(line.replace(/^\d+\.\s/, ''))}</li>
-        if (!line.trim()) return <div key={i} className="h-1" />
-        return <p key={i} className="text-sm font-sans text-muted-foreground leading-relaxed">{formatInline(line)}</p>
-      })}
-    </div>
-  )
+  const lines = text.split('\n')
+  const blocks: React.ReactNode[] = []
+  let bulletBuf: string[] = []
+  let numBuf: string[] = []
+  const flushBullets = () => {
+    if (bulletBuf.length === 0) return
+    blocks.push(
+      <ul key={`b-${blocks.length}`} className="my-1.5 space-y-1.5 pl-0 list-none border-l-2 border-accent/25 pl-2.5">
+        {bulletBuf.map((raw, j) => (
+          <li key={j} className="text-[13px] font-sans text-foreground leading-snug text-justify flex gap-2">
+            <span className="text-accent font-bold shrink-0 w-4 text-right" aria-hidden>•</span>
+            <span className="min-w-0 flex-1">{formatInline(raw.trim())}</span>
+          </li>
+        ))}
+      </ul>
+    )
+    bulletBuf = []
+  }
+  const flushNumbered = () => {
+    if (numBuf.length === 0) return
+    blocks.push(
+      <ol key={`n-${blocks.length}`} className="my-1.5 space-y-1.5 pl-4 list-decimal marker:text-accent marker:font-semibold text-[13px] font-sans text-foreground">
+        {numBuf.map((raw, j) => (
+          <li key={j} className="leading-snug text-justify pl-1">{formatInline(raw.trim())}</li>
+        ))}
+      </ol>
+    )
+    numBuf = []
+  }
+  lines.forEach((line, i) => {
+    if (line.startsWith('### ')) {
+      flushBullets()
+      flushNumbered()
+      blocks.push(<h4 key={i} className="font-semibold text-xs mt-2 mb-1 font-sans text-foreground">{formatInline(line.slice(4))}</h4>)
+      return
+    }
+    if (line.startsWith('## ')) {
+      flushBullets()
+      flushNumbered()
+      blocks.push(<h3 key={i} className="font-semibold text-sm mt-2 mb-1 font-sans text-foreground">{formatInline(line.slice(3))}</h3>)
+      return
+    }
+    if (line.startsWith('# ')) {
+      flushBullets()
+      flushNumbered()
+      blocks.push(<h2 key={i} className="font-semibold text-sm mt-2 mb-0.5 font-sans text-foreground">{formatInline(line.slice(2))}</h2>)
+      return
+    }
+    if (line.startsWith('- ') || line.startsWith('* ')) {
+      flushNumbered()
+      bulletBuf.push(line.slice(2))
+      return
+    }
+    if (/^\d+\.\s/.test(line)) {
+      flushBullets()
+      numBuf.push(line.replace(/^\d+\.\s/, ''))
+      return
+    }
+    flushBullets()
+    flushNumbered()
+    if (!line.trim()) {
+      blocks.push(<div key={i} className="h-1.5" />)
+      return
+    }
+    blocks.push(
+      <p key={i} className="text-[13px] font-sans text-foreground/90 leading-snug text-justify">
+        {formatInline(line)}
+      </p>
+    )
+  })
+  flushBullets()
+  flushNumbered()
+  return <div className="space-y-0.5">{blocks}</div>
 }
 
 function parseChatAgentResponse(result: any) {
@@ -405,6 +465,8 @@ export default function Page() {
   const [chatWorkflowStep, setChatWorkflowStep] = useState(0)
   const chatScrollRef = useRef<HTMLDivElement>(null)
   const workflowTimerRef = useRef<NodeJS.Timeout | null>(null)
+  /** Page user was on when opening Client 360 from a company — used for sensible Back navigation */
+  const client360SourcePageRef = useRef<NavPage>('dashboard')
 
   const effectiveData = dashboardData
   const hasAutoLoaded = useRef(false)
@@ -486,10 +548,11 @@ Generate dashboard insights with:
   }, [refreshInsights])
 
   const handleCompanyClick = useCallback((company: any) => {
+    client360SourcePageRef.current = activePage
     setSelectedCompany(company)
     setActivePage('client360')
     setSidebarMobileOpen(false)
-  }, [])
+  }, [activePage])
 
   const handleNavClick = useCallback((page: NavPage) => {
     setActivePage(page)
@@ -507,13 +570,21 @@ Generate dashboard insights with:
     if (!text.trim() || !chatAgentId) return
 
     const companyName = selectedCompany?.company_name || selectedCompany?.name
-    const contextPrefix = useWebSearch
+    const rmVoice =
+      'You are my knowledgeable coverage colleague helping me as a relationship manager. ' +
+      'Answer in crisp first person where natural ("I would…", "I will…"). ' +
+      'Use markdown: main content as bullet lines starting with "- " only (aim for 4–8 bullets, each one short sentence). ' +
+      'Avoid long paragraphs; if you need a header use ## sparingly. Plain English, no stiff tool-speak—lead with what matters for client conversations. '
+    const contextPrefix = (useWebSearch
       ? (companyName && activePage === 'client360'
         ? `Search the knowledge base first, then search these PRIORITY financial sources for the latest information about "${companyName}" from our FTSE 100/250 portfolio: Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com), FCA (fca.org.uk), UK Finance (ukfinance.org.uk), City A.M. (cityam.com), Associated Press (apnews.com), Factiva. Knowledge base files: uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json. CRITICAL: In your response, EVERY fact must include a specific source citation (e.g. "Source: Financial Times" or "Source: Bloomberg"). In the "sources" array, list each source by FULL NAME (never "web search"). Answer: `
-        : `Search the knowledge base first, then search these PRIORITY financial sources: Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com), FCA (fca.org.uk), UK Finance (ukfinance.org.uk), City A.M. (cityam.com), Associated Press (apnews.com), Factiva. Our 30 FTSE 100/250 portfolio companies across 10 sectors: BP plc, Shell plc, Centrica plc, BAE Systems plc, Rolls-Royce, Smiths Group, Unilever, Reckitt Benckiser, J Sainsbury's, Burberry, Vodafone, Sage Group, Halma, HSBC, Legal & General, Aviva, 3i Group, AstraZeneca, GSK, Smith+Nephew, Segro, Land Securities, Tritax Big Box REIT, National Grid, Severn Trent, SSE, Rio Tinto, Anglo American, Next, Marks & Spencer. Knowledge base files: uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json. CRITICAL: In your response, EVERY fact must include a specific source citation (e.g. "Source: Financial Times" or "Source: Bloomberg"). In the "sources" array, list each source by FULL NAME (never "web search"). Answer: `)
+        : `Search the knowledge base first, then search these PRIORITY financial sources: Financial Times (ft.com), Reuters (reuters.com), Bloomberg (bloomberg.com), Wall Street Journal (wsj.com), London Stock Exchange (londonstockexchange.com), FCA (fca.org.uk), UK Finance (ukfinance.org.uk), City A.M. (cityam.com), Associated Press (apnews.com), Factiva. Our 30 FTSE 100/250 portfolio companies across 10 sectors: BP plc, Shell plc, Centrica plc, BAE Systems plc, Rolls-Royce, Smiths Group, Unilever, Reckitt Benckiser, J Sainsbury's, Burberry, Vodafone, Sage Group, Halma, HSBC, Legal & General, Aviva, 3i Group, AstraZeneca, GSK, Smith+Nephew, Segro, Land Securities, Tritax Big Box REIT, National Grid, Severn Trent, SSE, Rio Tinto, Anglo American, Next, Marks & Spencer. Knowledge base files: uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json. CRITICAL: In your response, EVERY fact must include a specific source citation (e.g. "Source: Financial Times" or "Source: Bloomberg"). In the "sources" array, list each source by FULL NAME (never "web search"). Answer: `
+      )
       : (companyName && activePage === 'client360'
         ? `Regarding the company "${companyName}" from our FTSE 100/250 portfolio. Search ALL uploaded files including uk30_portfolio_companies.json (full financials, credit ratings, opportunities, risks, wallet estimates), 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json. ONLY use data from uploaded files. Answer: `
-        : 'Search all uploaded knowledge base files (uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json). Our 30 FTSE 100/250 portfolio companies across 10 sectors: BP plc, Shell plc, Centrica plc, BAE Systems, Rolls-Royce, Smiths Group, Unilever, Reckitt Benckiser, J Sainsbury\'s, Burberry, Vodafone, Sage Group, Halma, HSBC, Legal & General, Aviva, 3i Group, AstraZeneca, GSK, Smith+Nephew, Segro, Land Securities, Tritax Big Box, National Grid, Severn Trent, SSE, Rio Tinto, Anglo American, Next, Marks & Spencer. ONLY use data from uploaded files. Answer: ')
+        : 'Search all uploaded knowledge base files (uk30_portfolio_companies.json, 05_bank_kpis_performance.json, 06_rm_notes_annotations.txt, 07_product_catalogue_policies.txt, 09_loan_agreements_contracts.txt, MASTER_synthetic_data.json). Our 30 FTSE 100/250 portfolio companies across 10 sectors: BP plc, Shell plc, Centrica plc, BAE Systems, Rolls-Royce, Smiths Group, Unilever, Reckitt Benckiser, J Sainsbury\'s, Burberry, Vodafone, Sage Group, Halma, HSBC, Legal & General, Aviva, 3i Group, AstraZeneca, GSK, Smith+Nephew, Segro, Land Securities, Tritax Big Box, National Grid, Severn Trent, SSE, Rio Tinto, Anglo American, Next, Marks & Spencer. ONLY use data from uploaded files. Answer: '
+      ))
+    const fullContextPrefix = rmVoice + contextPrefix
 
     setChatMessages(prev => [...prev, { role: 'user', content: text }])
     setChatInput('')
@@ -531,7 +602,7 @@ Generate dashboard insights with:
       })
     }, 1800)
     try {
-      const result = await callAIAgent(contextPrefix + text, chatAgentId)
+      const result = await callAIAgent(fullContextPrefix + text, chatAgentId)
       const parsed = parseChatAgentResponse(result)
       const answer = parsed?.answer || ''
       // Extract specific source names from agent response
@@ -674,7 +745,7 @@ Generate dashboard insights with:
         {/* ═══ MAIN CONTENT AREA ═══ */}
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
           {/* Top Header */}
-          <header className="border-b border-border bg-card px-4 sm:px-5 py-2.5 flex items-center justify-between flex-shrink-0">
+          <header className="relative z-40 flex-shrink-0 border-b border-border bg-card px-4 sm:px-5 py-2.5 flex items-center justify-between shadow-sm">
             <div className="flex items-center gap-3">
               <button onClick={() => setSidebarMobileOpen(!sidebarMobileOpen)} className="lg:hidden p-1 text-muted-foreground hover:text-foreground">
                 <RiMenuLine className="w-5 h-5" />
@@ -739,8 +810,8 @@ Generate dashboard insights with:
                         <h3 className="font-serif text-xs font-medium text-foreground">Portfolio Assistant</h3>
                         <p className="text-xs font-sans text-muted-foreground">
                           {activePage === 'client360' && selectedCompany?.company_name
-                            ? selectedCompany.company_name
-                            : 'Ask about any company'}
+                            ? `Working with you on ${selectedCompany.company_name}`
+                            : 'I can help you prep for calls, compare names, and spot risks'}
                         </p>
                       </div>
                     </div>
@@ -771,8 +842,8 @@ Generate dashboard insights with:
                       {chatMessages.length === 0 && (
                         <div className="text-center py-6">
                           <RiRobotLine className="w-10 h-10 text-accent/30 mx-auto mb-3" />
-                          <p className="text-xs font-sans text-muted-foreground mb-3">
-                            Ask about any company, compare clients, or explore portfolio-wide trends.
+                          <p className="text-xs font-sans text-muted-foreground mb-3 leading-relaxed">
+                            Hi {RM_NAME.split(' ')[0]}—ask in your own words. I will pull from your files{useWebSearch ? ' and live sources' : ''} and keep answers practical for client conversations.
                           </p>
                           <div className="space-y-1.5">
                             {suggestedQuestions.map((q, i) => (
@@ -1072,7 +1143,7 @@ Generate dashboard insights with:
             )}
 
             {/* Page content */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="relative z-0 flex-1 min-w-0 overflow-y-auto bg-background p-4 sm:p-5">
               {activePage === 'dashboard' && (
                 <DashboardSection
                   dashboardData={effectiveData}
@@ -1097,7 +1168,11 @@ Generate dashboard insights with:
                 <Client360Section company={selectedCompany} allData={effectiveData} rmAssignments={RM_ASSIGNMENTS} clientProducts={CLIENT_PRODUCTS} tradeSignals={TRADE_SIGNALS} webResearchAgentId={WEB_RESEARCH_AGENT_ID} portfolioCompanies={PORTFOLIO_COMPANIES} onCompanySelect={(name: string) => {
   const match = PORTFOLIO_COMPANIES.find(pc => pc.name === name)
   if (match) setSelectedCompany({ company_name: match.name, name: match.name, sector: match.sector })
-}} onBackToPortfolio={() => setSelectedCompany(null)} />
+}} onBackToPortfolio={() => {
+                  setSelectedCompany(null)
+                  const src = client360SourcePageRef.current
+                  if (src && src !== 'client360') setActivePage(src)
+                }} />
               )}
               {activePage === 'prospects' && (
                 <ProspectsSection prospectsData={effectiveData} loading={loading} onCompanyClick={handleCompanyClick} portfolioCompanies={PROSPECT_CLIENTS} activeClients={ACTIVE_CLIENTS} />

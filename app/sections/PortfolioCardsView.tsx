@@ -202,7 +202,7 @@ export default function PortfolioCardsView({ portfolioCompanies, onCompanySelect
           <p className="text-sm text-muted-foreground font-sans">No companies match the current filters. Try adjusting your search.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
           {filtered.map((c: any) => {
             const topOpp = Array.isArray(c?.top_opportunities) && c.top_opportunities.length > 0 ? c.top_opportunities[0] : null
             const productsCount = Array.isArray(c?.existing_products_likely) ? c.existing_products_likely.length : 0

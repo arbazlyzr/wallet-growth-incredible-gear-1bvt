@@ -5,18 +5,43 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { callAIAgent } from '@/lib/aiAgent'
 import parseLLMJson from '@/lib/jsonParser'
 import AgentResultModal, { type AgentModalState, INITIAL_MODAL_STATE } from './AgentResultModal'
 import {
   RiAlertLine, RiLoader4Line, RiShieldCheckLine, RiRefreshLine,
-  RiArrowRightLine, RiLineChartLine, RiSearchEyeLine,
+  RiArrowRightLine, RiLineChartLine,
   RiBarChartBoxLine, RiFireLine, RiShieldLine, RiBuilding2Line,
   RiPulseLine, RiEyeLine, RiFlagLine, RiArrowUpLine, RiArrowDownLine,
-  RiSubtractLine
+  RiSubtractLine, RiExternalLinkLine
 } from 'react-icons/ri'
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+  Tooltip as RechartsTooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { ChartContainer, type ChartConfig } from '@/components/ui/chart'
 
 const RISK_AGENT_ID = '69b86981b21591dc4b8e6557'
+
+function watchListReadMoreUrl(c: { ticker?: string; name?: string }): string {
+  const t = (c?.ticker ?? '').trim()
+  if (t) return `https://finance.yahoo.com/quote/${encodeURIComponent(t)}`
+  const q = encodeURIComponent(`${(c?.name ?? '').trim()} stock news`)
+  return `https://www.google.com/search?q=${q}`
+}
 
 interface RiskMonitorProps {
   riskData: any
@@ -72,6 +97,15 @@ function leverageScore(ratio: number | null | undefined): number {
   if (ratio > 3) return 75
   if (ratio > 2) return 50
   return 20
+}
+
+function compositeRiskScore(c: any): number {
+  return (
+    ratingRiskScore(c?.sp_rating) * 0.35 +
+    signalTypeScore(c?.signal_type) * 0.25 +
+    outlookScore(c?.rating_outlook) * 0.2 +
+    leverageScore(c?.leverage_ratio) * 0.2
+  )
 }
 
 // ── Color utilities for heatmap ──
@@ -136,33 +170,29 @@ function parseAgentResponse(result: any) {
   return d
 }
 
-// ── InfoTooltip ──
-
 function InfoTooltip({ text }: { text: string }) {
-  const [show, setShow] = useState(false)
   return (
-    <span className="relative inline-flex ml-1.5" style={{ zIndex: show ? 100 : 20 }}>
-      <button
-        onMouseEnter={() => setShow(true)}
-        onMouseLeave={() => setShow(false)}
-        onClick={() => setShow(!show)}
-        className="w-4 h-4 rounded-full border border-muted-foreground/30 flex items-center justify-center text-[9px] font-sans text-muted-foreground hover:text-accent hover:border-accent transition-colors flex-shrink-0"
-      >
-        i
-      </button>
-      {show && (
-        <div className="absolute left-1/2 bottom-full mb-2 w-56 p-2.5 rounded-lg bg-card border border-border shadow-2xl text-[11px] font-sans text-muted-foreground leading-relaxed pointer-events-none" style={{ transform: 'translateX(-50%)', zIndex: 9999 }}>
-          {text}
-          <div className="absolute left-1/2 -translate-x-1/2 top-full w-2 h-2 bg-card border-r border-b border-border transform rotate-45 -mt-1" />
-        </div>
-      )}
-    </span>
+    <Tooltip delayDuration={200}>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label="More information"
+          className="inline-flex items-center justify-center min-h-[22px] min-w-[22px] shrink-0 rounded-full border border-muted-foreground/40 text-[11px] font-serif font-semibold leading-none text-muted-foreground transition-colors hover:border-accent hover:text-accent"
+        >
+          i
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="max-w-[min(20rem,calc(100vw-2rem))] text-xs leading-relaxed">
+        {text}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
 // ── SVG Circular Gauge ──
 
 function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
+  const glowFilterId = React.useId().replace(/:/g, '')
   const [hoveredGauge, setHoveredGauge] = useState(false)
   const strokeWidth = 12
   const radius = (size - strokeWidth) / 2
@@ -192,14 +222,14 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
         style={{ cursor: 'pointer' }}
       >
         <defs>
-          <filter id="gaugeGlow">
+          <filter id={glowFilterId}>
             <feGaussianBlur stdDeviation="4" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
-          <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id={`${glowFilterId}-grad`} x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor={gradientStart} />
             <stop offset="100%" stopColor={gradientEnd} />
           </linearGradient>
@@ -221,7 +251,7 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="url(#gaugeGradient)"
+          stroke={`url(#${glowFilterId}-grad)`}
           strokeWidth={strokeWidth}
           strokeDasharray={`${filledLength} ${circumference}`}
           strokeDashoffset={0}
@@ -229,7 +259,7 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
           transform={`rotate(${rotation} ${size / 2} ${size / 2})`}
           style={{ transition: 'stroke-dasharray 0.6s ease-in-out, filter 0.2s ease, opacity 0.2s ease' }}
           opacity={hoveredGauge ? 1 : 0.9}
-          filter={hoveredGauge ? 'url(#gaugeGlow)' : undefined}
+          filter={hoveredGauge ? `url(#${glowFilterId})` : undefined}
         />
         <text x={size / 2} y={size / 2 - 6} textAnchor="middle" className={`fill-current ${scoreColor} font-serif`} style={{ fontSize: '36px', fontWeight: 700, transition: 'all 0.3s ease' }}>
           {score}
@@ -265,14 +295,30 @@ function RiskGauge({ score, size = 160 }: { score: number; size?: number }) {
 
 // ── Sub-score progress bar ──
 
-function SubScoreBar({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+function SubScoreBar({ label, value, icon, hint }: { label: string; value: number; icon: React.ReactNode; hint?: string }) {
   const gradientStart = value >= 70 ? '#f87171' : value >= 45 ? '#fbbf24' : '#34d399'
   const gradientEnd = value >= 70 ? '#ef4444' : value >= 45 ? '#f59e0b' : '#10b981'
   return (
     <div className="flex items-center gap-3 group">
-      <div className="flex items-center gap-1.5 min-w-[130px]">
+      <div className="flex items-center gap-1 min-w-0 sm:min-w-[130px]">
         {icon}
-        <span className="text-xs font-sans text-muted-foreground">{label}</span>
+        <span className="text-xs font-sans text-muted-foreground truncate">{label}</span>
+        {hint && (
+          <Tooltip delayDuration={200}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={`How ${label} is calculated`}
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-muted-foreground/35 text-[10px] font-serif font-semibold text-muted-foreground hover:border-accent hover:text-accent"
+              >
+                i
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-xs text-xs leading-relaxed">
+              {hint}
+            </TooltipContent>
+          </Tooltip>
+        )}
       </div>
       <div className="flex-1 h-2.5 bg-secondary rounded-full overflow-hidden">
         <div
@@ -289,245 +335,188 @@ function SubScoreBar({ label, value, icon }: { label: string; value: number; ico
   )
 }
 
-// ── SVG Bar Chart for Rating Distribution ──
+const riskRadarConfig = {
+  score: { label: 'Sub-score', color: 'hsl(var(--accent))' },
+} satisfies ChartConfig
+
+function PortfolioRiskRadar({ subScores }: { subScores: { credit: number; market: number; concentration: number; operational: number } }) {
+  const data = [
+    { axis: 'Credit', score: subScores.credit, hint: 'Ratings, outlooks, and watch / critical flags in your data.' },
+    { axis: 'Market', score: subScores.market, hint: 'Signal type and outlook stress blended.' },
+    { axis: 'Conc.', score: subScores.concentration, hint: 'Sector / name concentration (HHI-style).' },
+    { axis: 'Ops', score: subScores.operational, hint: 'Leverage and event-style stress proxies.' },
+  ]
+  return (
+    <ChartContainer config={riskRadarConfig} className="h-[200px] w-full max-w-[280px] mx-auto aspect-auto">
+      <RadarChart data={data} margin={{ top: 8, right: 14, bottom: 8, left: 14 }}>
+        <PolarGrid className="stroke-border/50" />
+        <PolarAngleAxis dataKey="axis" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }} />
+        <PolarRadiusAxis angle={90} domain={[0, 100]} tickCount={5} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 8 }} />
+        <RechartsTooltip
+          content={({ active, payload }) => {
+            if (!active || !payload?.[0]) return null
+            const d = payload[0].payload as (typeof data)[0]
+            return (
+              <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg max-w-[220px]">
+                <p className="font-semibold text-foreground">{d.axis}</p>
+                <p className="text-muted-foreground tabular-nums">Score {d.score} / 100</p>
+                <p className="text-[10px] text-muted-foreground leading-snug mt-1">{d.hint}</p>
+              </div>
+            )
+          }}
+        />
+        <Radar
+          name="Score"
+          dataKey="score"
+          stroke="hsl(var(--accent))"
+          fill="hsl(var(--accent))"
+          fillOpacity={0.28}
+          strokeWidth={2}
+          dot={{ r: 3, fill: 'hsl(var(--accent))' }}
+          isAnimationActive
+          animationDuration={750}
+        />
+      </RadarChart>
+    </ChartContainer>
+  )
+}
+
+// ── S&P Rating Distribution (Recharts — consistent light/dark, rich tooltips) ──
+
+const ratingChartConfig = {
+  count: { label: 'Companies', color: 'hsl(var(--accent))' },
+} satisfies ChartConfig
 
 function RatingDistributionChart({ companies }: { companies: any[] }) {
-  const [hoveredBar, setHoveredBar] = useState<number | null>(null)
   const counts: Record<string, number> = {}
   SP_LABELS.forEach(r => { counts[r] = 0 })
   companies.forEach(c => {
     const r = c?.sp_rating
     if (r && counts[r] !== undefined) counts[r]++
   })
-
   const totalCompanies = companies.length || 1
-  const maxCount = Math.max(1, ...Object.values(counts))
-  const barWidth = 28
-  const gap = 4
-  const chartWidth = SP_LABELS.length * (barWidth + gap)
-  const chartHeight = 140
-  const topPadding = 30
-  const bottomPadding = 40
-  const barAreaHeight = chartHeight - topPadding - bottomPadding
+  const chartData = SP_LABELS.map((rating, i) => {
+    const count = counts[rating] ?? 0
+    const isIG = i <= IG_BOUNDARY_INDEX
+    return {
+      rating,
+      count,
+      pct: Math.round((count / totalCompanies) * 1000) / 10,
+      isIG,
+      band: isIG ? 'Investment grade' : 'High yield',
+    }
+  })
 
   return (
-    <div className="overflow-x-auto">
-      <svg width={chartWidth + 10} height={chartHeight} viewBox={`0 0 ${chartWidth + 10} ${chartHeight}`} className="overflow-visible">
-        <defs>
-          <linearGradient id="barGradIG" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity={1} />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.5} />
-          </linearGradient>
-          <linearGradient id="barGradHY" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#f87171" stopOpacity={1} />
-            <stop offset="100%" stopColor="#f87171" stopOpacity={0.5} />
-          </linearGradient>
-        </defs>
-        {/* IG/HY boundary line */}
-        {(() => {
-          const bx = (IG_BOUNDARY_INDEX + 1) * (barWidth + gap) - gap / 2 + 5
-          return (
-            <>
-              <line x1={bx} y1={topPadding - 4} x2={bx} y2={chartHeight - bottomPadding + 4} className="stroke-red-400 dark:stroke-red-500" strokeWidth={1.5} strokeDasharray="4 2" />
-              <text x={bx - 4} y={topPadding - 8} textAnchor="end" className="fill-current text-emerald-600 dark:text-emerald-400 font-sans" style={{ fontSize: '8px' }}>IG</text>
-              <text x={bx + 4} y={topPadding - 8} textAnchor="start" className="fill-current text-red-500 dark:text-red-400 font-sans" style={{ fontSize: '8px' }}>HY</text>
-            </>
-          )
-        })()}
-        {SP_LABELS.map((rating, i) => {
-          const count = counts[rating] ?? 0
-          const barH = count > 0 ? Math.max(4, (count / maxCount) * barAreaHeight) : 0
-          const x = i * (barWidth + gap) + 5
-          const y = chartHeight - bottomPadding - barH
-          const isIG = i <= IG_BOUNDARY_INDEX
-          const barFill = isIG ? 'url(#barGradIG)' : 'url(#barGradHY)'
-          const isHovered = hoveredBar === i
-          const dimmed = hoveredBar !== null && !isHovered
-          const barOpacity = isHovered ? 1.0 : dimmed ? 0.4 : (count > 0 ? 0.85 : 0.15)
-          const pct = Math.round((count / totalCompanies) * 100)
-          const tooltipText = `${rating}: ${count} companies (${pct}%)`
-          const tooltipWidth = tooltipText.length * 6.2 + 16
-          const tooltipHeight = 26
-          const tooltipX = x + barWidth / 2
-          const tooltipY = y
-
-          return (
-            <g key={rating}>
-              <rect
-                x={x}
-                y={isHovered ? y - 2 : y}
-                width={barWidth}
-                height={isHovered ? barH + 2 : barH}
-                rx={5}
-                fill={barFill}
-                opacity={barOpacity}
-                onMouseEnter={() => setHoveredBar(i)}
-                onMouseLeave={() => setHoveredBar(null)}
-                style={{
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease',
-                  transformOrigin: `${x + barWidth / 2}px ${chartHeight - bottomPadding}px`,
-                  transform: isHovered ? 'scaleY(1.05)' : 'scaleY(1)',
-                }}
+    <div className="rounded-xl border border-border/60 bg-card/50 p-2 shadow-sm">
+      <p className="text-[10px] font-sans text-muted-foreground px-1 pb-1">
+        <span className="text-emerald-600 dark:text-emerald-400 font-medium">IG</span>
+        {' '}left of boundary —
+        <span className="text-red-600 dark:text-red-400 font-medium ml-1">HY</span>
+        {' '}to the right (BBB- is last IG).
+      </p>
+      <ChartContainer config={ratingChartConfig} className="h-[220px] w-full aspect-auto">
+        <BarChart data={chartData} margin={{ top: 8, right: 6, left: 0, bottom: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.6} />
+          <XAxis dataKey="rating" tickLine={false} axisLine={false} tickMargin={6} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 9 }} interval={0} angle={-35} textAnchor="end" height={48} />
+          <YAxis width={28} tickLine={false} axisLine={false} allowDecimals={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10 }} />
+          <RechartsTooltip
+            cursor={{ fill: 'hsl(var(--accent) / 0.08)' }}
+            content={({ active, payload }) => {
+              if (!active || !payload?.[0]) return null
+              const d = payload[0].payload as typeof chartData[0]
+              return (
+                <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs font-sans shadow-lg">
+                  <p className="font-semibold text-foreground">{d.rating}</p>
+                  <p className="text-muted-foreground tabular-nums">{d.count} names · {d.pct}% of portfolio</p>
+                  <p className={`mt-1 text-[11px] font-medium ${d.isIG ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{d.band}</p>
+                </div>
+              )
+            }}
+          />
+          <Bar dataKey="count" radius={[4, 4, 0, 0]} maxBarSize={32}>
+            {chartData.map((entry) => (
+              <Cell
+                key={entry.rating}
+                fill={entry.isIG ? 'hsl(var(--accent))' : 'hsl(var(--destructive))'}
+                fillOpacity={entry.count > 0 ? 0.92 : 0.18}
+                stroke={entry.isIG ? 'hsl(var(--accent))' : 'hsl(var(--destructive))'}
+                strokeOpacity={0.35}
               />
-              {count > 0 && !isHovered && (
-                <text x={x + barWidth / 2} y={y - 4} textAnchor="middle" className="fill-current text-foreground font-mono" style={{ fontSize: '9px', fontWeight: 600, pointerEvents: 'none' }}>{count}</text>
-              )}
-              <text x={x + barWidth / 2} y={chartHeight - bottomPadding + 14} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '8px', pointerEvents: 'none' }} transform={`rotate(-45 ${x + barWidth / 2} ${chartHeight - bottomPadding + 14})`}>
-                {rating}
-              </text>
-              {isHovered && count > 0 && (
-                <g style={{ pointerEvents: 'none' }}>
-                  <rect
-                    x={tooltipX - tooltipWidth / 2}
-                    y={tooltipY - tooltipHeight - 8}
-                    width={tooltipWidth}
-                    height={tooltipHeight}
-                    rx={8}
-                    fill="var(--card)"
-                    stroke="var(--border)"
-                    strokeWidth={1}
-                    filter="drop-shadow(0 4px 12px rgba(0,0,0,0.12))"
-                  />
-                  <text x={tooltipX} y={tooltipY - tooltipHeight / 2 - 8} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
-                    {tooltipText}
-                  </text>
-                </g>
-              )}
-            </g>
-          )
-        })}
-      </svg>
+            ))}
+          </Bar>
+        </BarChart>
+      </ChartContainer>
     </div>
   )
 }
 
-// ── SVG Line Chart for Risk Trends ──
+const trendChartConfig = {
+  score: { label: 'Risk score', color: 'hsl(var(--accent))' },
+} satisfies ChartConfig
 
 function RiskTrendChart() {
-  const [hoveredPoint, setHoveredPoint] = useState<number | null>(null)
-  const width = 280
-  const height = 120
-  const padding = { top: 10, right: 10, bottom: 24, left: 30 }
-  const plotW = width - padding.left - padding.right
-  const plotH = height - padding.top - padding.bottom
-
-  const minVal = Math.min(...RISK_TREND_DATA.map(d => d.score)) - 5
-  const maxVal = Math.max(...RISK_TREND_DATA.map(d => d.score)) + 5
-
-  const points = RISK_TREND_DATA.map((d, i) => {
-    const x = padding.left + (i / (RISK_TREND_DATA.length - 1)) * plotW
-    const y = padding.top + plotH - ((d.score - minVal) / (maxVal - minVal)) * plotH
-    return { x, y, ...d }
-  })
-
-  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')
-  const areaPath = linePath + ` L ${points[points.length - 1].x} ${padding.top + plotH} L ${points[0].x} ${padding.top + plotH} Z`
-
+  const trendId = React.useId().replace(/:/g, '')
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="overflow-visible">
-      <defs>
-        <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" className="text-accent" stopColor="currentColor" stopOpacity={0.2} />
-          <stop offset="100%" className="text-accent" stopColor="currentColor" stopOpacity={0.02} />
-        </linearGradient>
-      </defs>
-      {/* Y-axis grid */}
-      {[0, 0.25, 0.5, 0.75, 1].map((frac, i) => {
-        const y = padding.top + plotH * (1 - frac)
-        const val = Math.round(minVal + (maxVal - minVal) * frac)
-        return (
-          <g key={i}>
-            <line x1={padding.left} y1={y} x2={width - padding.right} y2={y} className="stroke-border" strokeWidth={0.5} />
-            <text x={padding.left - 4} y={y + 3} textAnchor="end" className="fill-current text-muted-foreground font-mono" style={{ fontSize: '8px' }}>{val}</text>
-          </g>
-        )
-      })}
-      {/* Area fill */}
-      <path d={areaPath} fill="url(#trendGrad)" />
-      {/* Line */}
-      <path d={linePath} fill="none" className="stroke-accent" strokeWidth={2} strokeLinejoin="round" />
-      {/* Hover crosshairs (rendered behind points) */}
-      {hoveredPoint !== null && points[hoveredPoint] && (
-        <g style={{ pointerEvents: 'none' }}>
-          {/* Vertical crosshair */}
-          <line
-            x1={points[hoveredPoint].x}
-            y1={points[hoveredPoint].y}
-            x2={points[hoveredPoint].x}
-            y2={padding.top + plotH}
-            stroke="var(--border)"
-            strokeWidth={1}
-            strokeDasharray="3 2"
+    <div className="rounded-xl border border-border/60 bg-card/50 p-2 shadow-sm">
+      <ChartContainer config={trendChartConfig} className="h-[180px] w-full aspect-auto">
+        <AreaChart data={RISK_TREND_DATA} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id={`riskTrendFill-${trendId}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="hsl(var(--accent))" stopOpacity={0.35} />
+              <stop offset="100%" stopColor="hsl(var(--accent))" stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.55} />
+          <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} tick={{ fontSize: 11 }} />
+          <YAxis
+            domain={['dataMin - 4', 'dataMax + 4']}
+            width={32}
+            tickLine={false}
+            axisLine={false}
+            tick={{ fontSize: 10 }}
           />
-          {/* Horizontal reference line */}
-          <line
-            x1={padding.left}
-            y1={points[hoveredPoint].y}
-            x2={width - padding.right}
-            y2={points[hoveredPoint].y}
-            stroke="var(--accent)"
-            strokeWidth={0.75}
-            strokeDasharray="4 3"
-            opacity={0.5}
+          <RechartsTooltip
+            content={({ active, payload }) => {
+              if (!active || !payload?.[0]) return null
+              const row = payload[0].payload as (typeof RISK_TREND_DATA)[0]
+              const idx = RISK_TREND_DATA.findIndex(x => x.month === row.month)
+              const prev = idx > 0 ? RISK_TREND_DATA[idx - 1] : null
+              const delta = prev ? row.score - prev.score : null
+              return (
+                <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg">
+                  <p className="font-semibold text-foreground">{row.month}</p>
+                  <p className="text-muted-foreground tabular-nums">Composite risk index {row.score}</p>
+                  {delta != null && (
+                    <p className={`text-[11px] mt-0.5 ${delta > 0 ? 'text-amber-600 dark:text-amber-400' : delta < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                      {delta > 0 ? `Up ${delta} vs prior month` : delta < 0 ? `Down ${Math.abs(delta)} vs prior` : 'Flat vs prior'}
+                    </p>
+                  )}
+                  <p className="text-[10px] text-muted-foreground mt-1 leading-snug">Illustrative 6-month path from the same model as the portfolio risk dial.</p>
+                </div>
+              )
+            }}
           />
-        </g>
-      )}
-      {/* Data points */}
-      {points.map((p, i) => {
-        const isHovered = hoveredPoint === i
-        const dimmed = hoveredPoint !== null && !isHovered
-        const tooltipText = `${p.month}: Score ${p.score}`
-        const tooltipWidth = tooltipText.length * 6.5 + 16
-        const tooltipHeight = 26
-        return (
-          <g key={i}>
-            <circle
-              cx={p.x}
-              cy={p.y}
-              r={isHovered ? 6 : 3}
-              className="fill-accent"
-              opacity={dimmed ? 0.4 : 1}
-              style={{ cursor: 'pointer', transition: 'all 0.2s ease' }}
-              onMouseEnter={() => setHoveredPoint(i)}
-              onMouseLeave={() => setHoveredPoint(null)}
-            />
-            {!isHovered && (
-              <circle cx={p.x} cy={p.y} r={5} className="fill-accent" opacity={dimmed ? 0.08 : 0.2} style={{ pointerEvents: 'none' }} />
-            )}
-            {isHovered && (
-              <circle cx={p.x} cy={p.y} r={10} className="fill-accent" opacity={0.15} style={{ pointerEvents: 'none' }} />
-            )}
-            <text x={p.x} y={height - 4} textAnchor="middle" className="fill-current text-muted-foreground font-sans" style={{ fontSize: '9px', pointerEvents: 'none' }}>{p.month}</text>
-            {isHovered && (
-              <g style={{ pointerEvents: 'none' }}>
-                <rect
-                  x={p.x - tooltipWidth / 2}
-                  y={p.y - tooltipHeight - 12}
-                  width={tooltipWidth}
-                  height={tooltipHeight}
-                  rx={6}
-                  fill="var(--card)"
-                  stroke="var(--border)"
-                  strokeWidth={1}
-                  filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
-                />
-                <text x={p.x} y={p.y - tooltipHeight / 2 - 12} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
-                  {tooltipText}
-                </text>
-              </g>
-            )}
-          </g>
-        )
-      })}
-    </svg>
+          <Area
+            type="monotone"
+            dataKey="score"
+            stroke="hsl(var(--accent))"
+            strokeWidth={2.5}
+            fill={`url(#riskTrendFill-${trendId})`}
+            dot={{ r: 3, strokeWidth: 2, fill: 'hsl(var(--background))', stroke: 'hsl(var(--accent))' }}
+            activeDot={{ r: 5, strokeWidth: 0 }}
+            isAnimationActive
+            animationDuration={900}
+          />
+        </AreaChart>
+      </ChartContainer>
+    </div>
   )
 }
 
-// ── Sector Risk Horizontal Bar Chart ──
+const sectorRiskConfig = { wallet: { label: 'At-risk wallet', color: 'hsl(var(--accent))' } } satisfies ChartConfig
 
 function SectorRiskChart({ companies }: { companies: any[] }) {
-  const [hoveredSector, setHoveredSector] = useState<number | null>(null)
   const sectorWallet: Record<string, number> = {}
   companies.forEach(c => {
     const sector = c?.sector ?? 'Other'
@@ -538,72 +527,199 @@ function SectorRiskChart({ companies }: { companies: any[] }) {
       sectorWallet[sector] = (sectorWallet[sector] ?? 0) + wallet
     }
   })
-
   const entries = Object.entries(sectorWallet).sort((a, b) => b[1] - a[1])
-  if (entries.length === 0) return <p className="text-xs font-sans text-muted-foreground">No sector risk data available.</p>
+  if (entries.length === 0) return <p className="text-xs font-sans text-muted-foreground py-2">No sector risk data available.</p>
 
-  const maxVal = Math.max(1, ...entries.map(e => e[1]))
-  const barHeight = 18
-  const gap = 6
-  const labelWidth = 120
-  const chartWidth = 300
-  const totalHeight = entries.length * (barHeight + gap)
+  const maxW = Math.max(...entries.map(([, w]) => w))
+  const total = entries.reduce((s, [, w]) => s + w, 0)
+  const data = entries.map(([sector, wallet]) => ({
+    sector: sector.length > 22 ? `${sector.slice(0, 22)}…` : sector,
+    sectorFull: sector,
+    wallet: Math.round(wallet * 10) / 10,
+    pct: total > 0 ? Math.round((wallet / total) * 1000) / 10 : 0,
+    shareOfMax: maxW > 0 ? Math.round((wallet / maxW) * 100) : 0,
+  }))
 
   return (
-    <svg width={chartWidth + labelWidth + 50} height={totalHeight} viewBox={`0 0 ${chartWidth + labelWidth + 50} ${totalHeight}`} className="overflow-visible">
-      {entries.map(([sector, wallet], i) => {
-        const y = i * (barHeight + gap)
-        const barW = Math.max(4, (wallet / maxVal) * chartWidth)
-        const isHovered = hoveredSector === i
-        const dimmed = hoveredSector !== null && !isHovered
-        const barOpacity = isHovered ? 1.0 : dimmed ? 0.4 : 0.75
-        const tooltipText = `${sector}: \u00A3${wallet.toFixed(0)}M at risk`
-        const tooltipWidth = tooltipText.length * 6 + 16
-        const tooltipHeight = 26
-        const tooltipX = labelWidth + barW / 2
-        const tooltipY = y
-        return (
-          <g key={sector}>
-            <text x={labelWidth - 6} y={y + barHeight / 2 + 3} textAnchor="end" className="fill-current text-foreground font-sans" style={{ fontSize: '10px', pointerEvents: 'none' }}>
-              {sector.length > 18 ? sector.slice(0, 18) + '...' : sector}
-            </text>
-            <rect
-              x={labelWidth}
-              y={isHovered ? y - 1 : y}
-              width={barW}
-              height={isHovered ? barHeight + 2 : barHeight}
-              rx={3}
-              className="fill-accent"
-              opacity={barOpacity}
-              onMouseEnter={() => setHoveredSector(i)}
-              onMouseLeave={() => setHoveredSector(null)}
-              style={{ cursor: 'pointer', transition: 'all 0.2s ease' }}
-            />
-            <text x={labelWidth + barW + 6} y={y + barHeight / 2 + 3} textAnchor="start" className="fill-current text-muted-foreground font-mono" style={{ fontSize: '9px', pointerEvents: 'none' }}>
-              {wallet.toFixed(0)}M
-            </text>
-            {isHovered && (
-              <g style={{ pointerEvents: 'none' }}>
-                <rect
-                  x={tooltipX - tooltipWidth / 2}
-                  y={tooltipY - tooltipHeight - 6}
-                  width={tooltipWidth}
-                  height={tooltipHeight}
-                  rx={6}
-                  fill="var(--card)"
-                  stroke="var(--border)"
-                  strokeWidth={1}
-                  filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
-                />
-                <text x={tooltipX} y={tooltipY - tooltipHeight / 2 - 6} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
-                  {tooltipText}
-                </text>
-              </g>
-            )}
-          </g>
-        )
-      })}
-    </svg>
+    <div className="rounded-xl border border-border/60 bg-card/50 p-2 shadow-sm">
+      <ChartContainer config={sectorRiskConfig} className="w-full aspect-auto min-h-[160px]" style={{ height: `${Math.min(400, 48 + data.length * 34)}px` }}>
+        <BarChart layout="vertical" data={data} margin={{ top: 4, right: 12, left: 4, bottom: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" opacity={0.45} />
+          <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(v) => `£${v}`} tick={{ fontSize: 10 }} />
+          <YAxis type="category" dataKey="sector" width={108} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+          <RechartsTooltip
+            cursor={{ fill: 'hsl(var(--accent) / 0.06)' }}
+            content={({ active, payload }) => {
+              if (!active || !payload?.[0]) return null
+              const d = payload[0].payload as (typeof data)[0]
+              return (
+                <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg max-w-xs">
+                  <p className="font-semibold text-foreground">{d.sectorFull}</p>
+                  <p className="text-muted-foreground">£{d.wallet}M wallet flagged at risk</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">{d.pct}% of at-risk wallet across sectors · {d.shareOfMax}% of chart max</p>
+                  <p className="text-[10px] text-muted-foreground mt-1 leading-snug">Includes critical/watch, negative outlook, or leverage &gt;3×.</p>
+                </div>
+              )
+            }}
+          />
+          <Bar dataKey="wallet" radius={[0, 6, 6, 0]} maxBarSize={22} fill="hsl(var(--accent))" fillOpacity={0.88} isAnimationActive animationDuration={600} />
+        </BarChart>
+      </ChartContainer>
+    </div>
+  )
+}
+
+const walletRatingExposureConfig = { wallet: { label: 'Wallet (£M)', color: 'hsl(var(--accent))' } } satisfies ChartConfig
+
+function WalletExposureByRatingChart({ companies }: { companies: any[] }) {
+  const ratingWallet: Record<string, number> = {}
+  SP_LABELS.forEach(r => { ratingWallet[r] = 0 })
+  companies.forEach(c => {
+    const r = c?.sp_rating
+    const w = c?.wallet_estimate_gbp_m ?? 0
+    if (r && ratingWallet[r] !== undefined) ratingWallet[r] += w
+  })
+  const entries = SP_LABELS.filter(r => ratingWallet[r] > 0)
+  if (entries.length === 0) {
+    return <p className="text-xs font-sans text-muted-foreground text-center py-4">No rating data available.</p>
+  }
+  const totalW = entries.reduce((s, r) => s + ratingWallet[r], 0)
+  const data = entries.map(r => ({
+    rating: r,
+    wallet: Math.round(ratingWallet[r] * 10) / 10,
+    pct: totalW > 0 ? Math.round((ratingWallet[r] / totalW) * 1000) / 10 : 0,
+    isIG: (SP_RATING_ORDER[r] ?? 99) <= 10,
+  }))
+  return (
+    <div className="rounded-xl border border-border/50 bg-card/40 p-1">
+      <ChartContainer config={walletRatingExposureConfig} className="h-[200px] w-full aspect-auto">
+        <BarChart data={data} margin={{ top: 6, right: 8, left: 4, bottom: 2 }}>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.5} />
+          <XAxis dataKey="rating" tickLine={false} axisLine={false} tick={{ fontSize: 9 }} interval={0} angle={-28} textAnchor="end" height={42} />
+          <YAxis width={34} tickLine={false} axisLine={false} tickFormatter={(v) => `£${v}`} tick={{ fontSize: 10 }} />
+          <RechartsTooltip
+            cursor={{ fill: 'hsl(var(--accent) / 0.07)' }}
+            content={({ active, payload }) => {
+              if (!active || !payload?.[0]) return null
+              const d = payload[0].payload as (typeof data)[0]
+              return (
+                <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg">
+                  <p className="font-semibold">{d.rating}</p>
+                  <p className="text-muted-foreground">£{d.wallet}M · {d.pct}% of rated wallet in view</p>
+                  <p className={`text-[11px] font-medium mt-0.5 ${d.isIG ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{d.isIG ? 'Investment grade' : 'High yield'}</p>
+                </div>
+              )
+            }}
+          />
+          <Bar dataKey="wallet" radius={[4, 4, 0, 0]} maxBarSize={38}>
+            {data.map(d => (
+              <Cell key={d.rating} fill={d.isIG ? 'hsl(var(--accent))' : 'hsl(var(--destructive))'} fillOpacity={0.9} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ChartContainer>
+    </div>
+  )
+}
+
+const riskBucketConfig = { count: { label: 'Companies', color: 'hsl(var(--accent))' } } satisfies ChartConfig
+
+const riskMetricsChartConfig = { bar: { label: 'Intensity (0–100)', color: 'hsl(var(--accent))' } } satisfies ChartConfig
+
+function RiskMetricsBarChart({ companies }: { companies: any[] }) {
+  const n = companies.length || 1
+  const withLev = companies.filter(c => c?.leverage_ratio != null)
+  const avgLev = withLev.length ? withLev.reduce((s, c) => s + (c?.leverage_ratio ?? 0), 0) / withLev.length : 0
+  const negPct = companies.length ? (companies.filter(c => (c?.rating_outlook ?? '').toLowerCase() === 'negative').length / companies.length) * 100 : 0
+  const igCount = companies.filter(c => {
+    const r = c?.sp_rating
+    return r && (SP_RATING_ORDER[r] ?? 99) <= 10
+  }).length
+  const igPct = companies.length ? (igCount / companies.length) * 100 : 0
+  const criticalCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical').length
+  const watchCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'watch').length
+  const highLevCount = companies.filter(c => (c?.leverage_ratio ?? 0) > 3).length
+  const rows = [
+    { key: 'lev', label: 'Avg leverage', display: avgLev ? `${avgLev.toFixed(2)}×` : 'N/A', bar: Math.min(100, (avgLev / 5) * 100), color: avgLev > 3 ? '#ef4444' : '#6366f1', hint: 'Mean leverage; bar fills at 5× for scale.' },
+    { key: 'ig', label: 'IG share', display: `${Math.round(igPct)}%`, bar: igPct, color: igPct >= 70 ? '#10b981' : '#f59e0b', hint: 'Investment-grade share of portfolio count.' },
+    { key: 'neg', label: 'Neg. outlook', display: `${Math.round(negPct)}%`, bar: negPct, color: negPct > 20 ? '#ef4444' : '#64748b', hint: 'Share of names on negative outlook.' },
+    { key: 'crit', label: 'Critical', display: String(criticalCount), bar: Math.min(100, (criticalCount / Math.max(n, 1)) * 100 * 6), color: criticalCount ? '#ef4444' : '#10b981', hint: 'Critical relationship signals (count).' },
+    { key: 'watch', label: 'Watch', display: String(watchCount), bar: Math.min(100, (watchCount / Math.max(n, 1)) * 100 * 4), color: watchCount > 2 ? '#f59e0b' : '#64748b', hint: 'Watch-list style flags (count).' },
+    { key: 'hilev', label: 'Lev. >3×', display: String(highLevCount), bar: Math.min(100, (highLevCount / Math.max(n, 1)) * 100 * 5), color: highLevCount > 2 ? '#ef4444' : '#64748b', hint: 'Names with leverage above 3×.' },
+  ]
+  return (
+    <div className="rounded-xl border border-border/50 bg-card/40 p-1">
+      <ChartContainer config={riskMetricsChartConfig} className="h-[260px] w-full aspect-auto">
+        <BarChart layout="vertical" data={rows} margin={{ top: 4, right: 16, left: 4, bottom: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" opacity={0.4} />
+          <XAxis type="number" domain={[0, 100]} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}`} tick={{ fontSize: 10 }} />
+          <YAxis type="category" dataKey="label" width={88} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+          <RechartsTooltip
+            cursor={{ fill: 'hsl(var(--accent) / 0.06)' }}
+            content={({ active, payload }) => {
+              if (!active || !payload?.[0]) return null
+              const d = payload[0].payload as (typeof rows)[0]
+              return (
+                <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg max-w-xs">
+                  <p className="font-semibold text-foreground">{d.label}</p>
+                  <p className="text-muted-foreground tabular-nums">Value: {d.display}</p>
+                  <p className="text-[10px] text-muted-foreground mt-1 leading-snug">{d.hint}</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">Bar length is a normalized 0–100 view for comparison only.</p>
+                </div>
+              )
+            }}
+          />
+          <Bar dataKey="bar" radius={[0, 5, 5, 0]} barSize={14} isAnimationActive animationDuration={550}>
+            {rows.map(r => (
+              <Cell key={r.key} fill={r.color} fillOpacity={0.88} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ChartContainer>
+    </div>
+  )
+}
+
+function RiskDistributionBarChart({ companies }: { companies: any[] }) {
+  const total = companies.length || 1
+  const rows = [
+    { label: 'Low', range: '0–30', count: companies.filter(c => compositeRiskScore(c) < 30).length, color: '#10b981' },
+    { label: 'Low–Med', range: '30–45', count: companies.filter(c => { const s = compositeRiskScore(c); return s >= 30 && s < 45 }).length, color: '#3b82f6' },
+    { label: 'Medium', range: '45–60', count: companies.filter(c => { const s = compositeRiskScore(c); return s >= 45 && s < 60 }).length, color: '#f59e0b' },
+    { label: 'Med–High', range: '60–75', count: companies.filter(c => { const s = compositeRiskScore(c); return s >= 60 && s < 75 }).length, color: '#f97316' },
+    { label: 'High', range: '75–100', count: companies.filter(c => compositeRiskScore(c) >= 75).length, color: '#ef4444' },
+  ]
+  return (
+    <div className="rounded-xl border border-border/50 bg-card/40 p-1">
+      <ChartContainer config={riskBucketConfig} className="h-[220px] w-full aspect-auto">
+        <BarChart layout="vertical" data={rows} margin={{ top: 4, right: 12, left: 4, bottom: 4 }}>
+          <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" opacity={0.45} />
+          <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+          <YAxis type="category" dataKey="label" width={72} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+          <RechartsTooltip
+            cursor={{ fill: 'hsl(var(--muted) / 0.15)' }}
+            content={({ active, payload }) => {
+              if (!active || !payload?.[0]) return null
+              const d = payload[0].payload as (typeof rows)[0]
+              const pct = Math.round((d.count / total) * 1000) / 10
+              return (
+                <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs shadow-lg">
+                  <p className="font-semibold text-foreground">{d.label} risk</p>
+                  <p className="text-muted-foreground">Score band {d.range}</p>
+                  <p className="tabular-nums mt-1">{d.count} names ({pct}% of portfolio)</p>
+                  <p className="text-[10px] text-muted-foreground mt-1 leading-snug">Same composite score as the portfolio risk dial (credit, signal, outlook, leverage).</p>
+                </div>
+              )
+            }}
+          />
+          <Bar dataKey="count" radius={[0, 5, 5, 0]} barSize={16} isAnimationActive animationDuration={650}>
+            {rows.map(r => (
+              <Cell key={r.label} fill={r.color} fillOpacity={0.9} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ChartContainer>
+    </div>
   )
 }
 
@@ -612,8 +728,6 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
   const [deepLoading, setDeepLoading] = useState(false)
   const [deepData, setDeepData] = useState<any>(null)
   const [modalState, setModalState] = useState<AgentModalState>(INITIAL_MODAL_STATE)
-  const [hoveredRiskBucket, setHoveredRiskBucket] = useState<number | null>(null)
-  const [hoveredWalletBar, setHoveredWalletBar] = useState<number | null>(null)
   const hasAutoLoaded = useRef(false)
 
   const companies = Array.isArray(portfolioCompanies) ? portfolioCompanies : []
@@ -657,16 +771,6 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
     const concScore = Math.round(hhi * 100)
 
     return { credit: creditAvg, market: marketAvg, concentration: concScore, operational: opAvg }
-  }, [companies])
-
-  const ratingDistribution = useMemo(() => {
-    const counts: Record<string, number> = {}
-    SP_LABELS.forEach(r => { counts[r] = 0 })
-    companies.forEach(c => {
-      const r = c?.sp_rating
-      if (r && counts[r] !== undefined) counts[r]++
-    })
-    return counts
   }, [companies])
 
   const heatmapCompanies = useMemo(() => {
@@ -746,25 +850,25 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
   const heatmapDimensions = ['Credit', 'Leverage', 'Outlook', 'Signal']
 
   return (
-    <div className="space-y-6">
+    <TooltipProvider delayDuration={200}>
+    <div className="space-y-6 min-w-0">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-serif text-base font-medium text-foreground">Risk Profile</h2>
           <p className="text-sm font-sans text-muted-foreground">
-            {deepLoading ? 'Running deep risk analysis across knowledge base...' : 'Portfolio risk scoring, heatmap, and watch list'}
+            {deepLoading ? 'Refreshing a deeper risk view of your portfolio…' : 'Portfolio risk score, heat map, and watch list'}
           </p>
         </div>
-        <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10">
-          {deepLoading ? <><RiLoader4Line className="w-4 h-4 mr-2 animate-spin" />Analyzing...</> : <><RiRefreshLine className="w-4 h-4 mr-2" />Deep Analysis</>}
+        <Button onClick={handleDeepAnalysis} disabled={deepLoading} variant="outline" className="font-sans text-sm border-accent text-accent hover:bg-accent/10 shrink-0">
+          {deepLoading ? <><RiLoader4Line className="w-4 h-4 mr-2 animate-spin" />Scanning…</> : <><RiRefreshLine className="w-4 h-4 mr-2" />Refresh risk scan</>}
         </Button>
       </div>
 
-      {/* Agentic insight banner */}
       <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-accent/5 border border-accent/15">
         <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse flex-shrink-0" />
         <span className="text-[11px] font-sans text-foreground">
-          <span className="font-medium text-accent">Risk Monitor</span>
+          <span className="font-medium text-accent">Coverage risk radar</span>
           {' '}monitoring {companies.length} positions -- Portfolio risk score:{' '}
           <span className={`font-mono font-semibold ${portfolioRiskScore >= 70 ? 'text-red-600 dark:text-red-400' : portfolioRiskScore >= 45 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{portfolioRiskScore}/100</span>
           {watchListCompanies.length > 0 && (
@@ -798,7 +902,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
               <p className="text-sm font-sans text-muted-foreground">No companies currently on watch list.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 min-w-0">
               {watchListCompanies.map((c, i) => {
                 const st = (c?.signal_type ?? '').toLowerCase()
                 const isCritical = st === 'critical'
@@ -851,14 +955,15 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
 
                     {/* Action buttons */}
                     <div className="flex items-center gap-1.5 pt-2 border-t border-border/50">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="font-sans text-xs text-accent h-7 px-2"
-                        onClick={() => onCompanyClick({ company_name: c?.name, name: c?.name, sector: c?.sector })}
+                      <a
+                        href={watchListReadMoreUrl(c)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center font-sans text-xs text-accent h-7 px-2 rounded-md hover:bg-accent/10 transition-colors"
                       >
-                        <RiSearchEyeLine className="w-3 h-3 mr-1" />Investigate
-                      </Button>
+                        <RiExternalLinkLine className="w-3 h-3 mr-1 shrink-0" />
+                        Read more
+                      </a>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -866,7 +971,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
                         onClick={() => runAction(c, 'deep_risk')}
                         disabled={modalState.loading}
                       >
-                        <RiShieldCheckLine className="w-3 h-3 mr-1" />Risk AI
+                        <RiShieldCheckLine className="w-3 h-3 mr-1" />Risk brief
                       </Button>
                     </div>
                   </div>
@@ -874,53 +979,56 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
               })}
             </div>
           )}
-          {/* Agentic source */}
           <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-border">
-            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-            <span className="text-[10px] font-sans text-accent font-medium">Continuous Monitoring</span>
-            <span className="text-[10px] font-sans text-muted-foreground">Portfolio risk signal tracking</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse shrink-0" />
+            <span className="text-[10px] font-sans text-muted-foreground">Watch list reflects your latest portfolio risk flags and outlooks.</span>
           </div>
         </CardContent>
       </Card>
 
       {/* ── Row 1: Risk Score Gauge (left) + Rating Distribution (right) ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
         {/* Risk Score Overview */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-2">
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
               <RiShieldLine className="w-4 h-4 text-accent" />
               Portfolio Risk Score
-              <InfoTooltip text="Weighted composite of credit quality, market risk, concentration, and operational risk" />
+              <InfoTooltip text="Single 0–100 score combining credit profile, market sensitivity, concentration, and operational-style factors from your portfolio data. Higher means more risk to monitor." />
             </CardTitle>
           </CardHeader>
-          <CardContent className="px-6 pb-6">
-            <div className="flex flex-col sm:flex-row items-center gap-6">
+          <CardContent className="px-6 pb-4">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-6 lg:gap-10">
               <RiskGauge score={portfolioRiskScore} size={160} />
-              <div className="flex-1 space-y-3 w-full">
+              <PortfolioRiskRadar subScores={subScores} />
+            </div>
+            <div className="flex-1 space-y-2.5 w-full mt-4 pt-4 border-t border-border/60">
                 <SubScoreBar
                   label="Credit Quality"
                   value={subScores.credit}
                   icon={<RiShieldCheckLine className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />}
+                  hint="Derived from displayed ratings, outlooks, and internal watch/critical flags on your covered names. More downgrades or watch items raise this slice."
                 />
                 <SubScoreBar
                   label="Market Risk"
                   value={subScores.market}
                   icon={<RiLineChartLine className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />}
+                  hint="Captures how exposed the book might be to market cycles, using rating mix and volatility-style proxies from your portfolio metrics."
                 />
                 <SubScoreBar
                   label="Concentration"
                   value={subScores.concentration}
                   icon={<RiBarChartBoxLine className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />}
+                  hint="Higher when wallet or risk is concentrated in fewer names or sectors — based on share of wallet and sector clustering in your data."
                 />
                 <SubScoreBar
                   label="Operational Risk"
                   value={subScores.operational}
                   icon={<RiFireLine className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />}
+                  hint="Reflects event and process risk proxies (e.g. signal types, leverage extremes) so you can see where operational follow-up may be needed."
                 />
-              </div>
             </div>
-            <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
+            <div className="mt-3 pt-3 border-t border-border flex items-center justify-between">
               <span className="text-xs font-sans text-muted-foreground">{companies.length} companies in portfolio</span>
               <div className="flex items-center gap-3 text-xs font-sans">
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />Low</span>
@@ -1000,11 +1108,31 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
                         </td>
                         {scores.map((score, j) => {
                           const colors = riskColor(score)
+                          const dim = heatmapDimensions[j]
+                          const raw = [Math.round(c._creditScore), Math.round(c._levScore), Math.round(c._olScore), Math.round(c._sigScore)][j]
+                          const hints = [
+                            `Credit dimension ${raw}/100 from rating bucket and profile.`,
+                            `Leverage dimension ${raw}/100 from reported net leverage.`,
+                            `Outlook dimension ${raw}/100 from agency outlook.`,
+                            `Signal dimension ${raw}/100 from relationship signal type.`,
+                          ]
                           return (
-                            <td key={j} className="py-1.5 px-1 text-center">
-                              <span className={`inline-flex items-center justify-center w-full py-1 rounded text-[10px] font-mono font-medium transition-all duration-200 ${colors.bg} ${colors.text}`}>
-                                {riskLabel(score)}
-                              </span>
+                            <td key={j} className="py-1.5 px-1 text-center align-middle">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <button
+                                    type="button"
+                                    className={`inline-flex w-full min-w-[52px] justify-center items-center py-1 rounded-md text-[10px] font-mono font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background ${colors.bg} ${colors.text}`}
+                                  >
+                                    {riskLabel(score)}
+                                  </button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="max-w-[240px] text-xs">
+                                  <p className="font-semibold text-foreground">{c?.name ?? 'Company'} — {dim}</p>
+                                  <p className="text-muted-foreground mt-0.5 leading-snug">{hints[j]}</p>
+                                  <p className="text-[10px] text-muted-foreground mt-1">Blended row score: {Math.round(c._totalScore)}/100</p>
+                                </TooltipContent>
+                              </Tooltip>
                             </td>
                           )
                         })}
@@ -1018,20 +1146,20 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
               </table>
             </div>
           )}
-          {/* Agentic source */}
           {heatmapCompanies.length > 0 && (
-            <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-border">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-              <span className="text-[10px] font-sans text-accent font-medium">Continuous Monitoring</span>
-              <span className="text-[10px] font-sans text-muted-foreground">Scoring: Credit 30%, Leverage 25%, Outlook 20%, Signal 25%</span>
+            <div className="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t border-border">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse shrink-0" />
+              <span className="text-[10px] font-sans text-muted-foreground">
+                Each cell blends credit, leverage, outlook, and relationship signals (≈30% / 25% / 20% / 25%). Hover a cell for raw dimension scores; click the company name to open the profile.
+              </span>
             </div>
           )}
         </CardContent>
       </Card>
 
       {/* ── Row 2b: Risk Distribution + Risk Metrics ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Risk Distribution - Portfolio risk profile */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
+      {/* Risk Distribution - Portfolio risk profile */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-2">
             <CardTitle className="font-serif text-sm font-medium flex items-center gap-2">
@@ -1041,74 +1169,8 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
               <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Portfolio Profile</span>
             </CardTitle>
           </CardHeader>
-          <CardContent className="px-6 pb-6">
-            {(() => {
-              const riskBuckets = [
-                { label: 'Low Risk', range: '0-30', count: companies.filter(c => {
-                  const s = ratingRiskScore(c?.sp_rating) * 0.35 + signalTypeScore(c?.signal_type) * 0.25 + outlookScore(c?.rating_outlook) * 0.2 + leverageScore(c?.leverage_ratio) * 0.2
-                  return s < 30
-                }).length, color: '#10b981' },
-                { label: 'Low-Medium', range: '30-45', count: companies.filter(c => {
-                  const s = ratingRiskScore(c?.sp_rating) * 0.35 + signalTypeScore(c?.signal_type) * 0.25 + outlookScore(c?.rating_outlook) * 0.2 + leverageScore(c?.leverage_ratio) * 0.2
-                  return s >= 30 && s < 45
-                }).length, color: '#3b82f6' },
-                { label: 'Medium', range: '45-60', count: companies.filter(c => {
-                  const s = ratingRiskScore(c?.sp_rating) * 0.35 + signalTypeScore(c?.signal_type) * 0.25 + outlookScore(c?.rating_outlook) * 0.2 + leverageScore(c?.leverage_ratio) * 0.2
-                  return s >= 45 && s < 60
-                }).length, color: '#f59e0b' },
-                { label: 'Medium-High', range: '60-75', count: companies.filter(c => {
-                  const s = ratingRiskScore(c?.sp_rating) * 0.35 + signalTypeScore(c?.signal_type) * 0.25 + outlookScore(c?.rating_outlook) * 0.2 + leverageScore(c?.leverage_ratio) * 0.2
-                  return s >= 60 && s < 75
-                }).length, color: '#f97316' },
-                { label: 'High Risk', range: '75-100', count: companies.filter(c => {
-                  const s = ratingRiskScore(c?.sp_rating) * 0.35 + signalTypeScore(c?.signal_type) * 0.25 + outlookScore(c?.rating_outlook) * 0.2 + leverageScore(c?.leverage_ratio) * 0.2
-                  return s >= 75
-                }).length, color: '#ef4444' },
-              ]
-              const maxCount = Math.max(1, ...riskBuckets.map(b => b.count))
-              const totalCompanies = companies.length || 1
-              return (
-                <div className="space-y-3">
-                  {riskBuckets.map((bucket, i) => {
-                    const isHovered = hoveredRiskBucket === i
-                    const dimmed = hoveredRiskBucket !== null && !isHovered
-                    const pct = Math.round((bucket.count / totalCompanies) * 100)
-                    return (
-                      <div
-                        key={i}
-                        className="space-y-1 relative"
-                        onMouseEnter={() => setHoveredRiskBucket(i)}
-                        onMouseLeave={() => setHoveredRiskBucket(null)}
-                        style={{ opacity: dimmed ? 0.5 : 1, transition: 'opacity 0.2s ease', cursor: 'pointer' }}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <div className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: bucket.color }} />
-                            <span className="text-xs font-sans text-foreground">{bucket.label}</span>
-                            <span className="text-[10px] font-mono text-muted-foreground">({bucket.range})</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-mono font-medium text-foreground">{bucket.count}</span>
-                            <span className="text-[10px] font-mono text-muted-foreground">{pct}%</span>
-                          </div>
-                        </div>
-                        <div className="w-full h-3 bg-secondary/40 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${(bucket.count / maxCount) * 100}%`, backgroundColor: bucket.color }}
-                          />
-                        </div>
-                        {isHovered && (
-                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 z-10 px-2 py-1 rounded-md bg-card border border-border shadow-lg text-xs font-sans text-foreground whitespace-nowrap">
-                            {bucket.label}: {bucket.count} companies ({pct}%)
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-              )
-            })()}
+          <CardContent className="px-6 pb-4">
+            <RiskDistributionBarChart companies={companies} />
           </CardContent>
         </Card>
 
@@ -1122,43 +1184,8 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
               <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">Portfolio Analysis</span>
             </CardTitle>
           </CardHeader>
-          <CardContent className="px-6 pb-6">
-            {(() => {
-              const avgLeverage = companies.filter(c => c?.leverage_ratio != null).length > 0
-                ? (companies.filter(c => c?.leverage_ratio != null).reduce((s, c) => s + (c?.leverage_ratio ?? 0), 0) / companies.filter(c => c?.leverage_ratio != null).length).toFixed(2)
-                : 'N/A'
-              const negOutlookPct = companies.length > 0
-                ? Math.round((companies.filter(c => (c?.rating_outlook ?? '').toLowerCase() === 'negative').length / companies.length) * 100)
-                : 0
-              const igCount = companies.filter(c => {
-                const r = c?.sp_rating
-                return r && (SP_RATING_ORDER[r] ?? 99) <= 10
-              }).length
-              const igPct = companies.length > 0 ? Math.round((igCount / companies.length) * 100) : 0
-              const criticalCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'critical').length
-              const watchCount = companies.filter(c => (c?.signal_type ?? '').toLowerCase() === 'watch').length
-              const highLevCount = companies.filter(c => (c?.leverage_ratio ?? 0) > 3).length
-
-              const metrics = [
-                { label: 'Avg Leverage Ratio', value: `${avgLeverage}x`, color: parseFloat(String(avgLeverage)) > 3 ? 'text-red-600 dark:text-red-400' : 'text-foreground' },
-                { label: 'Investment Grade', value: `${igPct}%`, color: igPct >= 70 ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400' },
-                { label: 'Negative Outlook', value: `${negOutlookPct}%`, color: negOutlookPct > 20 ? 'text-red-600 dark:text-red-400' : 'text-foreground' },
-                { label: 'Critical Signals', value: String(criticalCount), color: criticalCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400' },
-                { label: 'Watch Signals', value: String(watchCount), color: watchCount > 2 ? 'text-amber-600 dark:text-amber-400' : 'text-foreground' },
-                { label: 'High Leverage (>3x)', value: String(highLevCount), color: highLevCount > 2 ? 'text-red-600 dark:text-red-400' : 'text-foreground' },
-              ]
-
-              return (
-                <div className="grid grid-cols-2 gap-3">
-                  {metrics.map((m, i) => (
-                    <div key={i} className="p-3 rounded-lg border border-border bg-secondary/10">
-                      <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-wide">{m.label}</span>
-                      <p className={`text-xl font-mono font-semibold mt-1 ${m.color}`}>{m.value}</p>
-                    </div>
-                  ))}
-                </div>
-              )
-            })()}
+          <CardContent className="px-6 pb-4">
+            <RiskMetricsBarChart companies={companies} />
           </CardContent>
         </Card>
       </div>
@@ -1173,109 +1200,8 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
             <span className="ml-auto text-xs font-sans text-muted-foreground font-normal">GBP Millions</span>
           </CardTitle>
         </CardHeader>
-        <CardContent className="px-6 pb-6">
-          {(() => {
-            // Group wallet by rating
-            const ratingWallet: Record<string, number> = {}
-            SP_LABELS.forEach(r => { ratingWallet[r] = 0 })
-            companies.forEach(c => {
-              const r = c?.sp_rating
-              const w = c?.wallet_estimate_gbp_m ?? 0
-              if (r && ratingWallet[r] !== undefined) ratingWallet[r] += w
-            })
-            const entries = SP_LABELS.filter(r => ratingWallet[r] > 0)
-            if (entries.length === 0) return <p className="text-xs font-sans text-muted-foreground text-center py-4">No rating data available.</p>
-
-            const maxWallet = Math.max(1, ...entries.map(r => ratingWallet[r]))
-            const barW = 36
-            const gap = 6
-            const chartW = entries.length * (barW + gap) + 40
-            const chartH = 160
-            const topPad = 20
-            const bottomPad = 40
-            const barArea = chartH - topPad - bottomPad
-
-            return (
-              <div className="overflow-x-auto">
-                <svg width={chartW} height={chartH} viewBox={`0 0 ${chartW} ${chartH}`} className="overflow-visible">
-                  {/* IG/HY boundary */}
-                  {(() => {
-                    const igEntries = entries.filter(r => (SP_RATING_ORDER[r] ?? 99) <= 10)
-                    if (igEntries.length > 0 && igEntries.length < entries.length) {
-                      const bx = igEntries.length * (barW + gap) - gap / 2 + 5
-                      return (
-                        <>
-                          <line x1={bx} y1={topPad - 4} x2={bx} y2={chartH - bottomPad + 4} className="stroke-red-400 dark:stroke-red-500" strokeWidth={1.5} strokeDasharray="4 2" />
-                          <text x={bx - 4} y={topPad - 8} textAnchor="end" className="fill-current text-emerald-600 dark:text-emerald-400 font-sans" style={{ fontSize: '8px' }}>IG</text>
-                          <text x={bx + 4} y={topPad - 8} textAnchor="start" className="fill-current text-red-500 dark:text-red-400 font-sans" style={{ fontSize: '8px' }}>HY</text>
-                        </>
-                      )
-                    }
-                    return null
-                  })()}
-                  {entries.map((rating, i) => {
-                    const wallet = ratingWallet[rating]
-                    const barH = Math.max(4, (wallet / maxWallet) * barArea)
-                    const x = i * (barW + gap) + 5
-                    const y = chartH - bottomPad - barH
-                    const isIG = (SP_RATING_ORDER[rating] ?? 99) <= 10
-                    const isHovered = hoveredWalletBar === i
-                    const dimmed = hoveredWalletBar !== null && !isHovered
-                    const barOpacity = isHovered ? 1.0 : dimmed ? 0.4 : 0.75
-                    const gradeLabel = isIG ? 'Investment Grade' : 'High Yield'
-                    const tooltipLine1 = `${rating}: \u00A3${Math.round(wallet)}M`
-                    const tooltipLine2 = gradeLabel
-                    const tooltipWidth = Math.max(tooltipLine1.length, tooltipLine2.length) * 6.5 + 20
-                    const tooltipHeight = 38
-                    const tooltipX = x + barW / 2
-                    const tooltipY = y
-                    return (
-                      <g key={rating}>
-                        <rect
-                          x={x}
-                          y={y}
-                          width={barW}
-                          height={barH}
-                          rx={4}
-                          fill={isIG ? 'var(--accent)' : '#ef4444'}
-                          opacity={barOpacity}
-                          onMouseEnter={() => setHoveredWalletBar(i)}
-                          onMouseLeave={() => setHoveredWalletBar(null)}
-                          style={{ cursor: 'pointer', transition: 'all 0.2s ease' }}
-                        />
-                        {!isHovered && (
-                          <text x={x + barW / 2} y={y - 4} textAnchor="middle" className="fill-current text-foreground font-mono" style={{ fontSize: '9px', fontWeight: 600, pointerEvents: 'none' }}>{`\u00A3${Math.round(wallet)}M`}</text>
-                        )}
-                        <text x={x + barW / 2} y={chartH - bottomPad + 14} textAnchor="middle" className="fill-current text-muted-foreground font-mono" style={{ fontSize: '8px', pointerEvents: 'none' }} transform={`rotate(-45 ${x + barW / 2} ${chartH - bottomPad + 14})`}>{rating}</text>
-                        {isHovered && (
-                          <g style={{ pointerEvents: 'none' }}>
-                            <rect
-                              x={tooltipX - tooltipWidth / 2}
-                              y={tooltipY - tooltipHeight - 8}
-                              width={tooltipWidth}
-                              height={tooltipHeight}
-                              rx={6}
-                              fill="var(--card)"
-                              stroke="var(--border)"
-                              strokeWidth={1}
-                              filter="drop-shadow(0 2px 4px rgba(0,0,0,0.1))"
-                            />
-                            <text x={tooltipX} y={tooltipY - tooltipHeight / 2 - 12} textAnchor="middle" dominantBaseline="middle" className="fill-foreground font-sans" style={{ fontSize: '11px', fontWeight: 600 }}>
-                              {tooltipLine1}
-                            </text>
-                            <text x={tooltipX} y={tooltipY - tooltipHeight / 2 + 4} textAnchor="middle" dominantBaseline="middle" style={{ fontSize: '10px', fill: 'var(--muted-foreground)' }}>
-                              {tooltipLine2}
-                            </text>
-                          </g>
-                        )}
-                      </g>
-                    )
-                  })}
-                  <line x1={5} y1={chartH - bottomPad} x2={chartW - 5} y2={chartH - bottomPad} stroke="var(--border)" strokeWidth={1} />
-                </svg>
-              </div>
-            )
-          })()}
+        <CardContent className="px-6 pb-4">
+          <WalletExposureByRatingChart companies={companies} />
           <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-xs font-sans text-muted-foreground">
             <span>Wallet exposure grouped by S&P credit rating</span>
             <div className="flex items-center gap-3">
@@ -1287,7 +1213,7 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
       </Card>
 
       {/* ── Row 3: Sector Risk (left) + Risk Trends (right) ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
         {/* Sector Risk Exposure */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-2">
@@ -1333,5 +1259,6 @@ export default function RiskMonitorSection({ riskData, loading, onCompanyClick, 
       {/* Agent Result Modal */}
       <AgentResultModal state={modalState} onClose={closeModal} />
     </div>
+    </TooltipProvider>
   )
 }
